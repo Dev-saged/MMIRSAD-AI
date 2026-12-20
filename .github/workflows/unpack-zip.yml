@@ -3,17 +3,9 @@ name: Unpack ZIP Upload
 
 on:
   push:
-    branches:
-      - main
     paths:
-      - "*.zip"
-
+      - '*.zip'
   workflow_dispatch:
-    inputs:
-      zip_name:
-        description: "ZIP filename in repository root"
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -24,8 +16,8 @@ concurrency:
 
 jobs:
   unpack:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -33,160 +25,212 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select ZIP file
-        id: select
+      - name: Extract and replace project
         shell: bash
         run: |
           set -euo pipefail
 
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            ZIP="${{ inputs.zip_name }}"
-          else
-            ZIP=""
+          echo "Searching for uploaded ZIP..."
 
-            for file in *.zip; do
-              [[ -f "$file" ]] || continue
+          mapfile -t ZIP_FILES < <(
+            find "$GITHUB_WORKSPACE" \
+              -maxdepth 1 -type f -iname '*.zip' -print
+          )
 
-              if git diff-tree --no-commit-id \
-                --name-only -r "${{ github.event.before }}" \
-                "${{ github.sha }}" | grep -Fxq "$file"; then
-                ZIP="$file"
-                break
-              fi
-            done
-          fi
-
-          if [[ -z "$ZIP" || "$ZIP" != "$(basename "$ZIP")" || "$ZIP" != *.zip || ! -f "$ZIP" ]]; then
-            echo "No valid ZIP found."
+          if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
+            echo "::error::No ZIP file found in the repository root."
             exit 1
           fi
 
-          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
-          echo "Selected: $ZIP"
+          if [ "${#ZIP_FILES[@]}" -ne 1 ]; then
+            echo "::error::More than one ZIP file found. Keep only one ZIP in the repository root."
+            exit 1
+          fi
 
-      - name: Extract and validate archive
-        shell: bash
-        env:
-          ZIP_NAME: ${{ steps.select.outputs.zip }}
-        run: |
-          set -euo pipefail
+          ZIP_FILE="${ZIP_FILES[0]}"
+          echo "Selected: $(basename "$ZIP_FILE")"
 
-          WORK="/tmp/mirsad-unpack"
-          EXTRACT="$WORK/extracted"
-          STAGE="$WORK/stage"
+          TEMP_DIR="$(mktemp -d)"
+          EXTRACT_DIR="$TEMP_DIR/extracted"
+          STAGING_DIR="$TEMP_DIR/staging"
+          mkdir -p "$EXTRACT_DIR" "$STAGING_DIR"
 
-          rm -rf "$WORK"
-          mkdir -p "$EXTRACT" "$STAGE"
+          echo "Checking and extracting ZIP safely..."
 
-          # Reject unsafe archive paths and links.
-          python3 - "$ZIP_NAME" <<'PY'
-          import sys, zipfile, pathlib, stat
+          export ZIP_FILE EXTRACT_DIR
 
-          archive = sys.argv[1]
+          python3 <<'PY'
+          import os
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
 
-          with zipfile.ZipFile(archive) as z:
-              for item in z.infolist():
-                  p = pathlib.PurePosixPath(item.filename)
+          archive = Path(os.environ["ZIP_FILE"])
+          destination = Path(os.environ["EXTRACT_DIR"]).resolve()
 
-                  if p.is_absolute() or ".." in p.parts:
-                      raise SystemExit(f"Unsafe path: {item.filename}")
+          try:
+              with zipfile.ZipFile(archive) as z:
+                  entries = z.infolist()
 
-                  if "\\" in item.filename:
-                      raise SystemExit(f"Invalid path: {item.filename}")
+                  if not entries:
+                      raise ValueError("The ZIP archive is empty.")
 
-                  mode = item.external_attr >> 16
-                  kind = stat.S_IFMT(mode)
+                  for item in entries:
+                      name = item.filename.replace("\\", "/")
+                      path = PurePosixPath(name)
 
-                  if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
-                      raise SystemExit(f"Unsupported file type: {item.filename}")
+                      if path.is_absolute() or ".." in path.parts:
+                          raise ValueError(f"Unsafe ZIP path: {name}")
 
-              z.extractall("/tmp/mirsad-unpack/extracted")
+                      if not path.parts:
+                          continue
+
+                      if path.parts[0].endswith(":"):
+                          raise ValueError(f"Invalid absolute path: {name}")
+
+                      mode = item.external_attr >> 16
+
+                      if stat.S_ISLNK(mode):
+                          raise ValueError(f"Symbolic links are not allowed: {name}")
+
+                      if mode and not (
+                          stat.S_ISREG(mode) or stat.S_ISDIR(mode)
+                      ):
+                          raise ValueError(f"Unsupported file type: {name}")
+
+                      target = destination.joinpath(*path.parts)
+
+                      if os.path.commonpath(
+                          [str(destination), str(target.resolve())]
+                      ) != str(destination):
+                          raise ValueError(f"Unsafe extraction target: {name}")
+
+                      if item.is_dir():
+                          target.mkdir(parents=True, exist_ok=True)
+                      else:
+                          target.parent.mkdir(parents=True, exist_ok=True)
+
+                          with z.open(item) as source, open(target, "wb") as output:
+                              while True:
+                                  chunk = source.read(1024 * 1024)
+                                  if not chunk:
+                                      break
+                                  output.write(chunk)
+
+              print("ZIP extraction completed successfully.")
+
+          except Exception as error:
+              print(f"ZIP validation/extraction failed: {error}")
+              raise SystemExit(1)
           PY
 
-          # Detect the actual project root.
-          ROOT="$EXTRACT"
+          echo "Detecting project root..."
 
-          while true; do
-            mapfile -t ENTRIES < <(
-              find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%f\n'
-            )
+          python3 <<'PY'
+          import os
+          from pathlib import Path
 
-            if [[ ${#ENTRIES[@]} -eq 1 && -d "$ROOT/${ENTRIES[0]}" ]]; then
-              ROOT="$ROOT/${ENTRIES[0]}"
-            else
-              break
-            fi
-          done
+          base = Path(os.environ["EXTRACT_DIR"])
 
-          # Locate Android project root if nested.
-          if [[ ! -f "$ROOT/settings.gradle.kts" ]]; then
-            SETTINGS="$(find "$ROOT" -maxdepth 5 -type f \
-              -name settings.gradle.kts -print -quit)"
+          candidates = []
 
-            if [[ -z "$SETTINGS" ]]; then
-              echo "ERROR: settings.gradle.kts not found."
-              exit 1
-            fi
+          for name in ("settings.gradle.kts", "settings.gradle"):
+              candidates.extend(base.rglob(name))
 
-            ROOT="$(dirname "$SETTINGS")"
-          fi
+          candidates = [
+              p for p in candidates
+              if not any(
+                  part in {".git", ".gradle", "build", "node_modules"}
+                  for part in p.relative_to(base).parts
+              )
+          ]
 
-          echo "Project root: $ROOT"
+          if not candidates:
+              print("ERROR: No settings.gradle.kts or settings.gradle was found.")
+              raise SystemExit(1)
 
-          # Required project validation.
-          test -f "$ROOT/settings.gradle.kts"
-          test -f "$ROOT/gradlew"
-          test -f "$ROOT/gradle/wrapper/gradle-wrapper.jar"
-          test -f "$ROOT/android/app/build.gradle.kts"
+          candidates.sort(key=lambda p: len(p.relative_to(base).parts))
 
-          # Reject symbolic links in extracted project.
-          if find "$ROOT" -type l -print -quit | grep -q .; then
-            echo "ERROR: Symbolic links are not allowed."
+          shallowest = len(candidates[0].relative_to(base).parts)
+
+          best = [
+              p for p in candidates
+              if len(p.relative_to(base).parts) == shallowest
+          ]
+
+          if len(best) != 1:
+              print("ERROR: Multiple possible project roots were found:")
+              for item in best:
+                  print(item)
+              raise SystemExit(1)
+
+          project_root = best[0].parent
+
+          if not any(project_root.iterdir()):
+              print("ERROR: The detected project folder is empty.")
+              raise SystemExit(1)
+
+          Path("/tmp/mirsad-project-root.txt").write_text(str(project_root))
+
+          print(f"Project root detected: {project_root}")
+          PY
+
+          PROJECT_ROOT="$(cat /tmp/mirsad-project-root.txt)"
+
+          echo "Preparing replacement..."
+
+          cp -a "$PROJECT_ROOT/." "$STAGING_DIR/"
+
+          if [ -z "$(find "$STAGING_DIR" -mindepth 1 -print -quit)" ]; then
+            echo "::error::The detected project contains no files."
             exit 1
           fi
 
-          # Copy the complete new project into staging.
-          cp -a "$ROOT"/. "$STAGE"/
+          echo "Preserving the currently running workflow..."
 
-          # Preserve the currently executing unpack workflow.
-          mkdir -p "$STAGE/.github/workflows"
-          cp ".github/workflows/unpack-zip.yml" \
-            "$STAGE/.github/workflows/unpack-zip.yml"
+          ACTIVE_WORKFLOW="$GITHUB_WORKSPACE/.github/workflows/unpack-zip.yml"
+          SAVED_WORKFLOW="$TEMP_DIR/unpack-zip.yml"
 
-          # Keep executable permissions for Gradle.
-          chmod +x "$STAGE/gradlew"
+          if [ ! -f "$ACTIVE_WORKFLOW" ]; then
+            echo "::error::The active unpack workflow could not be found."
+            exit 1
+          fi
 
-          # Ensure the new project is complete.
-          test -f "$STAGE/settings.gradle.kts"
-          test -f "$STAGE/gradle/wrapper/gradle-wrapper.jar"
-          test -f "$STAGE/android/app/build.gradle.kts"
+          cp "$ACTIVE_WORKFLOW" "$SAVED_WORKFLOW"
 
-          echo "Archive validated successfully."
+          echo "Replacing old repository files..."
 
-          # Remove ZIP before synchronizing.
-          rm -f "$ZIP_NAME"
-
-          # Replace repository contents with the staged project.
-          # .git is preserved because it is not inside the sync source.
           rsync -a --delete \
-            --exclude='.git' \
-            "$STAGE/" ./
+            --exclude='/.git' \
+            --exclude='/.github/workflows/unpack-zip.yml' \
+            "$STAGING_DIR/" "$GITHUB_WORKSPACE/"
 
-          echo "Project replacement completed."
+          mkdir -p "$GITHUB_WORKSPACE/.github/workflows"
+          cp "$SAVED_WORKFLOW" "$ACTIVE_WORKFLOW"
 
-      - name: Commit replacement
-        shell: bash
-        run: |
-          set -euo pipefail
+          echo "Removing uploaded ZIP..."
+
+          rm -f "$ZIP_FILE"
+
+          echo "Checking replacement..."
+
+          if [ ! -f "$GITHUB_WORKSPACE/settings.gradle.kts" ] && \
+             [ ! -f "$GITHUB_WORKSPACE/settings.gradle" ]; then
+            echo "::error::Project replacement verification failed."
+            exit 1
+          fi
+
+          echo "Replacement completed. Preparing Git commit..."
+
+          cd "$GITHUB_WORKSPACE"
 
           git config user.name "github-actions[bot]"
-          git config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No changes detected. Nothing to commit."
             exit 0
           fi
 
@@ -194,4 +238,4 @@ jobs:
 
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
-          echo "ZIP replacement completed successfully."
+          echo "Project replacement committed successfully."
