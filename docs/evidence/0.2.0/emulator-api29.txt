@@ -1,0 +1,16 @@
+29
+Starting: Intent { cmp=ai.mirsad/.MainActivity }
+    * TaskRecord{8a556c6 #6 A=ai.mirsad U=0 StackId=1 sz=1}
+      affinity=ai.mirsad
+      intent={flg=0x10000000 cmp=ai.mirsad/.MainActivity}
+      mActivityComponent=ai.mirsad/.MainActivity
+      Activities=[ActivityRecord{c392ac7 u0 ai.mirsad/.MainActivity t6}]
+      mRootProcess=ProcessRecord{1fa7687 3372:ai.mirsad/u0a116}
+      * Hist #0: ActivityRecord{c392ac7 u0 ai.mirsad/.MainActivity t6}
+          packageName=ai.mirsad processName=ai.mirsad
+          app=ProcessRecord{1fa7687 3372:ai.mirsad/u0a116}
+          Intent { flg=0x10000000 cmp=ai.mirsad/.MainActivity }
+          state=RESUMED stopped=false delayedResume=false finishing=false
+    mResumedActivity: ActivityRecord{c392ac7 u0 ai.mirsad/.MainActivity t6}
+ ResumedActivity:ActivityRecord{c392ac7 u0 ai.mirsad/.MainActivity t6}
+  ResumedActivity: ActivityRecord{c392ac7 u0 ai.mirsad/.MainActivity t6}

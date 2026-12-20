@@ -1,7 +1,2 @@
-# session-handoff — {{PROJECT_NAME}}
-(يُعاد كتابته في نهاية كل جلسة، بلا قيد طول)
-
-- الحالة: مشروع جديد من القالب، لا كود بعد.
-- القرارات: لا شيء بعد.
-- مشاكل مفتوحة: لا شيء.
-- الخطوة التالية: نموذج بصري ثابت بثلاث اتجاهات للشاشة الرئيسية، ثم انتظار اختيار ساجد.
+# MIRSAD AI 0.2.0
+See CONTINUATION_STATUS.md and ACCEPTANCE.md. Android sources in android/app and core. No remote changes.

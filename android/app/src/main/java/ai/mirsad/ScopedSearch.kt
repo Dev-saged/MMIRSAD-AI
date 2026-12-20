@@ -53,7 +53,7 @@ class Pip(private val service:Observer,private val ar:Boolean){
  private fun refreshLabel(){label.text=when {
   minimized -> service.getString(R.string.compact)
   stage==0 -> service.getString(R.string.pip)
-  else -> service.getString(R.string.progress,stage)
+  else -> "$stage/3 · "+(if(ar)listOf("فتح البحث","إدخال","تحقق") else listOf("Search","Fill","Verify"))[stage-1]
  }}
  private val group=LinearLayout(service)
  private val params=WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT).apply { gravity=Gravity.CENTER_VERTICAL or Gravity.END }
@@ -75,6 +75,9 @@ class Pip(private val service:Observer,private val ar:Boolean){
    };true
   }
   group.addView(label);group.addView(Button(service).apply {text=if(ar)"إيقاف" else "Stop";setOnClickListener{stop()}})
+  group.addView(Button(service).apply {text=if(ar)"عودة" else "Return";setOnClickListener{
+   stop();runCatching {service.startActivity(android.content.Intent(service,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))}
+  }})
   requireNotNull(wm).addView(group,params)
  }.isSuccess
  fun progress(step:Step){stage=step.ordinal+1;refreshLabel()}

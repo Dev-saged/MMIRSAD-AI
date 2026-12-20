@@ -24,11 +24,14 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 class MainActivity:ComponentActivity(){
+ private val speaker by lazy { Speaker(this) }
+ private var providers by mutableStateOf(false)
  private val voice by lazy { Voice(this) }
  private var listening by mutableStateOf(false)
- override fun onStop(){voice.cancel();listening=false;super.onStop()}
+ override fun onStop(){speaker.stop();voice.cancel();listening=false;super.onStop()}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
+  window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
   setContent { Dashboard() }
  }
  @Composable fun Dashboard(vm:AgentModel=viewModel()){
@@ -55,8 +58,8 @@ class MainActivity:ComponentActivity(){
     }
    }
   }
-  val gold=Color(0xFFEDC985)
-  val colors=if(isSystemInDarkTheme()) darkColorScheme(primary=gold,background=Color(0xFF0B1422),surface=Color(0xFF152437),onPrimary=Color.Black) else lightColorScheme(primary=Color(0xFF805B1B),background=Color(0xFFF7F8FA))
+  val gold=Color(0xFFC6A66B)
+  val colors=if(isSystemInDarkTheme()) darkColorScheme(primary=gold,background=Color(0xFF101B2B),surface=Color(0xFF17263A),onPrimary=Color.Black) else lightColorScheme(primary=Color(0xFF805B1B),background=Color(0xFFF7F8FA))
   CompositionLocalProvider(LocalLayoutDirection provides if(ar)LayoutDirection.Rtl else LayoutDirection.Ltr){MaterialTheme(colorScheme=colors){
    Surface(Modifier.fillMaxSize(),color=colors.background){
     Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -69,7 +72,7 @@ class MainActivity:ComponentActivity(){
       Text(t("تُحفظ العبارة كتفضيل فقط. لا يوجد استماع في الخلفية.","Phrase saved as a preference only. No background listening."))
       Button(onClick={save{it[assistant]=name;it[wake]=phrase};edit=false},enabled=name.isNotBlank()&&phrase.isNotBlank()){Text(t("حفظ","Save"))}
      } else {
-      Column(Modifier.fillMaxWidth().background(Color(0xFF152437),RoundedCornerShape(24.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+      Column(Modifier.fillMaxWidth().background(Color(0xFF17263A),RoundedCornerShape(24.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text(p[assistant].orEmpty(),color=gold,fontSize=26.sp)
        Text(t("مخطط محلي • راجع قبل التنفيذ","Local planner • review before running"),color=Color.White)
        Button(onClick={error="";vm.stop();microphone.launch(Manifest.permission.RECORD_AUDIO)},enabled=!listening,colors=ButtonDefaults.buttonColors(containerColor=gold,contentColor=Color.Black)){Text(if(listening)t("جارٍ الاستماع…","Listening…") else t("تحدث • ميكروفون محلي","Speak • offline microphone"))}
@@ -77,9 +80,11 @@ class MainActivity:ComponentActivity(){
       OutlinedTextField(text,{text=it.take(160);consent=false;vm.stop()},Modifier.fillMaxWidth(),label={Text(t("افتح واتساب أو ابحث عن …","Open WhatsApp or search for …"))},enabled=!listening)
       Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
        Button(onClick={consent=false;vm.preview(text)},enabled=!listening&&text.isNotBlank()){Text(t("معاينة الخطة","Dry run"))}
-       OutlinedButton(onClick={voice.cancel();listening=false;vm.stop();text=""}){Text(t("إيقاف","Stop"))}
+       OutlinedButton(onClick={voice.cancel();speaker.stop();listening=false;vm.stop();text=""}){Text(t("إيقاف","Stop"))}
       }
-      Text(when(phase){
+      TextButton(onClick={vm.stop();providers=true},enabled=!listening){Text(t("مزودو الذكاء • معاينة اختيارية","AI providers • optional preview"))}
+      if(providers)ProvidersPanel(ar,text,{providers=false}){suggestion->text=suggestion;consent=false;vm.preview(suggestion)}
+      val status=when(phase){
        Phase.FIELD_VERIFIED->t("تم التحقق من نص البحث فقط، لا من وجود المحادثة","Search text verified, not conversation results")
        Phase.COMPLETE->t("تم التحقق من فتح التطبيق","App opening verified")
        Phase.UNVERIFIED->t("النتيجة غير مؤكدة","Outcome unverified")
@@ -88,7 +93,12 @@ class MainActivity:ComponentActivity(){
        Phase.PLAN->t("معاينة فقط","Preview only")
        Phase.IDLE->t("جاهز","Ready")
        else->t("جارٍ التحقق…","Verifying…")
-      })
+      }
+      Text(status)
+      val path by vm.progress.collectAsState()
+      if(path.isNotBlank())Text(path)
+      if(phase==Phase.COMPLETE && vm.queue.index+1<vm.queue.actions.size)Button(onClick={vm.next()}){Text(t("مراجعة الخطوة التالية","Review next step"))}
+      TextButton(onClick={speaker.speak(status,ar){error=t("لا يتوفر صوت محلي","No offline voice available")}},enabled=!listening){Text(t("نطق الحالة","Speak status"))}
       val a=vm.action
       if(a!=null && phase==Phase.PLAN){
        if(a is Action.FindChat) Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text(t("أوافق على فتح واتساب والنقر على البحث وإدخال «${a.name}» في الحقل الفارغ والتحقق منه. يتطلب إمكانية الوصول. لا إرسال.","Open WhatsApp, click Search, fill the empty box with “${a.name}” and check it. Requires Accessibility. No sending."))} else Text(t("فتح ${a.destination.ar} ثم فحص حزمة النافذة فقط. لا تعديل.","Open ${a.destination.en}, then inspect window package only. No edits."))
@@ -97,6 +107,8 @@ class MainActivity:ComponentActivity(){
       }
       Text(t("مثال تجريبي: افتح واتساب وابحث عن مثال","Experimental: search WhatsApp for example"))
       Text(Target.entries.joinToString(" • "){if(ar)it.ar else it.en})
+      HorizontalDivider()
+      Skills(ar,p,text,::save){s->voice.cancel();listening=false;text=s;consent=false;vm.preview(s)}
       HorizontalDivider()
       Text(getString(R.string.purpose))
       TextButton(onClick={try{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}catch(_:android.content.ActivityNotFoundException){error=t("الإعدادات غير متاحة","Settings unavailable")}}){Text(t("إعداد إمكانية الوصول","Accessibility settings"))}

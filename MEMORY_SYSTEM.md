@@ -1,3 +1,3 @@
-# PARTIAL — preferences
+# PARTIAL — DataStore
 
-Device.kt defines private DataStore local with assistant, wake, language, saveLog and history. MainActivity offers editing and history clearing. The companion independently supports browser-local note search, edit and delete. No Room schema, encrypted vault, semantic recall or synchronization. Do not store authentication data.
+Device.kt and AssistantPanels.kt: private preferences, up to 20 opt-in run traces and 20 canonical launch sequences. Enable shortcuts to search by English application name, edit, preview or remove a plan. Disabling hides, not erases. No raw query or screen capture is saved by shortcuts. Provider profiles separately use Vault. No Room, semantic recall, cross-device sync or encrypted general history.

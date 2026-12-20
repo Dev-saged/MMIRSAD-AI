@@ -30,3 +30,20 @@ class Voice(private val context:Context){
   } catch(_:RuntimeException){cancel();result(null)}
  }
 }
+
+class Speaker(private val context:Context){
+ private var tts:android.speech.tts.TextToSpeech?=null
+ private var generation=0L
+ fun stop(){generation++;tts?.stop();tts?.shutdown();tts=null}
+ fun speak(text:String,ar:Boolean,failed:()->Unit){
+  stop();val id=generation
+  tts=android.speech.tts.TextToSpeech(context){status->
+   android.os.Handler(context.mainLooper).post {
+    if(id!=generation)return@post
+    val engine=tts?:return@post
+    val voice=engine.voices?.firstOrNull{!it.isNetworkConnectionRequired && it.locale.language==(if(ar)"ar" else "en") && "notInstalled" !in it.features.orEmpty()}
+    if(status!=0 || voice==null || engine.setVoice(voice)!=0 || engine.speak(text,0,null,"status")!=0)failed()
+   }
+  }
+ }
+}

@@ -1,3 +1,3 @@
-# Capabilities • 0.1.0
+# 0.2.0 capability index
 
-PARTIAL: bilingual Compose, automatic system theme, preference onboarding, local grammar, app launch, search handoff, optional package verification, WhatsApp search experiment, stop overlay, offline dictation, event history. See ACCEPTANCE.md for limits. The standalone web companion has local extractive summaries and editable browser notes, not shared with Android. No background assistant, provider or installed LLM.
+See ACCEPTANCE.md for test scope and status. Native bilingual UI, system theme, manual speech and status TTS, bounded local commands, user-paced app sequences, optional encrypted model profiles, local CPU model import, opt-in shortcuts, history, diagnostics, package checks and experimental WhatsApp search overlay. No general autonomous interaction. The companion has browser-only notes, extractive summaries, previews, external web search and release downloads; no Android bridge.

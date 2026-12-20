@@ -778,3 +778,14 @@ textarea,
     transition: none !important;
   }
 }
+.releaseLink { color:var(--gold);font-size:14px;gap:7px }
+.releaseLink:hover { text-decoration:underline }
+.artifact {padding:18px 0;border-bottom:1px solid var(--border);text-align:start}
+.artifact a {display:flex;align-items:center;gap:16px;color:var(--gold)}
+.artifact a:hover strong {text-decoration:underline}
+.artifact a svg {width:44px;height:44px;background:var(--accent);padding:11px;border-radius:14px}
+.artifact small {display:block;color:var(--muted);font:13px/1.8 monospace;overflow-wrap:anywhere}
+.artifact summary {cursor:pointer;font:12px monospace;color:var(--muted);margin:10px 0 0}
+.artifact code {display:block;overflow-wrap:anywhere;margin-top:8px;user-select:all}
+@media(max-width:760px){.releaseLink span{display:none}}
+@media(max-width:415px){header{gap:7px;padding-inline:11px}.status{font-size:11px;padding:0 7px}.artifact small{font-size:10px}}

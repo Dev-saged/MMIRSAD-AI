@@ -12,12 +12,13 @@ sealed interface Action {
 }
 object Planner {
  fun parse(text:String):Action? {
+  if(!Sequences.safe(text))return null
   val s=text.trim()
   if(s.length !in 3..160 || s.any { it.isISOControl() }) return null
-  Regex("(?:افتح واتساب وابحث عن|ابحث في واتساب عن|search whatsapp for) (.{1,60})", RegexOption.IGNORE_CASE).matchEntire(s)?.let {return Action.FindChat(it.groupValues[1])}
+  Regex("(?:افتح (?:واتساب|whatsapp) وابحث عن|ابحث في واتساب عن|search whatsapp for) (.{1,60})", RegexOption.IGNORE_CASE).matchEntire(s)?.let {return Action.FindChat(it.groupValues[1])}
   val app=Regex("(?:[اأ]فتح|فتح|open) (?:تطبيق )?(.+)",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)
   if(app!=null) return Target.entries.firstOrNull { app.equals(it.en,true)||app==it.ar||app==it.ar.replace('إ','ا')||(it==Target.WHATSAPP && app=="واتس اب") }?.let { Action.Open(it) }
-  return Regex("(?:ابحث عن|search for) (.{1,120})",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)?.let { Action.Search(it) }
+  return Regex("(?:افتح المتصفح وابحث عن|دور على|ابحث عن|search for|open browser and search for) (.{1,120})",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)?.let { Action.Search(it) }
  }
 }
 val Action.destination get()=when(this){is Action.Open->target;is Action.FindChat->Target.WHATSAPP;is Action.Search->Target.CHROME}
@@ -33,9 +34,9 @@ object SecurityGate {
   Step.CHECK_FIELD->Evidence.MATCH
  }
  fun allows(action:Action,check:ContextCheck)=check.foreground && check.unlocked && check.available && when(action){
-  is Action.FindChat -> check.confirmed && action.name.isNotBlank() && action.name.length<=60 && action.name.none {it.isISOControl()}
+  is Action.FindChat -> check.confirmed && Sequences.safe(action.name) && action.name.length<=60 && action.name.none {it.isISOControl()}
   is Action.Open -> true
-  is Action.Search -> check.confirmed && action.query.isNotBlank() && action.query.length<=120 && action.query.none { it.isISOControl() }
+  is Action.Search -> check.confirmed && Sequences.safe(action.query) && action.query.length<=120 && action.query.none { it.isISOControl() }
  }
 }
 enum class Phase { IDLE, UNDERSTAND, OBSERVE, PLAN, VALIDATE, EXECUTE, VERIFY, RECOVER, COMPLETE, FIELD_VERIFIED, UNVERIFIED, BLOCKED, CANCELLED }
@@ -59,15 +60,15 @@ class Engine(private val clock:()->Long) {
   deadline=clock()+60000; attempts=0
   return generation
  }
- fun cancel(){ generation++; plan=null; mark(Phase.CANCELLED) }
+ fun cancel(){ generation++; plan=null; if(phase!=Phase.CANCELLED)mark(Phase.CANCELLED) }
  fun execute(id:Long,check:ContextCheck,dispatch:(Action)->Boolean){
   if(id!=generation || phase!=Phase.PLAN)return
   val a=plan?:return
   mark(Phase.VALIDATE)
   if(clock()>=deadline || !SecurityGate.allows(a,check)){ mark(Phase.BLOCKED);return }
-  mark(Phase.EXECUTE); val sent=dispatch(a)
+  mark(Phase.EXECUTE); val sent=runCatching {dispatch(a)}.getOrDefault(false)
   if(id!=generation)return
-  deadline=clock()+5000
+  deadline=clock()+Registry.tool(a).timeoutMs
   mark(if(sent) Phase.VERIFY else Phase.BLOCKED)
  }
  fun verify(id:Long,pkg:String?,unlocked:Boolean,snapshot:Snapshot?=null,perform:(Step,Int)->Boolean={_,_->false}){
@@ -81,7 +82,7 @@ class Engine(private val clock:()->Long) {
    }
    if(step==Step.CHECK_FIELD){mark(Phase.FIELD_VERIFIED);return}
    mark(Phase.VALIDATE);mark(Phase.EXECUTE)
-   val sent=perform(step,window)
+   val sent=runCatching {perform(step,window)}.getOrDefault(false)
    if(id!=generation)return
    step=if(step==Step.OPEN_SEARCH) Step.FILL_SEARCH else Step.CHECK_FIELD
    mark(if(sent)Phase.VERIFY else Phase.UNVERIFIED);return
