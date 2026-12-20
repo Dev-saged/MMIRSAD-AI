@@ -1,0 +1,3 @@
+# PARTIAL — foreground only
+
+Voice.kt requires API 31+ and an available createOnDeviceSpeechRecognizer. No network recognizer fallback. Requests ar-PS or en-US, subject to installed language support. Manual microphone uses RECORD_AUDIO only on request. A new session discards the old recognizer and onStop cancels it. A transcript becomes a preview, not an execution. Stop words are handled only during recognition. No simultaneous voice stop during external actions, dialect verification, local TTS or second engine.

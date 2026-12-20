@@ -1,0 +1,3 @@
+# Agent runtime
+
+Engine.prepare invalidates prior ids and records UNDERSTAND → OBSERVE → PLAN or BLOCKED. OBSERVE at preview is a checkpoint, not a screen scrape. Device state is sampled at execution. A plan expires in 60 s. VALIDATE checks capabilities, then EXECUTE delegates one launch. VERIFY and RECOVER inspect up to ten missing observations, nominally 400 ms apart, with a 5 s clock budget. A synchronous platform call may overrun this budget. No dispatch retries. Stop invalidates the id and cancels the polling job, but cannot undo a platform event. No persistence of active sessions after process death.

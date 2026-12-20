@@ -1,0 +1,5 @@
+# Threat model
+
+Untrusted UI text cannot become a command. Search input is data, never code. No Android INTERNET permission, provider tokens, model import, external tools or background listener. No third-party receiver for automated launches. BIND_ACCESSIBILITY_SERVICE restricts service binding to Android. Only enable Accessibility on an isolated test device. Users can revoke it from system settings.
+
+Residual risks: service grants broad visibility; malicious app impersonation by package on a compromised device, race after final node check, input methods and browser history, manual interaction within the same window, modified selectors and incorrectly marked password fields. Do not use with secrets. The companion stores notes unencrypted. Do not distribute the test signer as a trusted update. Third-party licenses, supply-chain vulnerability scanning, trust revalidation, backup/rollback, protected-screen detection and Play policy review remain release blockers. Report privately to the repository maintainer, without screenshots or personal input.

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ai.mirsad.EngineTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-20T20:47:40.449Z" hostname="e2b.local" time="0.04">
+  <properties/>
+  <testcase name="noSearchAssumption" classname="ai.mirsad.EngineTest" time="0.026"/>
+  <testcase name="superseded" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <testcase name="stoppedBetweenSteps" classname="ai.mirsad.EngineTest" time="0.002"/>
+  <testcase name="chatConsent" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="cancel" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <testcase name="dryRun" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="mismatch" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="switchedWindow" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="bounded" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <testcase name="scope" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="deadline" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="singleDispatch" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="occupied" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <testcase name="consent" classname="ai.mirsad.EngineTest" time="0.0"/>
+  <testcase name="rejects" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <testcase name="fieldVerifiedOnly" classname="ai.mirsad.EngineTest" time="0.002"/>
+  <testcase name="languages" classname="ai.mirsad.EngineTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
