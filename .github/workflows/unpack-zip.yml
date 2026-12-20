@@ -1,78 +1,197 @@
-# عند رفع أي ملف .zip في جذر المستودع يُفكّ تلقائياً ويُحذف ويُكوَّم.
-# يزيل أي غلاف مجلد واحد فائض أولاً (شائع عند ضغط مجلد كامل)، بغض النظر عن نوع المشروع.
-# بعدها: لو كان مشروع Gradle (Android/JVM) يبحث عن settings.gradle.kts كمرجع إضافي.
-# .github/ لا تُنسخ أبداً لحماية الـworkflows الموجودة.
 
 name: Unpack ZIP Upload
 
 on:
   push:
-    branches: ['**']
+    branches:
+      - main
+    paths:
+      - "*.zip"
+
   workflow_dispatch:
+    inputs:
+      zip_name:
+        description: "ZIP filename in repository root"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: unpack-${{ github.ref }}
-  cancel-in-progress: true
+  group: unpack-zip-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   unpack:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Detect and unpack zip
+      - name: Select ZIP file
+        id: select
+        shell: bash
         run: |
-          shopt -s nullglob
-          zips=( *.zip )
-          if [ ${#zips[@]} -eq 0 ]; then
-            echo "No zip found — nothing to do."
-            exit 0
-          fi
-          ZIP="${zips[0]}"
-          echo "Unpacking: $ZIP"
-          rm -rf /tmp/unz && mkdir /tmp/unz
-          unzip -q -o "$ZIP" -d /tmp/unz
+          set -euo pipefail
 
-          # إزالة أي غلاف مجلد واحد فائض (zip فيه مجلد وحيد يحوي كل شيء)
-          ROOT=/tmp/unz
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            ZIP="${{ inputs.zip_name }}"
+          else
+            ZIP=""
+
+            for file in *.zip; do
+              [[ -f "$file" ]] || continue
+
+              if git diff-tree --no-commit-id \
+                --name-only -r "${{ github.event.before }}" \
+                "${{ github.sha }}" | grep -Fxq "$file"; then
+                ZIP="$file"
+                break
+              fi
+            done
+          fi
+
+          if [[ -z "$ZIP" || "$ZIP" != "$(basename "$ZIP")" || "$ZIP" != *.zip || ! -f "$ZIP" ]]; then
+            echo "No valid ZIP found."
+            exit 1
+          fi
+
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "Selected: $ZIP"
+
+      - name: Extract and validate archive
+        shell: bash
+        env:
+          ZIP_NAME: ${{ steps.select.outputs.zip }}
+        run: |
+          set -euo pipefail
+
+          WORK="/tmp/mirsad-unpack"
+          EXTRACT="$WORK/extracted"
+          STAGE="$WORK/stage"
+
+          rm -rf "$WORK"
+          mkdir -p "$EXTRACT" "$STAGE"
+
+          # Reject unsafe archive paths and links.
+          python3 - "$ZIP_NAME" <<'PY'
+          import sys, zipfile, pathlib, stat
+
+          archive = sys.argv[1]
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  p = pathlib.PurePosixPath(item.filename)
+
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe path: {item.filename}")
+
+                  if "\\" in item.filename:
+                      raise SystemExit(f"Invalid path: {item.filename}")
+
+                  mode = item.external_attr >> 16
+                  kind = stat.S_IFMT(mode)
+
+                  if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+                      raise SystemExit(f"Unsupported file type: {item.filename}")
+
+              z.extractall("/tmp/mirsad-unpack/extracted")
+          PY
+
+          # Detect the actual project root.
+          ROOT="$EXTRACT"
+
           while true; do
-            entries=( "$ROOT"/* "$ROOT"/.[!.]* )
-            real=()
-            for e in "${entries[@]}"; do [ -e "$e" ] && real+=("$e"); done
-            if [ "${#real[@]}" -eq 1 ] && [ -d "${real[0]}" ]; then
-              ROOT="${real[0]}"
+            mapfile -t ENTRIES < <(
+              find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%f\n'
+            )
+
+            if [[ ${#ENTRIES[@]} -eq 1 && -d "$ROOT/${ENTRIES[0]}" ]]; then
+              ROOT="$ROOT/${ENTRIES[0]}"
             else
               break
             fi
           done
 
-          SETTINGS=$(find "$ROOT" -maxdepth 4 -name "settings.gradle.kts" | head -n1)
-          if [ -n "$SETTINGS" ]; then
-            SRC=$(dirname "$SETTINGS")
-            echo "Gradle root: $SRC"
-          else
-            SRC="$ROOT"
-            echo "Project root: $SRC"
+          # Locate Android project root if nested.
+          if [[ ! -f "$ROOT/settings.gradle.kts" ]]; then
+            SETTINGS="$(find "$ROOT" -maxdepth 5 -type f \
+              -name settings.gradle.kts -print -quit)"
+
+            if [[ -z "$SETTINGS" ]]; then
+              echo "ERROR: settings.gradle.kts not found."
+              exit 1
+            fi
+
+            ROOT="$(dirname "$SETTINGS")"
           fi
 
-          (cd "$SRC" && tar --exclude='./.github' -cf - .) | tar -xmf -
-          git rm -q "$ZIP"
+          echo "Project root: $ROOT"
+
+          # Required project validation.
+          test -f "$ROOT/settings.gradle.kts"
+          test -f "$ROOT/gradlew"
+          test -f "$ROOT/gradle/wrapper/gradle-wrapper.jar"
+          test -f "$ROOT/android/app/build.gradle.kts"
+
+          # Reject symbolic links in extracted project.
+          if find "$ROOT" -type l -print -quit | grep -q .; then
+            echo "ERROR: Symbolic links are not allowed."
+            exit 1
+          fi
+
+          # Copy the complete new project into staging.
+          cp -a "$ROOT"/. "$STAGE"/
+
+          # Preserve the currently executing unpack workflow.
+          mkdir -p "$STAGE/.github/workflows"
+          cp ".github/workflows/unpack-zip.yml" \
+            "$STAGE/.github/workflows/unpack-zip.yml"
+
+          # Keep executable permissions for Gradle.
+          chmod +x "$STAGE/gradlew"
+
+          # Ensure the new project is complete.
+          test -f "$STAGE/settings.gradle.kts"
+          test -f "$STAGE/gradle/wrapper/gradle-wrapper.jar"
+          test -f "$STAGE/android/app/build.gradle.kts"
+
+          echo "Archive validated successfully."
+
+          # Remove ZIP before synchronizing.
+          rm -f "$ZIP_NAME"
+
+          # Replace repository contents with the staged project.
+          # .git is preserved because it is not inside the sync source.
+          rsync -a --delete \
+            --exclude='.git' \
+            "$STAGE/" ./
+
+          echo "Project replacement completed."
+
+      - name: Commit replacement
+        shell: bash
+        run: |
+          set -euo pipefail
 
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
-          if [ -f tools/repomap.py ]; then python3 tools/repomap.py || true; git add -A; fi
+
           if git diff --cached --quiet; then
-            echo "Nothing changed after unpack."
-          else
-            git commit -m "Unpack $ZIP"
-            git push origin "HEAD:$GITHUB_REF_NAME"
-            echo "Done: pushed unpacked source."
+            echo "No changes to commit."
+            exit 0
           fi
+
+          git commit -m "Replace project with uploaded ZIP"
+
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "ZIP replacement completed successfully."
