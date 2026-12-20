@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 83 ملفاً · 3870 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: Dashboard.tsx 800 · globals.css 792 · repomap.py 146 · MainActivity.kt 125 · Device.kt 116 · apply-to-all-repos.yml 106 · AssistantPanels.kt 105 · build.yml 104
+> 83 ملفاً · 3989 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: Dashboard.tsx 800 · globals.css 792 · unpack-zip.yml 198 · repomap.py 146 · MainActivity.kt 125 · Device.kt 116 · apply-to-all-repos.yml 106 · AssistantPanels.kt 105
 
 ### ./
 - ACCEPTANCE.md (32)
@@ -49,7 +49,7 @@
 - build.yml (104)
 - new-project.yml (95)
 - repomap.yml (41)
-- unpack-zip.yml (79)
+- unpack-zip.yml (198)
 ### android/app/
 - build.gradle.kts (39)
 ### android/app/src/main/
