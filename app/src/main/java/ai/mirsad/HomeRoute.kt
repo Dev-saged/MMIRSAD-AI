@@ -30,7 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, openTask: (String) -> Unit) {
+fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, openTask: (String) -> Unit) {
  val mission by graph.missions.state.collectAsState()
  val ar = s.arabic
  val agent = graph.agent
@@ -62,7 +62,11 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  fun submit(value: String, from: String) {
   error = null
   agent.preview(value, from) { p ->
-   if (p == null) error = agent.planNote.value ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet."
+   if (p == null && agent.planNote.value == PlanningService.STAGED) graph.scope.launch {
+    val c = graph.templates.compile(value)
+    if (c is TemplateController.Compile.Ok && direct) graph.templates.start(c.template)
+   }
+   else if (p == null) error = agent.planNote.value ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet."
    else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
   }
  }
@@ -160,7 +164,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    },
    onResume = { agent.resume(direct) },
   ),
- )
+ ) { TemplateRunCard(graph) { onTemplates() } }
 
  approval?.let { req ->
   AlertDialog(

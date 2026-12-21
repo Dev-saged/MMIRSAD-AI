@@ -30,6 +30,7 @@ data class PlanOutcome(val plan: Plan?, val reason: String?)
  * في «محلي فقط» لا يغادر أي شيء الهاتف ولا تحويل للسحابة عند الفشل.
  */
 class PlanningService(private val graph: AppGraph) {
+ companion object { const val STAGED = "staged" }
  fun localPath(s: AppSettings): String? {
   val ctx = graph.app
   val f = when {
@@ -66,9 +67,15 @@ class PlanningService(private val graph: AppGraph) {
  suspend fun plan(text: String, screen: ScreenState?, allowRules: Boolean = true): PlanOutcome {
   if (allowRules) {
    runCatching { graph.skills.find(text) }.getOrNull()?.let { sk -> runCatching { graph.skills.markRun(sk.id) }; return PlanOutcome(sk.plan, null) }
-   RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
+   // طلب تلخيص أو إعداد داخل مشغّل لا تكفيه القواعد الثابتة
+   if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text)) RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
   }
   val s = graph.settings.settings.first()
+  // الأوامر متعددة المراحل تُرتَّب في قالب وتُنفَّذ مرحلة مرحلة على الشاشة الحية
+  if (allowRules && ai.mirsad.agent.TemplatePrompt.looksStaged(text)) {
+   if (s.aiMode != AiMode.LOCAL && graph.providers.enabled().isNotEmpty()) return PlanOutcome(null, STAGED)
+   if (ai.mirsad.agent.TemplatePrompt.needsScreen(text)) return PlanOutcome(null, if (s.arabic) "هذا أمر متعدد المراحل يحتاج مزوداً سحابياً: أضف مفتاحاً من تبويب «الذكاء» واجعل الوضع هجيناً." else "This multi-stage command needs a cloud provider: add a key under AI and switch to Hybrid.")
+  }
   val memory = memoryHints(text)
   if (s.aiMode != AiMode.CLOUD && prepareEngine(s)) {
    val r = runCatching { ModelPlanner(graph.engine, PlanSource.LOCAL_MODEL).plan(text, screen, memory, s.arabic) }

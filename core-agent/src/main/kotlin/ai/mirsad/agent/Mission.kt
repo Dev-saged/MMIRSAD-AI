@@ -49,6 +49,7 @@ data class MissionState(
  val log: List<String> = emptyList(),
  val message: String? = null,
  val review: List<String> = emptyList(),
+ val collected: List<String> = emptyList(),
 ) {
  val active get() = phase == MissionPhase.RUNNING || phase == MissionPhase.WAITING || phase.name.startsWith("PAUSED")
 }
@@ -59,6 +60,8 @@ sealed interface MissionMove {
  data class Wait(val ms: Long, val why: String = "") : MissionMove
  data class Finish(val summary: String) : MissionMove
  data class Hold(val draft: String, val why: String) : MissionMove
+ /** يحفظ نص الشاشة الحالية في ذاكرة المهمة لتلخيصه لاحقاً. */
+ data class Collect(val why: String = "") : MissionMove
 }
 
 data class MissionContext(val goal: String, val screen: ScreenState, val recent: List<String>, val counters: MissionCounters, val permit: MissionPermit, val elapsedMin: Int)
@@ -199,6 +202,11 @@ class MissionEngine(
     null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }
     is MissionMove.Finish -> { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = move.summary.take(300)) }; return }
     is MissionMove.Wait -> { set(gen) { it.copy(phase = MissionPhase.WAITING) }; note(gen, "wait: ${move.why.take(80)}"); delay(move.ms.coerceIn(1_000, 5 * 60_000)) }
+    is MissionMove.Collect -> {
+     val text = ScreenReader.summarize(view, 60)
+     if (text.isNotBlank()) set(gen) { it.copy(collected = (it.collected + text.take(4000)).takeLast(12)) }
+     note(gen, "collected: ${move.why.take(60)}")
+    }
     is MissionMove.Hold -> { set(gen) { it.copy(review = (it.review + move.draft.take(500)).takeLast(30)) }; note(gen, "held for review: ${move.why}") }
     is MissionMove.Act -> {
      val ok = act(gen, move, view, permit)

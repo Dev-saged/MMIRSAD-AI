@@ -63,7 +63,7 @@ class ChatClient(private val http: OkHttpClient = defaultClient()) {
   }
  }
 
- suspend fun complete(cfg: ProviderConfig, key: String?, system: String, user: String, maxTokens: Int = 800, image: ByteArray? = null, withTool: Boolean = false): Completion {
+ suspend fun complete(cfg: ProviderConfig, key: String?, system: String, user: String, maxTokens: Int = 1500, image: ByteArray? = null, withTool: Boolean = false): Completion {
   val started = System.nanoTime()
   val body = if (cfg.kind.protocol == Protocol.ANTHROPIC_MESSAGES) buildJsonObject {
    put("model", cfg.modelId); put("max_tokens", maxTokens); put("system", system); put("temperature", 0)

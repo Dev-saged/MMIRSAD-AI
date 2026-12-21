@@ -102,7 +102,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    }, label = "tabs") { current ->
     tabs.SaveableStateProvider(current.name) {
      when (current) {
-      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
+      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
       Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onHome = { tab = Tab.HOME }) }
@@ -121,6 +121,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
  NavHost(stack) { key ->
   val openTask = key.removePrefix("task:").takeIf { key.startsWith("task:") }
   if (key == "mission") MissionRoute(graph, s) { stack.pop() }
+  else if (key == "templates") TemplateStudioRoute(graph, s) { stack.pop() }
   else if (openTask != null) {
    val stepsFlow = remember(openTask) { graph.history.steps(openTask) }
    val steps by stepsFlow.collectAsState(initial = emptyList())
@@ -134,6 +135,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
    }
    Spacer(Modifier.height(8.dp))
    SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
+    ai.mirsad.ui.NavRow(t("استوديو القوالب", "Template studio"), t("الصق ما تريد، فيرتبه مراحل جاهزة بمعاملات", "Paste what you want; get runnable stages with parameters"), MirsadIcons.Layers, onClick = { stack.push("templates") })
     ai.mirsad.ui.NavRow(t("مهاراتك والتعليم بالعرض", "Your skills and teach by showing"), t("خطوات تكررها بعبارة واحدة", "Repeated steps behind one phrase"), MirsadIcons.Hand, onClick = onSkills)
    }
   }

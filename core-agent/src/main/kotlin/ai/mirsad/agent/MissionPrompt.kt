@@ -25,6 +25,7 @@ Each turn you see ONE screen and decide exactly ONE next move. Output ONLY one J
 {"move":"act","why":"<short reason>","remember":"<optional fact to keep, e.g. contacted @name>","steps":[{"verb":"...", ...}]}
 {"move":"wait","ms":<1000-300000>,"why":"..."}
 {"move":"hold","draft":"<message you want to send but are unsure about>","why":"..."}
+{"move":"collect","why":"<what useful information is on this screen>"}
 {"move":"finish","summary":"<what was achieved>"}
 Allowed verbs inside "steps" (exactly one step):
 ${ToolRegistry.schemaForModel()}
@@ -35,6 +36,7 @@ Hard rules:
 - Do not contact anyone already listed in CONTACTED. Contact only people who publicly showed buying intent (asked about price, availability, delivery) when the goal is sales.
 - Write like a polite human seller, short and specific to what the person wrote, in the person's dialect. Never send identical messages twice in a row.
 - If a page shows a limit, warning or verification, return {"move":"wait","ms":600000,"why":"platform limit"}.
+- If the GOAL has a DONE condition, return finish as soon as the screen shows it is met. If COLLECT is requested, use collect on every screen that holds relevant information (scroll and collect more than one screen when useful) before finishing.
 - When a step needs typing, use "type" with "submit": true only when the message is final.
 Language for "why"/"summary": ${if (arabic) "Arabic" else "English"}.
 """.trimIndent()
@@ -58,6 +60,7 @@ Language for "why"/"summary": ${if (arabic) "Arabic" else "English"}.
   val move = when (str("move")) {
    "wait" -> MissionMove.Wait(o["ms"]?.jsonPrimitive?.longOrNull ?: 5_000, str("why").orEmpty())
    "finish" -> MissionMove.Finish(str("summary").orEmpty())
+   "collect" -> MissionMove.Collect(str("why").orEmpty())
    "hold" -> str("draft")?.let { MissionMove.Hold(it, str("why").orEmpty()) }
    "act" -> when (val r = ActionParser.parse(body, PlanSource.CLOUD_MODEL, "")) {
     is ParseResult.Ok -> r.plan.steps.firstOrNull()?.let { MissionMove.Act(it, str("why").orEmpty()) }

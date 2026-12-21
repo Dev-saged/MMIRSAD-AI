@@ -82,7 +82,7 @@ data class HomeActions(
 )
 
 @Composable
-fun HomeScreen(state: HomeUiState, actions: HomeActions) {
+fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable ColumnScope.() -> Unit = {}) {
  val haptic = LocalHapticFeedback.current
  Column(
   Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -97,6 +97,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
    state.chips.forEach { StatusChip(it.text, tone = it.tone) }
   }
+  extra()
   state.updateText?.let { msg ->
    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

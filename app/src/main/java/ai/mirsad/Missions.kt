@@ -43,6 +43,17 @@ import java.util.UUID
 
 private val Context.missionStore by preferencesDataStore("missions")
 
+/** استدعاء نصي عبر أول مزود سحابي متاح، مع تجربة المفاتيح والانتقال للمزود التالي عند الفشل. */
+internal suspend fun cloudComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? {
+ val s = graph.settings.settings.first()
+ if (s.aiMode == AiMode.LOCAL) return null
+ val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
+ if (candidates.isEmpty()) return null
+ return runCatching {
+  Router.firstSuccess(candidates) { cfg -> graph.planner.withKeys(cfg) { key -> graph.chat.complete(cfg, key, system, user, maxTokens = maxTokens).text } }.second
+ }.getOrNull()
+}
+
 /** إعداد المهمة الأخير: الهدف وملف البائع والتصريح، ليعود المستخدم إليه دون إعادة كتابة. */
 data class MissionDraft(val goal: String, val profile: String, val permit: MissionPermit)
 
@@ -71,13 +82,9 @@ class MissionController(private val app: android.app.Application, private val gr
 
  private val brain = MissionBrain { ctx ->
   val s = graph.settings.settings.first()
-  val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
-  if (candidates.isEmpty() || s.aiMode == AiMode.LOCAL) return@MissionBrain null
   val sys = MissionPrompt.system(s.arabic)
   val user = MissionPrompt.user(ctx, profile, synchronized(contacted) { contacted.toList() })
-  val raw = runCatching {
-   Router.firstSuccess(candidates) { cfg -> graph.planner.withKeys(cfg) { key -> graph.chat.complete(cfg, key, sys, user, maxTokens = 500).text } }.second
-  }.getOrNull() ?: return@MissionBrain null
+  val raw = cloudComplete(graph, sys, user, 500) ?: return@MissionBrain null
   val parsed = MissionPrompt.parse(raw)
   parsed.remember?.let { r -> synchronized(contacted) { if (r !in contacted) contacted += r; while (contacted.size > 400) contacted.removeAt(0) } }
   parsed.move

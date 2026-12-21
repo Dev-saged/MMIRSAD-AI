@@ -1,4 +1,4 @@
-# MIRSAD AI 1.2.0 — تقرير القبول
+# MIRSAD AI 1.3.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -43,3 +43,7 @@
 | BLOCKED | اختبارات حية مع مزودين ونماذج وجهاز ARM حقيقي | — | تحتاج مفاتيح وجهازاً |
 
 اختبار E2E: محاكي API 29 و34، 13 سيناريو في `TestArenaActivity` — النتيجة: 13/13 على API 29 و13/13 على API 34 (commit 9f0ab58).
+
+| Staged commands (compile → stages → live engine → summarize) | PARTIAL | `TemplatePrompt`, `TemplateController`; unit tests `StagesTest`; needs a cloud provider on device |
+| Template studio (paste, edit, params, save, run) | PARTIAL | `TemplateStudio` UI; on-device check pending |
+| Collect move | PASS | `StagesTest.collectMoveStoresScreenText` + arena `mission_loop` |

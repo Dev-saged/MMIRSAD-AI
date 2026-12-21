@@ -116,6 +116,7 @@ class TestArenaActivity : ComponentActivity() {
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "أرسل الرد")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "حذف المحادثة")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.TypeText(ai.mirsad.tools.Selector(desc = "اكتب ردك"), "اطلب من www.example.com"), ai.mirsad.tools.Expectation.None)),
+   ai.mirsad.agent.MissionMove.Collect("chat"),
    ai.mirsad.agent.MissionMove.Finish("arena"),
   ))
   // نعيد الشاشة لأعلاها قبل المهمة لأن السيناريوهات السابقة مرّرتها
@@ -128,7 +129,7 @@ class TestArenaActivity : ComponentActivity() {
   val end = withTimeoutOrNull(120_000) { engine.state.first { !it.active && it.phase != ai.mirsad.agent.MissionPhase.IDLE } }
   delay(600)
   val chat = Snap.has("arena_chat_1_0")
-  val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && chat
+  val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && end.collected.any { it.contains("سارة") } && chat
   val detail = "${end?.phase} sends=${end?.counters?.sends} review=${end?.review?.size} chat=$chat"
   results += ArenaResult("mission_loop", ok, detail)
   Log.i(TAG, "mission_loop ${if (ok) "PASS" else "FAIL"} $detail")
