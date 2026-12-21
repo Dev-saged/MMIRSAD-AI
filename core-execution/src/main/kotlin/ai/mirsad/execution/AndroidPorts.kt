@@ -53,7 +53,14 @@ class AndroidScreen(private val context: Context, private val vision: (suspend (
  }.getOrDefault(true)
 
  override suspend fun observe(): ScreenState? = withContext(Dispatchers.Default) {
-  val st = runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull() ?: return@withContext null
+  var snap = runCatching { AccessibilityHub.service.value?.snapshot() }.getOrNull() ?: return@withContext null
+  // نافذة «التطبيق لا يستجيب» من النظام تحجب الشاشة: نختار «انتظار» ونكمل بدل أن تفشل المهمة
+  snap.state.elements.firstOrNull { it.resourceId == "android:id/aerr_wait" }?.let { wait ->
+   snap.node(wait.id)?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+   kotlinx.coroutines.delay(700)
+   snap = runCatching { AccessibilityHub.service.value?.snapshot() }.getOrNull() ?: return@withContext null
+  }
+  val st = snap.state
   // حين تكشف شجرة الوصول أقل من ثلاثة عناصر مسماة، نقرأ صورة الشاشة محلياً
   if (vision == null || st.elements.count { it.label.isNotBlank() } >= 3) return@withContext st
   val extra = runCatching { vision.invoke(st) }.getOrDefault(emptyList())

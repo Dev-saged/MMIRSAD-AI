@@ -113,12 +113,16 @@ class TestArenaActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val moves = ArrayDeque(listOf<ai.mirsad.agent.MissionMove>(
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.TypeText(ai.mirsad.tools.Selector(desc = "اكتب ردك"), "أهلاً سارة، السعر 89 درهم مع التوصيل لدبي"), ai.mirsad.tools.Expectation.None)),
-   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "إرسال الرد")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
+   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "أرسل الرد")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "حذف المحادثة")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
    ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.TypeText(ai.mirsad.tools.Selector(desc = "اكتب ردك"), "اطلب من www.example.com"), ai.mirsad.tools.Expectation.None)),
    ai.mirsad.agent.MissionMove.Finish("arena"),
   ))
-  val engine = ai.mirsad.agent.MissionEngine(lifecycleScope, ai.mirsad.execution.AndroidScreen(this), ai.mirsad.execution.AndroidActions(this),
+  // نعيد الشاشة لأعلاها قبل المهمة لأن السيناريوهات السابقة مرّرتها
+  val act = ai.mirsad.execution.AndroidActions(this)
+  val probe = ai.mirsad.execution.AndroidScreen(this)
+  repeat(5) { act.perform(ai.mirsad.tools.AgentAction.Scroll(ai.mirsad.tools.Direction.UP), null, null, probe.observe()); delay(350) }
+  val engine = ai.mirsad.agent.MissionEngine(lifecycleScope, ai.mirsad.execution.AndroidScreen(this), act,
    { moves.removeFirstOrNull() ?: ai.mirsad.agent.MissionMove.Finish("arena") }, pacer = graph.agent.runtime.pacer, selfPackage = "none")
   engine.start("arena", "arena mission", ai.mirsad.agent.MissionPermit(apps = setOf(packageName), allowSend = true, maxSends = 3, maxMinutes = 5))
   val end = withTimeoutOrNull(120_000) { engine.state.first { !it.active && it.phase != ai.mirsad.agent.MissionPhase.IDLE } }

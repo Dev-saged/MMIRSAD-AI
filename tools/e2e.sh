@@ -7,6 +7,7 @@ mkdir -p "$out"
 adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
 adb install -r MIRSAD-AI-x86_64.apk | tee "$out/install.txt"
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1 || true
 adb shell am start -W -n ai.mirsad/.MainActivity | tee "$out/start.txt"
 sleep 6
 pid=$(adb shell pidof ai.mirsad | tr -d '\r')
