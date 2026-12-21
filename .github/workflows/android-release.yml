@@ -4,7 +4,6 @@ on:
     branches: [main]
     tags: ['v*']
     paths-ignore: ['docs/code-index.md', '**.md', 'extras/**']
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,8 +24,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools > /dev/null
+      - name: Android SDK
+        run: |
+          sm=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager
+          yes | "$sm" --licenses > /dev/null || true
+          "$sm" 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools > /dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify wrapper
         run: |
@@ -35,7 +37,7 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon --stacktrace test
       - name: Lint
-        run: ./gradlew --no-daemon lintRelease
+        run: ./gradlew --no-daemon :app:lintRelease
       - name: Dependency report
         run: ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > dependency-report.txt
       - name: Release build
@@ -99,6 +101,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' > /dev/null
+      - name: Android SDK
+        run: |
+          sm=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager
+          yes | "$sm" --licenses > /dev/null || true
+          "$sm" 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools > /dev/null
       - uses: gradle/actions/dependency-submission@v4
