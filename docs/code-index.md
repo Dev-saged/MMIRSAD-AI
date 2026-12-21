@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 128 ملفاً · 16010 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Home.kt 211 · Mascot.kt 206 · Settings.kt 193 · Onboarding.kt 190
+> 144 ملفاً · 17459 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · RulePlanner.kt 211 · Home.kt 211 · Mascot.kt 206
 
 ### ./
 - ACCEPTANCE.md (22)
@@ -83,6 +83,16 @@
 - StopWordsTest.kt (20): StopWordsTest
 ### core/
 - build.gradle.kts (3)
+### core-agent/
+- build.gradle.kts (11)
+### core-agent/src/main/kotlin/ai/mirsad/agent/
+- Decision.kt (74): Verdict, Recovery, DecisionEngine, ScreenReader
+- Describe.kt (69): Describe, DryRunReport, DryRun
+- Gate.kt (73): GateContext, GateDecision, SecurityGate
+- Resolver.kt (68): Resolver
+- Runtime.kt (303): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
+### core-agent/src/test/kotlin/ai/mirsad/agent/
+- RuntimeTest.kt (162): RuntimeTest
 ### core-common/
 - build.gradle.kts (3)
 ### core-common/src/main/kotlin/ai/mirsad/common/
@@ -102,10 +112,25 @@
 - Settings.kt (133): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
+### core-planner/
+- build.gradle.kts (9)
+### core-planner/src/main/kotlin/ai/mirsad/planner/
+- Apps.kt (41): AppAlias, Apps
+- ModelPlans.kt (120): ModelPlan, ParseResult, ActionParser, PromptBuilder
+- RulePlanner.kt (211): Goal, Understanding, RulePlanner
+### core-planner/src/test/kotlin/ai/mirsad/planner/
+- PlannerTest.kt (78): PlannerTest
 ### core-security/
 - build.gradle.kts (11)
 ### core-security/src/main/kotlin/ai/mirsad/security/
 - SecretBox.kt (74): SecretBox, Keys, TextSealer, SecretBox.asSealer
+### core-tools/
+- build.gradle.kts (10)
+### core-tools/src/main/kotlin/ai/mirsad/tools/
+- Model.kt (136): Role, Bounds, UiElement, ScreenState, Direction, Selector, AgentAction +5
+- Registry.kt (53): Capability, ToolSpec, ToolRegistry
+### core-tools/src/test/kotlin/ai/mirsad/tools/
+- ModelTest.kt (31): ModelTest
 ### core-ui/
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
