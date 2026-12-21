@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 211 ملفاً · 23420 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 275 · Home.kt 259
+> 211 ملفاً · 23434 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 276 · Mission.kt 266
 
 ### ./
 - ACCEPTANCE.md (46)
@@ -108,7 +108,7 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (253): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
+- Mission.kt (266): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
 - MissionPrompt.kt (71): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
@@ -141,7 +141,7 @@
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (275): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (276): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
 ### core-mcp/
 - build.gradle.kts (9)
 ### core-mcp/src/main/kotlin/ai/mirsad/mcp/
