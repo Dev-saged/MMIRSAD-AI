@@ -4,42 +4,20 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 222 ملفاً · 24662 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 276 · Mission.kt 274
+> 192 ملفاً · 14259 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Runtime.kt 331 · Mission.kt 302 · Settings.kt 300 · AndroidPorts.kt 276 · Home.kt 260 · Agent.kt 257 · Missions.kt 231
 
 ### ./
-- ACCEPTANCE.md (55)
-- ACCESSIBILITY.md (7)
-- ACTION_EXECUTOR.md (12)
-- AGENT_ENGINE.md (13)
-- API_PROVIDERS.md (10)
-- ARCHITECTURE.md (33)
-- BUILD.md (9)
+- ACCEPTANCE.md (59)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
-- CONTINUATION_STATUS.md (4)
-- FEATURES.md (14)
-- LOCAL_MODELS.md (14)
-- MCP_INTEGRATION.md (9)
-- MEMORY_SYSTEM.md (7)
-- PERFORMANCE.md (9)
-- PERMISSIONS.md (13)
-- PLANNER_ENGINE.md (9)
-- PRIVACY.md (10)
-- README.md (21)
-- ROADMAP.md (12)
-- SCREEN_OBSERVER.md (8)
+- README.md (50)
 - SECURITY.md (16)
-- SECURITY_GATE.md (18)
-- TASK_LEARNING.md (15)
-- TESTING.md (8)
-- VOICE_ENGINE.md (12)
-- WAKE_WORD.md (15)
 - build.gradle.kts (25)
 - settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (171)
+- android-release.yml (189)
 - housekeeping.yml (25)
 - repomap.yml (41)
 - unpack-zip.yml (176)
@@ -48,12 +26,12 @@
 ### app/src/main/
 - AndroidManifest.xml (25)
 ### app/src/main/java/ai/mirsad/
-- Agent.kt (254): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
+- Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (213): AiRoute
-- HomeRoute.kt (204): HomeRoute, StopWords
+- HomeRoute.kt (216): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
-- MainActivity.kt (27): MainActivity
+- MainActivity.kt (34): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
 - MirsadApp.kt (65): AppGraph, MirsadApp
@@ -66,7 +44,8 @@
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
 - Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
-- Updates.kt (149): UpdateState, Updater, InstallReceiver
+- UpdateCard.kt (77): UpdateCard
+- Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
 - Voice.kt (137): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (67): VoiceRoute
@@ -112,7 +91,7 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (274): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
+- Mission.kt (302): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
 - MissionPrompt.kt (74): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
@@ -120,7 +99,7 @@
 - Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - DecisionTest.kt (29): DecisionTest
-- MissionTest.kt (87): MissionTest
+- MissionTest.kt (98): MissionTest
 - RuntimeTest.kt (162): RuntimeTest
 - StagesTest.kt (69): StagesTest
 ### core-ai/
@@ -162,7 +141,7 @@
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
 - ProviderStore.kt (99): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
-- Settings.kt (164): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Settings.kt (166): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 - Skills.kt (79): Skill, SkillSave, SkillMatch, SkillRepository
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
@@ -180,10 +159,10 @@
 - build.gradle.kts (9)
 ### core-network/src/main/kotlin/ai/mirsad/network/
 - Network.kt (70): Connection, NetworkException, EndpointPolicy, Http, Call.await
-- Update.kt (33): UpdatePolicy
+- Update.kt (43): UpdatePolicy
 ### core-network/src/test/kotlin/ai/mirsad/network/
 - PolicyTest.kt (23): PolicyTest
-- UpdateTest.kt (23): UpdateTest
+- UpdateTest.kt (27): UpdateTest
 ### core-planner/
 - build.gradle.kts (9)
 ### core-planner/src/main/kotlin/ai/mirsad/planner/
@@ -231,46 +210,29 @@
 ### core-voice/src/test/kotlin/ai/mirsad/voice/
 - VoiceTest.kt (21): VoiceTest
 ### docs/
+- ACCESSIBILITY.md (7)
+- ACTION_EXECUTOR.md (12)
+- AGENT_ENGINE.md (13)
+- API_PROVIDERS.md (10)
+- ARCHITECTURE.md (33)
+- BUILD.md (9)
+- FEATURES.md (14)
+- LOCAL_MODELS.md (14)
 - MASTER_PROMPT.md (922)
+- MCP_INTEGRATION.md (9)
+- MEMORY_SYSTEM.md (7)
+- PERFORMANCE.md (9)
+- PERMISSIONS.md (13)
+- PLANNER_ENGINE.md (9)
+- PRIVACY.md (10)
+- ROADMAP.md (12)
+- SCREEN_OBSERVER.md (8)
+- SECURITY_GATE.md (18)
+- TASK_LEARNING.md (15)
+- TESTING.md (8)
+- VOICE_ENGINE.md (12)
+- WAKE_WORD.md (15)
 - repo-map.md (39)
-### docs/evidence/
-- TEST-ai.mirsad.BoundaryTest.xml (9)
-- TEST-ai.mirsad.EngineTest.xml (24)
-### docs/evidence/0.2.0/
-- TEST-ai.mirsad.BoundaryTest.xml (9)
-- TEST-ai.mirsad.EngineTest.xml (24)
-- TEST-ai.mirsad.PlanningTest.xml (24)
-- TEST-ai.mirsad.ProviderTest.xml (14)
-### docs/evidence/0.2.1/
-- TEST-ai.mirsad.BoundaryTest.xml (9)
-- TEST-ai.mirsad.EngineTest.xml (24)
-- TEST-ai.mirsad.PlanningTest.xml (26)
-- TEST-ai.mirsad.ProviderTest.xml (16)
-### extras/web-dashboard/
-- drizzle.config.json (8)
-- eslint.config.mjs (9)
-- next.config.ts (6)
-- package-lock.json (8494)
-- package.json (35)
-- postcss.config.mjs (8)
-- tsconfig.json (43)
-### extras/web-dashboard/public/
-- MIRSAD-AI-ACCEPTANCE-REPORT.md (22)
-### extras/web-dashboard/src/app/
-- Release.tsx (38): Android, Release
-- globals.css (5)
-- layout.tsx (16): Layout
-- page.tsx (18): Home
-### extras/web-dashboard/src/app/api/health/
-- route.ts (14): GET
-### extras/web-dashboard/src/app/assistant/
-- Dashboard.tsx (800): summary, Dashboard
-- Wave.tsx (101): Wave
-- globals.css (792)
-- page.tsx (19): Home
-### extras/web-dashboard/src/db/
-- index.ts (25)
-- schema.ts (4)
 ### feature-history/
 - build.gradle.kts (13)
 ### feature-history/src/main/kotlin/ai/mirsad/feature/history/
@@ -310,15 +272,14 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (295): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
+- Settings.kt (300): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (195): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (32)
+- e2e.sh (36)
 - fetch-native.sh (12)
 - repomap.py (146): files, symbols, build, main
 - sign-release.sh (33)
-- verify-delivery.py (49): digest, entries
 <!-- repomap:auto:end -->
