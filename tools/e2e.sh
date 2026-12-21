@@ -16,6 +16,9 @@ adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad
 adb shell settings put secure accessibility_enabled 1
 sleep 6
 adb shell dumpsys accessibility | grep -i mirsad | head -5 | tee "$out/a11y.txt"
+adb shell screencap -p /sdcard/screen-start.png && adb pull /sdcard/screen-start.png "$out/screen-start.png" >/dev/null || true
+# تسجيل حي لأول ثوانٍ من تنفيذ مرصاد للسيناريوهات، يُعرض في README
+(adb shell screenrecord --size 720x1600 --bit-rate 4000000 --time-limit 25 /sdcard/demo.mp4 >/dev/null 2>&1 &)
 adb shell am start -n ai.mirsad/.arena.TestArenaActivity --ez autorun true
 for i in $(seq 1 90); do
  sleep 5
@@ -24,6 +27,7 @@ done
 adb logcat -d -s MIRSAD_E2E:I | tee "$out/e2e.log"
 adb logcat -d -b crash > "$out/crash.log" || true
 adb shell screencap -p /sdcard/arena.png && adb pull /sdcard/arena.png "$out/arena.png" >/dev/null || true
+adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
 summary=$(grep MIRSAD_E2E_SUMMARY "$out/e2e.log" | tail -1)
 echo "summary: $summary"

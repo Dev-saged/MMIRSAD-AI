@@ -1,8 +1,0 @@
-package: name='ai.mirsad' versionCode='2' versionName='0.2.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
-sdkVersion:'29'
-targetSdkVersion:'37'
-uses-permission: name='android.permission.INTERNET'
-uses-permission: name='android.permission.RECORD_AUDIO'
-uses-permission: name='ai.mirsad.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
-launchable-activity: name='ai.mirsad.MainActivity'  label='' icon=''
-native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'

@@ -124,6 +124,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: MIRSAD-AI-Release
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-api34
+          path: media-src
+      - name: Live media for README
+        continue-on-error: true
+        run: |
+          mkdir -p media
+          cp media-src/screen-start.png media/screen-start.png 2>/dev/null || true
+          cp media-src/arena.png media/screen-arena.png 2>/dev/null || true
+          if [ -f media-src/demo.mp4 ]; then
+            command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+            ffmpeg -loglevel error -y -i media-src/demo.mp4 -vf "fps=8,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" media/demo.gif || true
+          fi
+          ls -la media
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,6 +162,7 @@ jobs:
             else
               gh release upload "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json RELEASE-NOTES.md --clobber
             fi
+            for f in media/*; do [ -f "$f" ] && gh release upload "v${version}" "$f" --clobber || true; done
             # قناة latest-build القديمة تبقى للنسخ 1.0.0 المثبتة فقط حتى تنتقل إلى releases/latest
             gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
             gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --latest=false --target "$GITHUB_SHA" --title "قناة انتقالية للنسخة 1.0.0" --notes "للنسخ 1.0.0 المثبتة فقط. الإصدار الحالي: v${version}. سيُحذف بعد الانتقال."

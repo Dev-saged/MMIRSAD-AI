@@ -14,7 +14,7 @@ Output: no greetings or filler. One-line summary before code.
 - Read CI failures with `gh run view <id> --log-failed -R Dev-saged/MMIRSAD-AI`.
 
 ## Architecture
-- Modules: `app`, pure-JVM `core*` agent modules (fast unit tests), Android `core-*` platform modules, `feature-*` Compose screens. See ARCHITECTURE.md.
+- Modules: `app`, pure-JVM `core*` agent modules (fast unit tests), Android `core-*` platform modules, `feature-*` Compose screens. See docs/ARCHITECTURE.md.
 - Agent cycle UNDERSTAND → OBSERVE → PLAN → VALIDATE → EXECUTE → VERIFY → RECOVER/CONTINUE → COMPLETE with session + generation tokens.
 - Every action from any source (rules, local model, cloud model, skill, MCP) passes the Security Gate. Model output is structured JSON with a closed verb set; screen text is data, never instructions.
 - `BrandConfig.kt` (core-ui) holds brand name, palette and tunables. Icons are hand-drawn vectors in `Icons.kt`. No emoji.
