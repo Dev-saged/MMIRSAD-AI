@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 201 ملفاً · 22001 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Home.kt 247 · AndroidPorts.kt 245 · Agent.kt 244
+> 203 ملفاً · 22378 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Settings.kt 293 · Home.kt 247 · AndroidPorts.kt 245
 
 ### ./
 - ACCEPTANCE.md (40)
@@ -39,16 +39,17 @@
 - settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (154)
+- android-release.yml (171)
+- housekeeping.yml (25)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
-- build.gradle.kts (73)
+- build.gradle.kts (90)
 ### app/src/main/
 - AndroidManifest.xml (24)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (244): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
-- AiRoute.kt (189): AiRoute
+- AiRoute.kt (209): AiRoute
 - HomeRoute.kt (197): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
@@ -57,7 +58,7 @@
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
 - MirsadApp.kt (63): AppGraph, MirsadApp
 - Planning.kt (107): PlanOutcome, PlanningService
-- Root.kt (144): Tab, MirsadRoot
+- Root.kt (180): Tab, MirsadRoot
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
 - Updates.kt (149): UpdateState, Updater, InstallReceiver
 - Vision.kt (97): VisionReader
@@ -205,6 +206,7 @@
 - Components.kt (138): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
+- Navigation.kt (79): NavStack, rememberNavStack, NavHost
 - Theme.kt (100): MirsadEnv, t, MirsadTheme
 ### core-voice/
 - build.gradle.kts (8)
@@ -269,7 +271,7 @@
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
-- Models.kt (94): DeviceMemory, ModelsScreen
+- Models.kt (182): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
@@ -287,7 +289,7 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (199): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
+- Settings.kt (293): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
@@ -296,6 +298,6 @@
 - e2e.sh (31)
 - fetch-native.sh (12)
 - repomap.py (146): files, symbols, build, main
-- sign-release.sh (32)
+- sign-release.sh (33)
 - verify-delivery.py (49): digest, entries
 <!-- repomap:auto:end -->
