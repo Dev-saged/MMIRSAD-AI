@@ -16,3 +16,5 @@
 -dontwarn org.openjsse.**
 # sherpa-onnx تقرأ حقول الإعدادات بالاسم من JNI
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+# Tesseract يربط الدوال الأصلية بأسماء الأصناف
+-keep class com.googlecode.tesseract.android.** { *; }

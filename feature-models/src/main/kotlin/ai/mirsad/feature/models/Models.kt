@@ -49,7 +49,7 @@ fun ModelsScreen(
   items(statuses, key = { it.model.id }) { st ->
    val m = st.model
    val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
-   SectionCard(m.name, if (m.kind == ModelKind.LLM) MirsadIcons.Chip else MirsadIcons.Wave) {
+   SectionCard(m.name, when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; else -> MirsadIcons.Wave }) {
     Text(ltr(gb(m.size)) + " · " + m.license + " · " + t("يتطلب ذاكرة ", "needs RAM ") + ltr("${m.minRamMb} MiB"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(m.note, style = MaterialTheme.typography.bodySmall)
     if (!fits && m.kind == ModelKind.LLM) StatusChip(t("قد لا يكفي هذا الجهاز", "May not fit this device"), tone = Tone.WARN)

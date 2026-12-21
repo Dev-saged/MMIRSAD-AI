@@ -3,7 +3,7 @@ package ai.mirsad.models
 /** ملف ضمن حزمة نموذج، بحجم وبصمة SHA-256 معروفين مسبقاً. */
 data class ModelFile(val name: String, val url: String, val size: Long, val sha256: String)
 
-enum class ModelKind { LLM, STT, VAD }
+enum class ModelKind { LLM, STT, VAD, OCR }
 
 /** نموذج قابل للتنزيل: لا يُضمَّن أي نموذج داخل APK. */
 data class CatalogModel(
@@ -48,6 +48,14 @@ object ModelCatalog {
     ModelFile("base-tokens.txt", "$HF/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-tokens.txt", 816_730, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
    ),
    minRamMb = 4000, note = "More accurate Arabic recognition than tiny.",
+  ),
+  CatalogModel(
+   "tessdata", ModelKind.OCR, "Tesseract · Arabic + English (fast)", "Apache-2.0",
+   listOf(
+    ModelFile("ara.traineddata", "https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata", 1_432_056, "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729"),
+    ModelFile("eng.traineddata", "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata", 4_113_088, "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
+   ),
+   minRamMb = 2000, note = "Reads text from the screen image when accessibility shows too little.",
   ),
  )
  fun byId(id: String) = models.firstOrNull { it.id == id }

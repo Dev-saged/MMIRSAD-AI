@@ -1,5 +1,11 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+dependencyResolutionManagement {
+ repositories {
+  google(); mavenCentral()
+  // مكتبة OCR وحدها من JitPack، بإصدار مثبت
+  maven("https://jitpack.io") { content { includeGroup("com.github.adaptech-cz.Tesseract4Android") } }
+ }
+}
 rootProject.name = "MMIRSAD-AI"
 include(
  ":app", ":core", ":core-common", ":core-tools", ":core-planner", ":core-agent", ":core-network", ":core-ai",

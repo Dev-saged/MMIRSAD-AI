@@ -47,6 +47,16 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
  var happyTap by remember { mutableStateOf(false) }
  var savingSkill by remember { mutableStateOf(false) }
  val direct = !s.dryRunFirst
+ val upd by graph.updater.state.collectAsState()
+ LaunchedEffect(Unit) { graph.updater.check() }
+ val updateText = when (val u = upd) {
+  is UpdateState.Available -> if (ar) "إصدار جديد ${u.version} متاح" else "New version ${u.version} available"
+  is UpdateState.Downloading -> (if (ar) "يُنزّل التحديث " else "Downloading update ") + ai.mirsad.ui.ltr(if (u.total > 0) "${u.done * 100 / u.total}%" else "${u.done / 1_048_576} MB")
+  UpdateState.Installing -> if (ar) "يُثبّت التحديث…" else "Installing update…"
+  is UpdateState.Failed -> if (ar) "تعذّر التحديث، أعد المحاولة لاحقاً" else "Update failed, try again later"
+  else -> null
+ }
+ val updateAction = when (upd) { is UpdateState.Available -> if (ar) "تحديث" else "Update"; is UpdateState.Failed -> if (ar) "إعادة" else "Retry"; else -> null }
 
  fun submit(value: String, from: String) {
   error = null
@@ -119,6 +129,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    chips = chips, recent = recent, error = error, suggestions = suggestions,
    report = if (previewing) report else emptyList(), answer = st.answer,
    needsAccessibility = needsA11y, canResume = agent.canResume,
+   updateText = updateText, updateAction = updateAction,
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
@@ -137,6 +148,13 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
    onSaveSkill = { savingSkill = true },
+   onUpdate = {
+    when {
+     upd is UpdateState.Failed -> graph.scope.launch { graph.updater.check(force = true) }
+     !graph.updater.canInstall() -> runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) }
+     else -> graph.scope.launch { graph.updater.downloadAndInstall() }
+    }
+   },
    onResume = { agent.resume(direct) },
   ),
  )

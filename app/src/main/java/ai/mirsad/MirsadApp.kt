@@ -31,6 +31,8 @@ class AppGraph(val app: Application) {
  val tester by lazy { ai.mirsad.ai.ProviderTester(chat) }
  val planner by lazy { PlanningService(this) }
  val voice by lazy { VoiceHub(app, scope) }
+ val updater by lazy { Updater(app) }
+ val vision by lazy { VisionReader(app) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  fun applyRetention() = scope.launch {
@@ -41,7 +43,7 @@ class AppGraph(val app: Application) {
 class MirsadApp : Application() {
  override fun onTrimMemory(level: Int) {
   super.onTrimMemory(level)
-  if (level >= TRIM_MEMORY_RUNNING_LOW) graph.engine.onMemoryPressure()
+  if (level >= TRIM_MEMORY_RUNNING_LOW) { graph.engine.onMemoryPressure(); graph.vision.release() }
  }
 
  lateinit var graph: AppGraph
@@ -52,6 +54,7 @@ class MirsadApp : Application() {
   graph = AppGraph(this)
   graph.applyRetention()
   TeachSession.install(this)
+  graph.updater.cleanup()
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
   graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }
  }

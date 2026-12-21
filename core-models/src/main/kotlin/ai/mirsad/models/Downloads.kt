@@ -44,7 +44,9 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
   val dir = ModelFiles.dir(ctx, id).apply { mkdirs() }
   val remaining = model.size - ModelFiles.partial(ctx, model)
   if (StatFs(dir.path).availableBytes < remaining + 200L * Limits.MiB) return@withContext Result.failure(workDataOf(KEY_ERROR to "storage"))
-  val http = Http.client(readSeconds = 60, callSeconds = 0)
+  // تتبع التحويلات عبر HTTPS فقط؛ سلامة الملف تضمنها البصمة المثبتة
+  val http = Http.client(readSeconds = 60, callSeconds = 0).newBuilder().followRedirects(true).followSslRedirects(false)
+   .addNetworkInterceptor { chain -> if (!chain.request().url.isHttps) throw java.io.IOException("insecure redirect"); chain.proceed(chain.request()) }.build()
   var done = ModelFiles.partial(ctx, model)
   try {
    for (f in model.files) {

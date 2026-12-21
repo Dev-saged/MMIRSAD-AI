@@ -28,9 +28,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-class AndroidScreen(private val context: Context) : ScreenPort {
+class AndroidScreen(private val context: Context, private val vision: (suspend (ScreenState) -> List<ai.mirsad.tools.UiElement>)? = null) : ScreenPort {
  override suspend fun observe(): ScreenState? = withContext(Dispatchers.Default) {
-  runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull()
+  val st = runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull() ?: return@withContext null
+  // حين تكشف شجرة الوصول أقل من ثلاثة عناصر مسماة، نقرأ صورة الشاشة محلياً
+  if (vision == null || st.elements.count { it.label.isNotBlank() } >= 3) return@withContext st
+  val extra = runCatching { vision.invoke(st) }.getOrDefault(emptyList())
+  if (extra.isEmpty()) st else st.copy(elements = st.elements + extra, fromVision = true)
  }
  override fun unlocked() = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
 }

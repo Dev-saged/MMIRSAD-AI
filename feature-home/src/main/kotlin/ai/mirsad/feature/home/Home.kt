@@ -59,6 +59,8 @@ data class HomeUiState(
  val needsAccessibility: Boolean = false,
  val canResume: Boolean = false,
  val canSaveSkill: Boolean = false,
+ val updateText: String? = null,
+ val updateAction: String? = null,
 )
 
 data class HomeActions(
@@ -74,6 +76,7 @@ data class HomeActions(
  val onEnableAccessibility: () -> Unit = {},
  val onResume: () -> Unit = {},
  val onSaveSkill: () -> Unit = {},
+ val onUpdate: () -> Unit = {},
 )
 
 @Composable
@@ -91,6 +94,15 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
   }
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
    state.chips.forEach { StatusChip(it.text, tone = it.tone) }
+  }
+  state.updateText?.let { msg ->
+   Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+     Icon(MirsadIcons.Download, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+     Text(msg, Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+     state.updateAction?.let { TextButton(onClick = actions.onUpdate, modifier = Modifier.heightIn(min = 48.dp)) { Text(it) } }
+    }
+   }
   }
 
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

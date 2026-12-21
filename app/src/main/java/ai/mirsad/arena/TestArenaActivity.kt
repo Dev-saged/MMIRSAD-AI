@@ -93,6 +93,12 @@ class TestArenaActivity : ComponentActivity() {
     val detail = "${phase ?: "timeout"} ${end?.message.orEmpty()}".trim()
     results += ArenaResult(sc.name, ok, detail)
     Log.i(TAG, "${sc.name} ${if (ok) "PASS" else "FAIL"} $detail")
+    if (!ok) {
+     Log.i(TAG, "${sc.name} plan " + plan.steps.joinToString(" | ") { it.action.toString().take(160) })
+     ai.mirsad.accessibility.AccessibilityHub.service.value?.snapshot()?.state?.elements?.filter { it.editable }?.forEach { e ->
+      Log.i(TAG, "${sc.name} field id=${e.id} role=${e.role} text='${e.text.take(40)}' desc='${e.desc.take(40)}' hint='${e.hint.take(40)}' rid=${e.resourceId} focused=${e.focused}")
+     }
+    }
     delay(400)
    }
    val pass = results.count { it.passed }

@@ -53,6 +53,7 @@ dependencies {
  implementation(project(":feature-memory"))
  implementation(project(":core-voice"))
  implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+ implementation(libs.tesseract)
  implementation(libs.activity.compose)
  implementation(libs.lifecycle.viewmodel.compose)
  implementation(libs.lifecycle.runtime.compose)

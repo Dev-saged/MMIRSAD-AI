@@ -27,11 +27,18 @@ object DecisionEngine {
   }
   is Expectation.Visible -> if (after == null) Verdict.UNKNOWN else if (Resolver.present(expect.target, after)) Verdict.PASS else Verdict.FAIL
   is Expectation.FieldEquals -> {
-   val field = after?.let { s -> Resolver.resolve(expect.target, s)?.takeIf { it.editable } ?: s.elements.firstOrNull { it.focused && it.editable } }
+   val want = TextSafety.normalizeArabic(expect.text)
+   // بعد الكتابة قد يتغير نص الحقل الذي حُدد به، لذا نقبل الحقل المطابق بالموضع السابق أو بالتركيز
+   val prior = before?.let { Resolver.resolve(expect.target, it) }
+   val candidates = after?.elements?.filter { it.editable && !it.password }.orEmpty()
+   val field = after?.let { s -> Resolver.resolve(expect.target, s)?.takeIf { it.editable } }
+    ?: candidates.firstOrNull { prior != null && it.bounds == prior.bounds }
+    ?: candidates.firstOrNull { it.focused }
+   fun holds(e: ai.mirsad.tools.UiElement) = TextSafety.normalizeArabic(e.text).let { it == want || it.endsWith(" $want") || it.endsWith(",$want") }
    when {
     after == null -> Verdict.UNKNOWN
-    field == null -> Verdict.FAIL
-    TextSafety.normalizeArabic(field.text) == TextSafety.normalizeArabic(expect.text) -> Verdict.PASS
+    field != null && holds(field) -> Verdict.PASS
+    field == null && candidates.count { holds(it) } == 1 -> Verdict.PASS
     else -> Verdict.FAIL
    }
   }
