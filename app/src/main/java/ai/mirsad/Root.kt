@@ -84,6 +84,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  val select: (Tab) -> Unit = { t -> if (tab == t) stackOf(t)?.popToRoot() else tab = t }
  val openSettings: (SettingsPage) -> Unit = { p -> tab = Tab.SETTINGS; settings.popToRoot(); settings.push(p.name) }
  val openModels: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("MODELS") }
+ val openQuick: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("PROVIDERS"); ai.push("QUICK") }
 
  Scaffold(
   bottomBar = {
@@ -105,7 +106,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
       Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
-      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onHome = { tab = Tab.HOME }) }
+      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME }) }
      }
     }
    }
@@ -143,7 +144,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
 }
 
 @Composable
-private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, page: SettingsPage, stack: NavStack, onAi: () -> Unit, onModels: () -> Unit, onHome: () -> Unit) {
+private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, page: SettingsPage, stack: NavStack, onAi: () -> Unit, onModels: () -> Unit, onQuick: () -> Unit, onHome: () -> Unit) {
  val scope = rememberCoroutineScope()
  val back: () -> Unit = { stack.pop() }
  when (page) {
@@ -166,7 +167,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
   }
   SettingsPage.MEMORY -> MemoryRoute(activity, graph, s, update, onBack = back, toHome = onHome)
-  SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = back, openModels = onModels)
+  SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = back, openModels = onModels, onConnectFree = onQuick)
   SettingsPage.DIAGNOSTICS -> {
    var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
    DiagnosticsScreen(rows, onBack = back) { rows = Diagnostics.read(activity, s) }

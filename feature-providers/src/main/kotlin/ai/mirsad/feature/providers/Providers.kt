@@ -33,13 +33,14 @@ fun statusChip(s: ConnectionStatus?) = when (s) {
 
 /** قائمة المزودين بالأولوية والحالة. */
 @Composable
-fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (String?) -> Unit, onToggle: (String, Boolean) -> Unit) {
+fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (String?) -> Unit, top: @Composable () -> Unit = {}, onToggle: (String, Boolean) -> Unit) {
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item {
    ScreenHeader(t("المزودون", "Providers"), t("المفاتيح مشفرة في Keystore ولا تظهر كاملة أبداً", "Keys are encrypted in Keystore and never shown in full"), onBack) {
     IconButton(onClick = { onOpen(null) }) { Icon(MirsadIcons.Plus, t("إضافة", "Add")) }
    }
   }
+  item { top() }
   if (list.isEmpty()) item { EmptyState(MirsadIcons.Cloud, t("لا مزودين", "No providers"), t("أضف مزوداً لاستخدامه في الوضع الهجين أو السحابي.", "Add one to use Hybrid or Cloud mode.")) }
   items(list, key = { it.id }) { p ->
    SectionCard {

@@ -22,6 +22,16 @@ object ModelCatalog {
  private const val HF = "https://huggingface.co"
  val models = listOf(
   CatalogModel(
+   "gemma-4-e2b", ModelKind.LLM, "Gemma 4 E2B", "Apache-2.0",
+   listOf(ModelFile("model.litertlm", "$HF/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", 2_481_831_936, "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415")),
+   minRamMb = 5500, note = "Google's newest on-device model; strong Arabic, function calling.",
+  ),
+  CatalogModel(
+   "gemma-4-e4b", ModelKind.LLM, "Gemma 4 E4B", "Apache-2.0",
+   listOf(ModelFile("model.litertlm", "$HF/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm", 3_486_040_064, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d")),
+   minRamMb = 11000, note = "The strongest local brain; needs a 12GB phone.",
+  ),
+  CatalogModel(
    "qwen2.5-1.5b-q8", ModelKind.LLM, "Qwen2.5 1.5B Instruct · q8", "Apache-2.0",
    listOf(ModelFile("model.litertlm", "$HF/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm", 1_597_922_856, "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e")),
    minRamMb = 5500, note = "Multilingual incl. Arabic; best balance for 6GB+ phones.",
@@ -64,7 +74,7 @@ object ModelCatalog {
 /** حدود الذاكرة: لا تحميل إذا لم تكفِ الذاكرة الحرة، وحد أقصى 3GB لأي نموذج محلي. */
 object Limits {
  const val MiB = 1_048_576L
- const val MAX_MODEL = 3_072L * MiB
+ const val MAX_MODEL = 3_600L * MiB
  const val HEADROOM = 640L * MiB
  fun fits(bytes: Long, availableRam: Long, lowRamDevice: Boolean): Boolean =
   bytes in 1..MAX_MODEL && availableRam > bytes + HEADROOM && (!lowRamDevice || bytes <= 700L * MiB)

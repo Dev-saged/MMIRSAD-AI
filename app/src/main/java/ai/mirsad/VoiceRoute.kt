@@ -11,10 +11,11 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 
 /** يربط شاشة الصوت بمركز الصوت وخدمة التنبيه. */
 @Composable
-fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, openModels: () -> Unit) {
+fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, openModels: () -> Unit, onConnectFree: () -> Unit = {}) {
  val ar = s.arabic
  val hub = graph.voice
  val level by hub.level.collectAsState()
@@ -25,6 +26,10 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  var voices by remember { mutableStateOf(emptyList<Pair<String, Boolean>>()) }
  LaunchedEffect(ar) { voices = runCatching { hub.speaker.voices(ar).map { it.name to it.isNetworkConnectionRequired } }.getOrDefault(emptyList()) }
  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+ var neuralReady by remember { mutableStateOf(false) }
+ var previewing by remember { mutableStateOf<String?>(null) }
+ val scope = rememberCoroutineScope()
+ LaunchedEffect(s.aiMode, s.voiceEngine) { neuralReady = runCatching { hub.neural.available(s.copy(voiceEngine = "auto")) }.getOrDefault(false) }
  DisposableEffect(Unit) { onDispose { hub.cancel() } }
 
  val engines = hub.engines().map { e ->
@@ -37,7 +42,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning),
+  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing),
   VoiceActions(
    back = onBack,
    change = update,
@@ -47,6 +52,15 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
    openModels = openModels,
    toggleWake = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) },
    requestMic = { mic.launch(Manifest.permission.RECORD_AUDIO) },
+   preview = { id, tone ->
+    previewing = id
+    scope.launch {
+     val t = runCatching { ai.mirsad.ai.VoiceTone.valueOf(tone.uppercase()) }.getOrDefault(ai.mirsad.ai.VoiceTone.WARM)
+     runCatching { hub.neural.preview(id, t, ar, s.copy(voiceEngine = "auto")) }
+     previewing = null
+    }
+   },
+   connectFree = onConnectFree,
   ),
  )
 }

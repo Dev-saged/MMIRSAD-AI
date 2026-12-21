@@ -26,7 +26,7 @@ private fun groupOf(k: ModelKind) = when (k) { ModelKind.LLM -> ModelGroup.PLAN;
 fun recommendedFor(totalMb: Long): Set<String> = buildSet {
  add(if (totalMb >= 5500) "whisper-base-int8" else "whisper-tiny-int8")
  add("tessdata")
- if (totalMb >= 5500) add("qwen2.5-1.5b-q8")
+ if (totalMb >= 11000) add("gemma-4-e4b") else if (totalMb >= 5500) add("gemma-4-e2b")
 }
 
 @Composable
@@ -45,6 +45,8 @@ private fun ModelGroup.why() = when (this) {
 
 @Composable
 private fun arabicTitle(id: String, fallback: String) = when (id) {
+ "gemma-4-e2b" -> t("العقل المحلي · Gemma 4", "Local brain · Gemma 4")
+ "gemma-4-e4b" -> t("العقل المحلي الأقوى · Gemma 4 E4B", "Strongest local brain · Gemma 4 E4B")
  "qwen2.5-1.5b-q8" -> t("مخطِّط سريع · Qwen 2.5", "Fast planner · Qwen 2.5")
  "deepseek-r1-qwen-1.5b-q8" -> t("مخطِّط متأنٍّ · DeepSeek R1", "Careful planner · DeepSeek R1")
  "whisper-tiny-int8" -> t("سماع خفيف · Whisper Tiny", "Light listening · Whisper Tiny")
@@ -55,6 +57,8 @@ private fun arabicTitle(id: String, fallback: String) = when (id) {
 
 @Composable
 private fun arabicNote(id: String, note: String) = when (id) {
+ "gemma-4-e2b" -> t("أحدث نموذج من Google للهاتف: عربية أقوى وفهم أدق للأوامر بلا إنترنت. هاتف بذاكرة 6GB أو أكثر. الأوامر متعددة المراحل تبقى للمزود السحابي.", "Google's newest phone model: better Arabic and command understanding offline. 6GB+ phone. Multi-stage tasks still use a cloud provider.")
+ "gemma-4-e4b" -> t("أذكى عقل محلي متاح، لكنه يحتاج هاتفاً بذاكرة 12GB وأبطأ قليلاً.", "The smartest local brain available; needs a 12GB phone and is a bit slower.")
  "qwen2.5-1.5b-q8" -> t("الأفضل للأوامر اليومية بلا إنترنت: افتح، ابحث، اكتب. يحتاج هاتفاً بذاكرة 6GB.", "Best for everyday offline commands: open, search, type. Needs a 6GB phone.")
  "deepseek-r1-qwen-1.5b-q8" -> t("يفكّر قبل الإجابة فيكون أدق لكنه أبطأ. نزّله فقط إن لم يكفك الأول.", "Thinks before answering: more accurate but slower. Get it only if the first isn't enough.")
  "whisper-tiny-int8" -> t("سريع وخفيف، مناسب للأجهزة ذات الذاكرة المحدودة.", "Fast and light, for phones with limited memory.")

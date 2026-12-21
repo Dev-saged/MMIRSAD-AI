@@ -45,7 +45,11 @@ fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettin
  val providers by providersFlow.collectAsState(initial = emptyList())
  NavHost(stack) { key ->
   when (key) {
-   "PROVIDERS" -> ProvidersScreen(providers, onBack = { stack.pop() }, onOpen = { editing = it; stack.push("EDIT") }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
+   "PROVIDERS" -> {
+    val working by ai.mirsad.ai.Router.working.collectAsState()
+    ProvidersScreen(providers, onBack = { stack.pop() }, onOpen = { editing = it; stack.push("EDIT") }, top = { ai.mirsad.feature.providers.FreeProvidersCard(working) { stack.push("QUICK") } }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
+   }
+   "QUICK" -> QuickConnectRoute(graph, s, update) { stack.pop() }
    "EDIT" -> ProviderEdit(graph, providers.firstOrNull { it.id == editing }, s.arabic, onBack = { stack.pop() }) { editing = it }
    "MODELS" -> ModelsRoute(graph, s, update) { stack.pop() }
    "MCP" -> McpRoute(graph, s.arabic) { stack.pop() }
@@ -71,7 +75,7 @@ private fun AiHome(s: AppSettings, update: ((AppSettings) -> AppSettings) -> Uni
      Text(t("خطوتك الأولى: أضف مزوداً", "First step: add a provider"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
      Text(t("المهام الطويلة والمعقدة تحتاج عقلاً سحابياً. أضف مفتاح Gemini أو OpenAI أو OpenRouter، وجرّبه بزر واحد.", "Long, complex tasks need a cloud brain. Add a Gemini, OpenAI or OpenRouter key and test it with one tap."),
       style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-     Button(onClick = { open("PROVIDERS") }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة مزود", "Add provider")) }
+     Button(onClick = { open("PROVIDERS"); open("QUICK") }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("اربط مزوداً مجانياً", "Connect a free provider")) }
     }
    }
   }

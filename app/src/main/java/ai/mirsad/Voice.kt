@@ -87,7 +87,10 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
 }
 
 /** مركز الصوت: يختار المحرك، ويحجز الميكروفون لمستخدم واحد، ويدير النطق والمقاطعة. */
-class VoiceHub(private val ctx: Context, private val scope: CoroutineScope) {
+class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, graph: () -> AppGraph) {
+ val neural = NeuralSpeaker(ctx, scope, graph)
+ /** صار true إذا اضطر لصوت الجهاز لغياب الصوت البشري. */
+ val usedDeviceVoice = MutableStateFlow(false)
  val whisper = WhisperRecognizer(ctx, scope)
  private val androidLocal = AndroidRecognizer(ctx, onDevice = true)
  private val androidOnline = AndroidRecognizer(ctx, onDevice = false)
@@ -107,7 +110,7 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope) {
 
  /** يستمع لعبارة واحدة؛ النتيجة null عند الفشل و"" عند الصمت. */
  fun listen(s: AppSettings, result: (String?) -> Unit) {
-  cancel(); speaker.stop()
+  cancel(); speaker.stop(); neural.stop()
   val r = pick(s) ?: run { result(null); return }
   engine = r
   _listening.value = true
@@ -122,10 +125,12 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope) {
 
  fun say(text: String, s: AppSettings, failed: () -> Unit = {}) {
   scope.launch {
+   if (runCatching { neural.speak(text, s) }.getOrDefault(false)) { usedDeviceVoice.value = false; return@launch }
+   usedDeviceVoice.value = true
    val ok = runCatching { speaker.speak(text, s.arabic, s.ttsRate, s.ttsPitch, s.ttsVoice.ifBlank { null }, allowOnline(s)) }.getOrDefault(false)
    if (!ok) withContext(Dispatchers.Main) { failed() }
   }
  }
 
- fun stopSpeaking() = speaker.stop()
+ fun stopSpeaking() { neural.stop(); speaker.stop() }
 }

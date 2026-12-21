@@ -67,9 +67,12 @@ class ProviderTester(private val client: ChatClient = ChatClient()) {
  * ولا يعيد نفس الطلب لنفس المزود.
  */
 object Router {
+ /** آخر مزود أجاب، لعرض «من يعمل الآن». */
+ val working = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
  fun candidates(all: List<ProviderConfig>, usage: Usage, needVision: Boolean): List<ProviderConfig> =
   all.filter { it.enabled && usage in it.usages && (!needVision || it.capabilities.vision != false) }
-   .sortedWith(compareBy<ProviderConfig> { it.lastStatus == ConnectionStatus.ERROR }.thenBy { it.priority }.thenBy { it.name })
+   .sortedWith(compareBy<ProviderConfig> { Cooldown.cooling(it.id) }.thenBy { it.lastStatus == ConnectionStatus.ERROR }.thenBy { it.priority }.thenBy { it.name })
 
  fun shouldFallback(e: Throwable): Boolean {
   val p = e as? ProviderException ?: return false
@@ -79,8 +82,9 @@ object Router {
  suspend fun <T> firstSuccess(list: List<ProviderConfig>, call: suspend (ProviderConfig) -> T): Pair<ProviderConfig, T> {
   var last: Throwable = ProviderException(ErrorCode.UNSUPPORTED, message = "no provider")
   for (cfg in list) {
-   try { return cfg to call(cfg) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) {
+   try { return (cfg to call(cfg)).also { working.value = cfg.name } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) {
     last = e
+    if ((e as? ProviderException)?.code == ErrorCode.QUOTA) Cooldown.hit(cfg.id)
     if (!shouldFallback(e)) break
    }
   }

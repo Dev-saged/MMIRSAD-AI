@@ -30,7 +30,7 @@ class AppGraph(val app: Application) {
  val chat by lazy { ai.mirsad.ai.ChatClient() }
  val tester by lazy { ai.mirsad.ai.ProviderTester(chat) }
  val planner by lazy { PlanningService(this) }
- val voice by lazy { VoiceHub(app, scope) }
+ val voice by lazy { VoiceHub(app, scope) { this } }
  val updater by lazy { Updater(app) }
  val vision by lazy { VisionReader(app) }
  val mcp by lazy { McpRegistry(app, SecretBox(Keys.MCP).asSealer()) }

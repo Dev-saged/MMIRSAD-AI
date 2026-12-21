@@ -32,6 +32,8 @@ data class VoiceUiState(
  val heard: String?,
  val micGranted: Boolean,
  val wakeRunning: Boolean,
+ val neuralReady: Boolean = false,
+ val previewing: String? = null,
 )
 
 class VoiceActions(
@@ -43,6 +45,8 @@ class VoiceActions(
  val openModels: () -> Unit,
  val toggleWake: (Boolean) -> Unit,
  val requestMic: () -> Unit,
+ val preview: (String, String) -> Unit = { _, _ -> },
+ val connectFree: () -> Unit = {},
 )
 
 /** شاشة الصوت: محرك التعرف ولغته، صوت النطق، وعبارة التنبيه مع حدودها الحقيقية. */
@@ -86,8 +90,9 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     }
    }
   }
+  item { HumanVoice(st, a) }
   item {
-   SectionCard(t("صوت مرصاد", "Mirsad's voice"), MirsadIcons.Speaker) {
+   SectionCard(t("صوت الجهاز (احتياطي)", "Device voice (fallback)"), MirsadIcons.Speaker) {
     if (st.voices.isEmpty()) Text(t("لا توجد أصوات مثبتة لهذه اللغة؛ ثبّتها من إعدادات تحويل النص إلى كلام.", "No installed voices for this language; add one in text-to-speech settings."), style = MaterialTheme.typography.bodyMedium)
     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
      st.voices.forEachIndexed { i, (name, net) ->
@@ -144,6 +149,46 @@ private fun LevelMeter(level: Float, active: Boolean) {
    val h = size.height * (0.12f + 0.88f * v * (0.35f + 0.65f * fall))
    val x = i * w * 1.6f + w * 0.3f
    drawRoundRect(if (v > 0.02f) gold.copy(alpha = 0.45f + 0.55f * fall) else track, Offset(x, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
+  }
+ }
+}
+
+/** الصوت البشري: أصوات رجالية ونسائية بمعاينة مسموعة ونبرة يختارها المستخدم. */
+@Composable
+private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
+ val s = st.settings
+ val ar = LocalMirsad.current.arabic
+ SectionCard(t("الصوت البشري", "Human voice"), MirsadIcons.Sparkle) {
+  if (!st.neuralReady) {
+   Text(t("صوت طبيعي معبّر بالعربية والإنجليزية بدل صوت الجهاز الآلي. يحتاج مفتاح Gemini المجاني مرة واحدة.", "A natural, expressive voice in Arabic and English instead of the robotic device voice. Needs a free Gemini key once."), style = MaterialTheme.typography.bodyMedium)
+   Button(onClick = a.connectFree, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(t("اربط Gemini المجاني", "Connect free Gemini")) }
+  }
+  Text(t("المحرك", "Engine"), style = MaterialTheme.typography.titleSmall)
+  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+   listOf("auto" to t("بشري ثم الجهاز", "Human, then device"), "device" to t("الجهاز فقط", "Device only")).forEach { (k, label) ->
+    FilterChip(s.voiceEngine == k, { a.change { it.copy(voiceEngine = k) } }, { Text(label) })
+   }
+  }
+  Text(t("النبرة", "Tone"), style = MaterialTheme.typography.titleSmall)
+  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+   ai.mirsad.ai.VoiceTone.entries.forEach { tone ->
+    FilterChip(s.voiceTone.equals(tone.name, true), { a.change { it.copy(voiceTone = tone.name.lowercase()) } }, { Text(if (ar) tone.ar else tone.en) })
+   }
+  }
+  listOf(true to t("أصوات رجالية", "Male voices"), false to t("أصوات نسائية", "Female voices")).forEach { (male, title) ->
+   Text(title, style = MaterialTheme.typography.titleSmall)
+   ai.mirsad.ai.CloudVoice.voices.filter { it.male == male }.forEach { v ->
+    val chosen = s.neuralVoice == v.id
+    Surface(shape = MaterialTheme.shapes.medium, color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, onClick = { a.change { it.copy(neuralVoice = v.id) } }) {
+     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(if (ar) v.ar else v.en, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+      if (chosen) Icon(MirsadIcons.Check, null, tint = MaterialTheme.colorScheme.primary)
+      IconButton(onClick = { a.preview(v.id, s.voiceTone) }, enabled = st.neuralReady && st.previewing == null) {
+       if (st.previewing == v.id) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(MirsadIcons.Play, t("اسمع", "Listen"))
+      }
+     }
+    }
+   }
   }
  }
 }

@@ -1,4 +1,4 @@
-# MIRSAD AI 1.3.0 — تقرير القبول
+# MIRSAD AI 1.4.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -47,3 +47,8 @@
 | Staged commands (compile → stages → live engine → summarize) | PARTIAL | `TemplatePrompt`, `TemplateController`; unit tests `StagesTest`; needs a cloud provider on device |
 | Template studio (paste, edit, params, save, run) | PARTIAL | `TemplateStudio` UI; on-device check pending |
 | Collect move | PASS | `StagesTest.collectMoveStoresScreenText` + arena `mission_loop` |
+| Free provider quick connect (key page, clipboard detect, live models, auto test) | PARTIAL | `FreeProviders`, `QuickConnect.kt`; unit tests `FreeProvidersTest`; on-device check pending |
+| Provider failover with cooldown | PASS | `Router` + `Cooldown`; `FreeProvidersTest.cooldownMovesProviderLast` |
+| Human voice (Gemini TTS, 20 voices, tones, streaming, cache) | PARTIAL | `CloudVoice`, `NeuralSpeaker`; needs a Gemini key on device |
+| Local neural voice (Piper / Kokoro) | NOT IMPLEMENTED | planned |
+| Gemma 4 E2B/E4B local models | PARTIAL | catalog + LiteRT-LM 0.16.1; on-device load pending |
