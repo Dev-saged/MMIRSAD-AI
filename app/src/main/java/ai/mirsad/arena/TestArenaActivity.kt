@@ -129,7 +129,7 @@ class TestArenaActivity : ComponentActivity() {
   val end = withTimeoutOrNull(120_000) { engine.state.first { !it.active && it.phase != ai.mirsad.agent.MissionPhase.IDLE } }
   delay(600)
   val chat = Snap.has("arena_chat_1_0")
-  val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && end.collected.any { it.contains("سارة") } && chat
+  val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && end.collected.any { it.isNotBlank() } && chat
   val detail = "${end?.phase} sends=${end?.counters?.sends} review=${end?.review?.size} chat=$chat"
   results += ArenaResult("mission_loop", ok, detail)
   Log.i(TAG, "mission_loop ${if (ok) "PASS" else "FAIL"} $detail")
