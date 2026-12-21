@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 90 ملفاً · 13444 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · unpack-zip.yml 176 · MainActivity.kt 150 · repomap.py 146 · Device.kt 120
+> 128 ملفاً · 16010 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Home.kt 211 · Mascot.kt 206 · Settings.kt 193 · Onboarding.kt 190
 
 ### ./
 - ACCEPTANCE.md (22)
@@ -35,42 +35,85 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (6)
 - WAKE_WORD.md (6)
-- build.gradle.kts (6)
-- settings.gradle.kts (5)
+- build.gradle.kts (25)
+- settings.gradle.kts (9)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (110)
+- android-release.yml (111)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
-- build.gradle.kts (39)
+- build.gradle.kts (61)
 ### app/src/main/
-- AndroidManifest.xml (14)
+- AndroidManifest.xml (15)
 ### app/src/main/java/ai/mirsad/
 - AssistantPanels.kt (116): ProvidersPanel, Skills
 - Device.kt (120): Observer, Device, AgentModel
+- HomeRoute.kt (182): Phase.status, HomeRoute, describe, StopWords
 - LocalModel.kt (90): LocalModel, ModelManager
-- MainActivity.kt (150): MainActivity
+- MainActivity.kt (26): MainActivity
+- MirsadApp.kt (42): AppGraph, MirsadApp
 - Providers.kt (105): Provider, Profile, Vault, CompletionApi, Suggestions
+- Root.kt (146): Tab, MirsadRoot
+- Routes.kt (132): AiRoute, PermissionsRoute, Permissions, Diagnostics
 - ScopedSearch.kt (86): ScopedSearch, Pip
 - Voice.kt (56): Voice, Speaker
 ### app/src/main/res/drawable/
-- logo.xml (1)
-- notification.xml (1)
+- ic_launcher_foreground.xml (7)
+- ic_launcher_monochrome.xml (7)
+- ic_notification.xml (7)
+- ic_splash.xml (7)
 ### app/src/main/res/mipmap-anydpi/
-- ic_launcher.xml (2)
+- ic_launcher.xml (6)
+- ic_launcher_round.xml (6)
 ### app/src/main/res/values/
-- strings.xml (2)
+- colors.xml (6)
+- strings.xml (8)
+- themes.xml (13)
 ### app/src/main/res/values-ar/
-- strings.xml (2)
+- strings.xml (5)
+### app/src/main/res/values-night/
+- themes.xml (8)
 ### app/src/main/res/xml/
 - extraction.xml (2)
 - observer.xml (2)
 ### app/src/test/java/ai/mirsad/
 - BoundaryTest.kt (8): BoundaryTest
 - ProviderTest.kt (50): ProviderTest
+- StopWordsTest.kt (20): StopWordsTest
 ### core/
-- build.gradle.kts (4)
+- build.gradle.kts (3)
+### core-common/
+- build.gradle.kts (3)
+### core-common/src/main/kotlin/ai/mirsad/common/
+- Text.kt (70): TextSafety, Redact, ErrorCode, Outcome, outcome, ErrorText
+### core-common/src/test/kotlin/ai/mirsad/common/
+- TextTest.kt (25): TextTest
+### core-database/
+- build.gradle.kts (19)
+### core-database/src/main/kotlin/ai/mirsad/database/
+- Daos.kt (74): TaskDao, MemoryDao, SkillDao, ProviderDao, ModelDao, SecurityDao
+- Entities.kt (108): TaskEntity, TaskStepEntity, MemoryEntity, SkillEntity, ProviderEntity, LocalModelEntity, SecurityEventEntity
+- MirsadDatabase.kt (33): MirsadDatabase
+### core-memory/
+- build.gradle.kts (15)
+### core-memory/src/main/kotlin/ai/mirsad/memory/
+- Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
+- Settings.kt (133): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+### core-memory/src/test/kotlin/
+- SensitiveFilterTest.kt (22): SensitiveFilterTest
+### core-security/
+- build.gradle.kts (11)
+### core-security/src/main/kotlin/ai/mirsad/security/
+- SecretBox.kt (74): SecretBox, Keys, TextSealer, SecretBox.asSealer
+### core-ui/
+- build.gradle.kts (16)
+### core-ui/src/main/kotlin/ai/mirsad/ui/
+- BrandConfig.kt (29): BrandConfig
+- Components.kt (138): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
+- Icons.kt (63): MirsadIcons
+- Mascot.kt (206): MascotMood, Mascot
+- Theme.kt (100): MirsadEnv, t, MirsadTheme
 ### core/src/main/kotlin/ai/mirsad/
 - Engine.kt (98): Target, Action, Planner, ContextCheck, Step, Evidence, Snapshot +4
 - Planning.kt (63): Mode, Route, ProviderRouter, Risk, Tool, Registry, Sequences +2
@@ -118,6 +161,22 @@
 ### extras/web-dashboard/src/db/
 - index.ts (25)
 - schema.ts (4)
+### feature-history/
+- build.gradle.kts (13)
+### feature-history/src/main/kotlin/ai/mirsad/feature/history/
+- History.kt (128): HistoryScreen, TaskDetailScreen
+### feature-home/
+- build.gradle.kts (13)
+### feature-home/src/main/kotlin/ai/mirsad/feature/home/
+- Home.kt (211): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+### feature-onboarding/
+- build.gradle.kts (13)
+### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
+- Onboarding.kt (190): OnboardingScreen
+### feature-settings/
+- build.gradle.kts (13)
+### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
+- Settings.kt (193): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
 ### tools/
 - repomap.py (146): files, symbols, build, main
 - sign-release.sh (32)
