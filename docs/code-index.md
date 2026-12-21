@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 201 ملفاً · 21995 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 201 ملفاً · 22001 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Home.kt 247 · AndroidPorts.kt 245 · Agent.kt 244
 
 ### ./
@@ -39,7 +39,7 @@
 - settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (148)
+- android-release.yml (154)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
