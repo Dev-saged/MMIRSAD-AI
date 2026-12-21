@@ -210,15 +210,28 @@ class MissionEngine(
   }
  }
 
- private suspend fun act(gen: Long, move: MissionMove.Act, view: ScreenState, permit: MissionPermit): Boolean {
+ private suspend fun act(gen: Long, move: MissionMove.Act, observed: ScreenState, permit: MissionPermit): Boolean {
   val step = move.step
   val a = step.action
-  val target = when (a) {
-   is AgentAction.Tap -> Resolver.resolve(a.target, view)
-   is AgentAction.LongPress -> Resolver.resolve(a.target, view)
-   is AgentAction.DoubleTap -> Resolver.resolve(a.target, view)
-   is AgentAction.TypeText -> Resolver.resolveEditable(a.target, view) ?: view.elements.firstOrNull { it.focused && it.editable }
+  fun find(v: ScreenState) = when (a) {
+   is AgentAction.Tap -> Resolver.resolve(a.target, v)
+   is AgentAction.LongPress -> Resolver.resolve(a.target, v)
+   is AgentAction.DoubleTap -> Resolver.resolve(a.target, v)
+   is AgentAction.TypeText -> Resolver.resolveEditable(a.target, v) ?: v.elements.firstOrNull { it.focused && it.editable }
    else -> null
+  }
+  var view = observed
+  var target = find(view)
+  // الهدف قد تحجبه لوحة المفاتيح أو يكون خارج الشاشة: نغلق اللوحة أو نمرر ثم نبحث من جديد
+  if (DecisionEngine.needsTarget(a) && target == null) {
+   val tries = if (view.elements.any { it.focused && it.editable }) listOf(AgentAction.Back, AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN)) else listOf(AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN), AgentAction.Scroll(ai.mirsad.tools.Direction.UP))
+   for (fix in tries) {
+    actions.perform(fix, null, null, view)
+    screen.settle(pacer.quietWindow(), pacer.deadline("recover", false))
+    view = screen.observe() ?: break
+    target = find(view)
+    if (target != null) break
+   }
   }
   if (DecisionEngine.needsTarget(a) && target == null) { note(gen, "target missing: ${Describe.action(a, true).take(80)}"); fail(gen); return false }
   val base = SecurityGate.evaluate(step, GateContext(screen.unlocked(), PlanSource.CLOUD_MODEL, "", null, view, target, directMode = true))

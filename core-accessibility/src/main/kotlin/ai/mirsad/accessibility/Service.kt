@@ -61,7 +61,7 @@ class MirsadAccessibilityService : AccessibilityService() {
   if (pkg !in ownPackages) when (event.eventType) {
    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> AccessibilityHub.changed()
   }
-  if (!AccessibilityHub.agentBusy || pkg in ownPackages || AccessibilityHub.expected()) return
+  if (!AccessibilityHub.agentBusy || pkg in ownPackages || pkg == "android" || AccessibilityHub.expected()) return
   val userLike = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED ||
    event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
   if (userLike) AccessibilityHub.onUserIntervention?.invoke("user input in $pkg")

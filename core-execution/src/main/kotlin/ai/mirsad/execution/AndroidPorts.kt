@@ -56,6 +56,7 @@ class AndroidScreen(private val context: Context, private val vision: (suspend (
   var snap = runCatching { AccessibilityHub.service.value?.snapshot() }.getOrNull() ?: return@withContext null
   // نافذة «التطبيق لا يستجيب» من النظام تحجب الشاشة: نختار «انتظار» ونكمل بدل أن تفشل المهمة
   snap.state.elements.firstOrNull { it.resourceId == "android:id/aerr_wait" }?.let { wait ->
+   AccessibilityHub.expectEvents(2000)
    snap.node(wait.id)?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
    kotlinx.coroutines.delay(700)
    snap = runCatching { AccessibilityHub.service.value?.snapshot() }.getOrNull() ?: return@withContext null
