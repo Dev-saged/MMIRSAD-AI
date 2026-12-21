@@ -1,0 +1,10 @@
+Signer #1 certificate DN: CN=MIRSAD Evaluation Only
+Signer #1 certificate SHA-256 digest: 4e71262c5e1cf8a7bef768ffbf441d93ba8178705d520f0aeb715aa8cd46e519
+Signer #1 certificate SHA-1 digest: 8055990daae53338320cf4b3f7fe266ed4a03302
+Signer #1 certificate MD5 digest: 60138bb75e64e02d1cf0a915f38fe9b2
+app-release-unsigned.apk 71075229 bc58b288d70b4dda7beb0cca7500b16f6e8bbece7dc6aaa9ba5d02cd7abf31d1
+MIRSAD-AI-Release.apk 71093096 5c61cec4f9fc63f543ce86513b0a18d7a9781e5b4595aa2490131559d72063f5
+Signing metadata added: META-INF/EVALUATI.RSA
+Signing metadata added: META-INF/EVALUATI.SF
+Signing metadata added: META-INF/MANIFEST.MF
+PASS: 133 identical payload entries (excluding listed signing metadata)

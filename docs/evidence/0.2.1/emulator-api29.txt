@@ -1,0 +1,49 @@
+-- manualstart --
+Starting: Intent { cmp=ai.mirsad/.MainActivity }
+Status: timeout
+LaunchState: UNKNOWN (-1)
+Activity: ai.mirsad/.MainActivity
+WaitTime: 12716
+Complete
+-- device --
+Performing Streamed Install
+Success
+Starting: Intent { cmp=ai.mirsad/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: ai.mirsad/.MainActivity
+TotalTime: 0
+WaitTime: 324
+Complete
+UI hierchary dumped to: /sdcard/window.xml
+-- resumed --
+    versionCode=3 minSdk=29 targetSdk=37
+    versionName=0.2.1
+    mResumedActivity: ActivityRecord{c52327b u0 ai.mirsad/.MainActivity t6}
+-- onboard --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('  MIRSAD AI', '[70,57][242,81]'), ('العربية', '[254,59][288,79]'), ('Mirsad', '[117,132][204,162]'), ('Local planner • review before running', '[44,174][276,222]'), ('Speak • offline microphone', '[75,248][246,268]'), ('Open WhatsApp or search for …', '[36,344][284,392]'), ('Dry run', '[44,436][90,456]'), ('Stop', '[150,436][180,456]'), ('AI providers • optional preview', '[32,498][226,518]'), ('Ready', '[20,546][70,570]'), ('Speak status', '[32,598][115,618]')]
+-- previewUI --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('  MIRSAD AI', '[70,57][242,81]'), ('العربية', '[254,59][288,79]'), ('Mirsad', '[117,132][204,162]'), ('Local planner • review before running', '[44,174][276,222]'), ('Speak • offline microphone', '[75,248][246,268]'), ('Open Settings', '[20,320][300,384]'), ('Open WhatsApp or search for …', '[36,320][207,336]'), ('Dry run', '[44,412][90,432]'), ('Stop', '[150,412][180,432]'), ('AI providers • optional preview', '[32,474][226,494]'), ('Preview only', '[20,522][122,546]'), ('Settings', '[20,560][87,584]'), ('Speak status', '[32,612][115,632]')]
+-- runui --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('Local planner • review before running', '[44,24][276,29]'), ('Speak • offline microphone', '[75,55][246,75]'), ('Open Settings', '[20,127][300,191]'), ('Open WhatsApp or search for …', '[36,127][207,143]'), ('Dry run', '[44,219][90,239]'), ('Stop', '[150,219][180,239]'), ('AI providers • optional preview', '[32,281][226,301]'), ('Preview only', '[20,329][122,353]'), ('Settings', '[20,367][87,391]'), ('Speak status', '[32,419][115,439]'), ('Open Settings, then inspect window package only. No edits.', '[20,467][300,515]'), ('Run', '[44,543][70,563]'), ('Experimental: search WhatsApp for example', '[20,591][300,639]')]
+-- result --
+    mResumedActivity: ActivityRecord{fd68bb3 u0 com.android.settings/.Settings t7}
+-- returnui --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('Local planner • review before running', '[44,24][276,29]'), ('Speak • offline microphone', '[75,55][246,75]'), ('Open Settings', '[20,127][300,191]'), ('Open WhatsApp or search for …', '[36,127][207,143]'), ('Dry run', '[44,219][90,239]'), ('Stop', '[150,219][180,239]'), ('AI providers • optional preview', '[32,281][226,301]'), ('Outcome unverified', '[20,329][177,353]'), ('Settings', '[20,367][87,391]'), ('Speak status', '[32,419][115,439]'), ('Experimental: search WhatsApp for example', '[20,467][300,515]'), ('WhatsApp • Chrome • YouTube • Settings • Maps • Calendar', '[20,529][300,577]'), ('  Launch shortcuts', '[72,618][222,640]')]
+-- rtl --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('  MIRSAD AI', '[92,57][250,81]'), ('English', '[32,59][80,79]'), ('Mirsad', '[117,132][204,162]'), ('مخطط محلي • راجع قبل التنفيذ', '[64,174][256,198]'), ('تحدث • ميكروفون محلي', '[98,224][222,244]'), ('Open Settings', '[20,296][300,360]'), ('افتح واتساب أو ابحث عن …', '[162,296][284,313]'), ('معاينة الخطة', '[209,388][276,408]'), ('إيقاف', '[118,388][149,408]'), ('مزودو الذكاء • معاينة اختيارية', '[135,450][288,470]'), ('النتيجة غير مؤكدة', '[190,498][300,522]'), ('Settings', '[233,536][300,560]'), ('نطق الحالة', '[233,588][288,608]'), ('مثال تجريبي: افتح واتساب وابحث عن مثال', '[41,636][300,640]')]
+-- permission --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('Allow MIRSAD AI to record audio?', '[48,264][272,316]'), ('ALLOW', '[24,341][296,397]'), ('DENY', '[24,398][296,454]')]
+-- denied --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('  MIRSAD AI', '[92,57][250,81]'), ('English', '[32,59][80,79]'), ('إذن الميكروفون مرفوض', '[158,108][300,132]'), ('Mirsad', '[117,170][204,200]'), ('مخطط محلي • راجع قبل التنفيذ', '[64,212][256,236]'), ('تحدث • ميكروفون محلي', '[98,262][222,282]'), ('Open Settings', '[20,334][300,398]'), ('افتح واتساب أو ابحث عن …', '[162,334][284,351]'), ('معاينة الخطة', '[209,426][276,446]'), ('إيقاف', '[118,426][149,446]'), ('مزودو الذكاء • معاينة اختيارية', '[135,488][288,508]'), ('متوقف • لا يعكس الإجراءات السابقة', '[89,536][300,560]'), ('نطق الحالة', '[233,588][288,608]'), ('مثال تجريبي: افتح واتساب وابحث عن مثال', '[41,636][300,640]')]
+-- modelui --
+UI hierchary dumped to: /sdcard/mirsad.xml
+[('مصدر التخطيط', '[161,48][296,81]'), ('محلي فقط • قواعد', '[153,111][248,131]'), ('هجين • المحلي أولاً', '[153,167][248,187]'), ('مزود خارجي فقط', '[158,223][248,243]'), ('معاينة محلية', '[206,279][272,299]'), ('LiteRT-LM · CPU · 0 MiB', '[152,330][296,350]'), ('ملف موثوق بامتداد .litertlm فقط. حد الاستيراد 1536 MiB، والذاكرة المتاحة المطلوبة حجم الملف + 640 MiB على الأقل. لا توجد أوزان مضمّنة.', '[24,358][296,418]'), ('SHA-256', '[210,450][280,474]'), ('استيراد واستبدال', '[186,512][272,532]'), ('إغلاق وإيقاف', '[36,582][106,602]')]

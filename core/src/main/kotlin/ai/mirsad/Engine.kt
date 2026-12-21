@@ -13,12 +13,12 @@ sealed interface Action {
 object Planner {
  fun parse(text:String):Action? {
   if(!Sequences.safe(text))return null
-  val s=text.trim()
+  val s=text.trim().replace(Regex(" +")," ").replaceFirst(Regex("^(?:please |من فضلك |لو سمحت )",RegexOption.IGNORE_CASE),"")
   if(s.length !in 3..160 || s.any { it.isISOControl() }) return null
   Regex("(?:افتح (?:واتساب|whatsapp) وابحث عن|ابحث في واتساب عن|search whatsapp for) (.{1,60})", RegexOption.IGNORE_CASE).matchEntire(s)?.let {return Action.FindChat(it.groupValues[1])}
-  val app=Regex("(?:[اأ]فتح|فتح|open) (?:تطبيق )?(.+)",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)
+  val app=Regex("(?:[اأ]فتح|فتح|شغل|شغّل|افتحلي|افتح لي|launch|open) (?:تطبيق )?(.+)",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)
   if(app!=null) return Target.entries.firstOrNull { app.equals(it.en,true)||app==it.ar||app==it.ar.replace('إ','ا')||(it==Target.WHATSAPP && app=="واتس اب") }?.let { Action.Open(it) }
-  return Regex("(?:افتح المتصفح وابحث عن|دور على|ابحث عن|search for|open browser and search for) (.{1,120})",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)?.let { Action.Search(it) }
+  return Regex("(?:افتح المتصفح وابحث عن|دور على|دوّر على|ابحث لي عن|ابحث عن|search for|open browser and search for) (.{1,120})",RegexOption.IGNORE_CASE).matchEntire(s)?.groupValues?.get(1)?.let { Action.Search(it) }
  }
 }
 val Action.destination get()=when(this){is Action.Open->target;is Action.FindChat->Target.WHATSAPP;is Action.Search->Target.CHROME}

@@ -1,0 +1,104 @@
+name: Android Release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['docs/code-index.md', '**.md', 'extras/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify wrapper
+        run: |
+          echo 'b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+          chmod +x gradlew tools/*.sh
+      - name: Unit tests
+        run: ./gradlew --no-daemon --stacktrace test
+      - name: Lint
+        run: ./gradlew --no-daemon lintRelease
+      - name: Dependency report
+        run: ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > dependency-report.txt
+      - name: Release build
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Sign and verify
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: bash tools/sign-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MIRSAD-AI-Release
+          path: |
+            MIRSAD-AI-Release.apk
+            SIGNATURE.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+            dependency-report.txt
+  publish:
+    needs: build
+    if: github.event_name == 'push' && needs.build.outputs.signed == 'production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MIRSAD-AI-Release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP '"version":"\K[^"]+' version.json)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            gh release create "$tag" MIRSAD-AI-Release.apk SIGNATURE.txt --title "MIRSAD AI $tag" --notes-file "docs/releases/v${version}.md" --verify-tag
+          else
+            gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
+            gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --target "$GITHUB_SHA" --title "MIRSAD AI ${version} (latest build)" --notes "Automatic build of ${GITHUB_SHA::7}. See docs/releases/v${version}.md"
+          fi
+  dependencies:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' > /dev/null
+      - uses: gradle/actions/dependency-submission@v4

@@ -1,0 +1,22 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=MIRSAD Evaluation Only
+Signer #1 certificate SHA-256 digest: 4e71262c5e1cf8a7bef768ffbf441d93ba8178705d520f0aeb715aa8cd46e519
+Signer #1 certificate SHA-1 digest: 8055990daae53338320cf4b3f7fe266ed4a03302
+Signer #1 certificate MD5 digest: 60138bb75e64e02d1cf0a915f38fe9b2
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: e51989b19dbf87d876bc570635631ed6b8662b0206764080a83bc5651ecfe029
+Signer #1 public key SHA-1 digest: 2f552ecadc63037b6017194a89cbe39178d85608
+Signer #1 public key MD5 digest: 630ecb06e88f30a8e6768372307ec29d
+No errors detected in compressed data of /app/public/MIRSAD-AI-Release.apk.
+package: name='ai.mirsad' versionCode='3' versionName='0.2.1' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'29'
+targetSdkVersion:'37'
+5c61cec4f9fc63f543ce86513b0a18d7a9781e5b4595aa2490131559d72063f5  /app/public/MIRSAD-AI-Release.apk

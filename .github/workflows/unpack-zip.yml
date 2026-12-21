@@ -24,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.MIRSAD_PUSH_TOKEN }}
+          token: ${{ secrets.MIRSAD_PUSH_TOKEN || github.token }}
           fetch-depth: 0
 
       - name: Install tools
@@ -37,9 +37,13 @@ jobs:
             find . -maxdepth 1 -type f -iname "*.zip" -printf "%f\n"
           )
 
+          if [ "${#zips[@]}" -eq 0 ]; then
+            echo "No ZIP in repository root (deleted or already merged). Nothing to do."
+            echo "ZIP_FILE=" >> "$GITHUB_ENV"
+            exit 0
+          fi
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "Expected exactly one ZIP in repository root."
-            echo "Found: ${#zips[@]}"
+            echo "Expected exactly one ZIP in repository root. Found: ${#zips[@]}"
             exit 1
           fi
 
@@ -47,6 +51,7 @@ jobs:
           echo "Selected: ${zips[0]}"
 
       - name: Safely extract ZIP
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/mirsad-extracted"
@@ -92,6 +97,7 @@ jobs:
           PY
 
       - name: Detect project root
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           ROOT="$RUNNER_TEMP/mirsad-extracted"
@@ -112,6 +118,7 @@ jobs:
           echo "Project root: $PROJECT_ROOT"
 
       - name: Validate extracted project
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           test -f "$PROJECT_ROOT/settings.gradle.kts" \
@@ -120,6 +127,7 @@ jobs:
           echo "Project validation passed."
 
       - name: Merge files without deleting unmatched files
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           echo "Merging ZIP files into repository..."
@@ -131,6 +139,7 @@ jobs:
           echo "Merge completed."
 
       - name: Verify merged project
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           test -f settings.gradle.kts \
@@ -139,12 +148,14 @@ jobs:
           echo "Repository verification passed."
 
       - name: Remove uploaded ZIP
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           rm -f -- "$ZIP_FILE"
           echo "Uploaded ZIP removed."
 
       - name: Commit and push
+        if: env.ZIP_FILE != ''
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
