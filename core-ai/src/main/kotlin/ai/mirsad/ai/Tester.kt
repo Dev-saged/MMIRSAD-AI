@@ -1,6 +1,7 @@
 package ai.mirsad.ai
 
 import ai.mirsad.common.ErrorCode
+import ai.mirsad.network.EndpointPolicy
 
 enum class CheckStatus { PASS, FAIL, SKIPPED }
 
