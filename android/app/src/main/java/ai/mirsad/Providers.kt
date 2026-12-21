@@ -44,9 +44,12 @@ object Vault {
     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
   }.generateKey()
  }
- private fun field(p:Provider)=stringPreferencesKey("profile.${p.name}")
- suspend fun save(ctx:Context,p:Provider,value:Profile?)=withContext(Dispatchers.IO){
-  val f=field(p)
+ private fun field(p:Provider,slot:Int):Preferences.Key<String> {
+  require(slot in 1..3)
+  return stringPreferencesKey("profile.${p.name}"+if(slot==1)"" else ".$slot")
+ }
+ suspend fun save(ctx:Context,p:Provider,value:Profile?,slot:Int=1)=withContext(Dispatchers.IO){
+  val f=field(p,slot)
   if(value==null){ctx.store.edit {it.remove(f)};return@withContext}
   value.validate(p)
   val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());c.updateAAD(f.name.toByteArray())
@@ -54,8 +57,8 @@ object Vault {
   val blob=Base64.encodeToString(c.iv+c.doFinal(data),Base64.NO_WRAP)
   ctx.store.edit {it[f]=blob};Unit
  }
- suspend fun read(ctx:Context,p:Provider):Profile?=withContext(Dispatchers.IO){
-  val f=field(p);val blob=ctx.store.data.first()[f]?:return@withContext null
+ suspend fun read(ctx:Context,p:Provider,slot:Int=1):Profile?=withContext(Dispatchers.IO){
+  val f=field(p,slot);val blob=ctx.store.data.first()[f]?:return@withContext null
   val bytes=Base64.decode(blob,Base64.NO_WRAP)
   val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes,0,12));c.updateAAD(f.name.toByteArray())
   val a=JSONArray(String(c.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
@@ -63,6 +66,9 @@ object Vault {
  }
 }
 interface CompletionApi {
+ @POST("messages")
+ @retrofit2.http.Headers("anthropic-version: 2023-06-01")
+ suspend fun messages(@Header("x-api-key") key:String,@Body body:RequestBody):ResponseBody
  @POST("chat/completions")
  suspend fun chat(@Header("Authorization") auth:String?,@Body body:RequestBody):ResponseBody
 }
@@ -82,9 +88,17 @@ object Suggestions {
   val api=Retrofit.Builder().baseUrl(profile.validate(p)).client(transport).build().create(CompletionApi::class.java)
   fun msg(role:String,s:String)=JSONObject().put("role",role).put("content",s)
   val prompt="Classify app launch requests only. Return one to five distinct IDs separated by commas, no spaces, from ${Target.entries.joinToString { it.name }}. Return NONE for all other requests including edits, sending or purchases."
-  val data=JSONObject().put("model",profile.model).put("messages",JSONArray().put(msg("system",prompt)).put(msg("user",text)))
-  val response=api.chat(profile.secret.takeIf{it.isNotEmpty()}?.let{"Bearer $it"},data.toString().toRequestBody("application/json".toMediaType()))
-  val raw=response.use {JSONObject(it.string()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")}
+  val native=p==Provider.Anthropic
+  val data=JSONObject().put("model",profile.model)
+  val messages=JSONArray()
+  if(native)data.put("system",prompt).put("max_tokens",96) else messages.put(msg("system",prompt))
+  val body=data.put("messages",messages.put(msg("user",text))).toString().toRequestBody("application/json".toMediaType())
+  val response=if(native)api.messages(profile.secret,body) else api.chat(profile.secret.takeIf{it.isNotEmpty()}?.let{"Bearer $it"},body)
+  val json=response.use {JSONObject(it.string())}
+  val raw=if(native){
+   val blocks=json.getJSONArray("content");require(blocks.length()==1)
+   val block=blocks.getJSONObject(0);require(block.getString("type")=="text");block.getString("text")
+  }else json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
   val actions=Sequences.proposed(raw);require(actions.isNotEmpty());Sequences.command(actions)
  }
 }

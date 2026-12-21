@@ -1,5 +1,7 @@
 package ai.mirsad
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.KeyguardManager
@@ -19,17 +21,18 @@ val assistant=stringPreferencesKey("assistant")
 val wake=stringPreferencesKey("wake")
 val history=stringPreferencesKey("history")
 val saveLog=booleanPreferencesKey("saveLog")
+val dialect=stringPreferencesKey("voiceLocale")
 val language=booleanPreferencesKey("arabic")
 
 class Observer:AccessibilityService(){
- companion object { var active:Observer?=null; private set }
+ companion object { var active by androidx.compose.runtime.mutableStateOf<Observer?>(null); private set }
  override fun onServiceConnected(){active=this}
  var interruptTask:(()->Unit)?=null
  override fun onAccessibilityEvent(event:AccessibilityEvent?){
   if(event?.eventType==AccessibilityEvent.TYPE_TOUCH_INTERACTION_START || event?.eventType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)interruptTask?.invoke()
  }
- override fun onInterrupt(){interruptTask?.invoke();active=null}
- override fun onDestroy(){interruptTask?.invoke();active=null;super.onDestroy()}
+ override fun onInterrupt(){interruptTask?.invoke();if(active===this)active=null}
+ override fun onDestroy(){interruptTask?.invoke();if(active===this)active=null;super.onDestroy()}
  fun foreground()=rootInActiveWindow?.packageName?.toString()
 }
 class Device(private val activity:Activity){
@@ -101,12 +104,12 @@ class AgentModel:ViewModel(){
   job=viewModelScope.launch {
    try { while(isActive && token==id && (engine.phase==Phase.VERIFY || engine.phase==Phase.RECOVER)){
     delay(400)
-    val unlocked=device.unlocked()
+    val unlocked=app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==false
     val pkg=if(unlocked) runCatching { Observer.active?.foreground() }.getOrNull() else null
     pip?.progress(engine.step)
     val state=if(pkg==Target.WHATSAPP.pkg)search?.read(engine.step) else null
     engine.verify(id,pkg?.takeUnless {it==app.packageName},unlocked,state){step,window->
-     isActive && token==id && device.unlocked() && search?.act(step,window)==true
+     isActive && token==id && app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==false && search?.act(step,window)==true
     }
     phase.value=engine.phase
    }} finally {if(token==id){cleanup?.invoke();cleanup=null}}

@@ -33,14 +33,19 @@ val memoryKey=booleanPreferencesKey("skills_enabled")
    val local=ProviderRouter.route(mode,Sequences.parse(text).isNotEmpty(),true)==Route.RULES
    if(mode!=Mode.LOCAL){
     Box {OutlinedButton(onClick={open=true},enabled=!busy){Text("${provider.name} ▾")};DropdownMenu(expanded=open,onDismissRequest={open=false}){Provider.entries.forEach{p->DropdownMenuItem(text={Text(p.name)},onClick={provider=p;open=false;result=""})}}}
-    key(provider){
+    var slot by remember(provider){mutableIntStateOf(1)}
+    Text(t("ملف المفتاح والنموذج","Key and model profile"))
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { (1..3).forEach { n->
+     FilterChip(selected=slot==n,onClick={slot=n;result=""},label={Text("$n")},enabled=!busy)
+    }}
+    key(provider,slot){
      var url by remember{mutableStateOf(provider.endpoint)}
      var model by remember{mutableStateOf("")}
      var secret by remember{mutableStateOf("")}
      var stored by remember{mutableStateOf<Profile?>(null)}
      var ready by remember{mutableStateOf(false)}
      LaunchedEffect(provider){
-      try {stored=Vault.read(ctx,provider);stored?.let{url=it.url;model=it.model}}catch(e:Exception){ensureActive();result=t("فشل فك التشفير","Cannot decrypt profile")};ready=true
+      try {stored=Vault.read(ctx,provider,slot);stored?.let{url=it.url;model=it.model}}catch(e:Exception){ensureActive();result=t("فشل فك التشفير","Cannot decrypt profile")};ready=true
      }
      val enabled=ready && !busy
      fun submit(kind:Int){
@@ -50,12 +55,18 @@ val memoryKey=booleanPreferencesKey("skills_enabled")
       job=scope.launch {
        try {
         when(kind){
-         0->{Vault.save(ctx,provider,value);stored=value;secret="";result=t("حُفظ مشفراً","Saved encrypted")}
-         1->{Vault.save(ctx,provider,null);stored=null;secret="";url=provider.endpoint;model="";result=t("حُذف","Deleted")}
+         0->{Vault.save(ctx,provider,value,slot);stored=value;secret="";result=t("حُفظ مشفراً","Saved encrypted")}
+         1->{Vault.save(ctx,provider,null,slot);stored=null;secret="";url=provider.endpoint;model="";result=t("حُذف","Deleted")}
          2->{val reply=Suggestions.propose(mode,true,"Open Maps",provider,value);ensureActive();result=if(reply=="Open Maps")t("نجح اختبار الخرائط","Maps test passed") else t("رد غير مطابق","Unexpected answer")}
          else->{val reply=Suggestions.propose(mode,true,text,provider,value);ensureActive();preview(reply);close()}
         }
-       }catch(e:Exception){ensureActive();result=t("تعذر إتمام الطلب أو رُفض الرد. تحقق من الاتصال والإعدادات.","Request failed or response rejected. Check connection and settings.")}
+       }catch(e:retrofit2.HttpException){ensureActive();result=when(e.code()){
+        401,403->t("تحقق من المفتاح وصلاحياته","Check API key and access")
+        429->t("بلغت حد الاستخدام. انتظر أو راجع حصتك.","Rate limited. Wait or check quota.")
+        404->t("تحقق من عنوان الخدمة واسم النموذج","Check endpoint and model ID")
+        else->"HTTP ${e.code()}"
+       }}catch(e:java.io.IOException){ensureActive();result=t("تعذر الاتصال أو قراءة البيانات","Connection or data error")}
+       catch(e:Exception){ensureActive();result=t("تعذر إتمام الطلب أو رُفض الرد. تحقق من الاتصال والإعدادات.","Request failed or response rejected. Check connection and settings.")}
        finally{busy=false}
       }
      }

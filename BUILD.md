@@ -1,10 +1,22 @@
-# Build / التسليم اليدوي
+# MIRSAD AI 0.2.1 · build and verification
 
-1. Extract MIRSAD-AI-FULL-SOURCE.zip into an empty directory. Root includes hidden `.github`, `gradlew`, `core` and `android/app`. Use JDK 17 and Android SDK command line tools. Set ANDROID_HOME; install `sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools`. Accept licenses through the SDK manager. Internet is needed to populate build caches. Do not upload local.properties, signing material or .env files.
-2. `chmod +x gradlew` then `./gradlew --version`. Gradle 9.3.1 distribution SHA-256 is pinned. Wrapper JAR SHA-256: b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13. AGP 9.1.1.
-3. `./gradlew :core:test :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --max-workers=1`. Inspect `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` for unresolved entries. Unsigned output: `android/app/build/outputs/apk/release/app-release-unsigned.apk`.
-4. Linux: `bash tools/sign-release.sh` uses keytool, openssl, base64, unzip, sha256sum, zipalign, apksigner and aapt. Without secrets it generates and removes a one-use evaluation key. Never treat it as production. Certificate changes require uninstall (data loss). For production configure all four environment variables via secure secrets: KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD. Partial sets fail. No key is supplied. A signed APK alone does not demonstrate functional acceptance.
+Use an empty directory. Preserve `.github`, `gradle/wrapper` and the executable bits. Run at the project root, NOT in `android/`. Requirements: JDK 17, Android command line tools, ANDROID_HOME pointing to the SDK, accepted Android licenses, network on first run. No Node, database, API key or model is needed for Android.
 
-## الرفع اليدوي
+```sh
+sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools
+chmod +x gradlew tools/sign-release.sh
+echo 'b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+./gradlew --version
+./gradlew --max-workers=1 clean :core:test :app:assembleRelease :app:test :app:lint :app:lintRelease
+bash tools/sign-release.sh
+adb install MIRSAD-AI-Release.apk
+adb shell am start -W -n ai.mirsad/.MainActivity
+```
 
-فك الأرشيف محلياً. استبدل شجرة الملفات في نسخة العمل الخاصة بك بمحتوى الأرشيف مع المجلدات المخفية، ولا ترفع الأرشيف وحده. تأكد من إزالة المسارات القديمة build.yml وrepomap.yml وunpack-zip.yml وnew-project.yml وapply-to-all-repos.yml من .github/workflows قبل الرفع؛ نُقلت نسخها إلى docs/legacy-workflows بامتداد disabled لمنع النشر أو التعديل التلقائي. تحقق من وجود gradle/wrapper/gradle-wrapper.jar. لا ترفع أسراراً أو APK. عند رفع الملفات إلى main يعمل android-release.yml ويُتاح ملف التقييم أو الملف الموقّع من Actions → Android Release → Artifacts. المسار لا ينشئ إصداراً عاماً ولا يكتب في المستودع. لا تستخدم مفاتيح إنتاج قبل مراجعة الكود وحماية الفرع. لم يُختبر تشغيل GitHub المستضاف هنا.
+Wrapper source: https://raw.githubusercontent.com/gradle/gradle/v9.3.1/gradle/wrapper/gradle-wrapper.jar . Compare with https://services.gradle.org/distributions/gradle-9.3.1-wrapper.jar.sha256 . The distribution SHA-256 is pinned in gradle-wrapper.properties. AGP 9.1.1, Kotlin/Compose plugin 2.2.10. :app maps to android/app. Raw release: `android/app/build/outputs/apk/release/app-release-unsigned.apk`. Do not install that unsigned intermediate. Signing runs zipalign, apksigner, ZIP and package checks. A missing signing configuration produces a one-off evaluation key which is destroyed. A differently signed build cannot update an existing install. Uninstalling deletes data. For stable updates supply all of KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD via trusted secret storage, never files within the source. Unsigned APK comparison avoids differences from signing keys.
+
+## CI · manual only
+
+`.github/workflows/build.yml` is the only active workflow. Manual dispatch, read-only checkout without stored credentials, builds, signs, uploads artifacts and reports. No release creation, cleanup dependency, repository mutation or cross-repository tooling. Not executed remotely. `docs/legacy-workflows/*.disabled` is historical only; never enable it. To replace the retired ZIP importer, extract verified sources locally to an empty directory. Copy templates manually in local folders only; review each project separately. To regenerate the index locally run `python3 tools/repomap.py` before packaging. Historical templates, release notes and prior evidence do not define the current build. When importing manually ensure that no previous workflows remain active alongside this one.
+
+After assembling from the extracted ZIP, run `python3 tools/verify-delivery.py /path/to/MIRSAD-AI-Release.apk` on Linux to verify signature, package and alignment, then compare every decompressed payload entry (only additions META-INF/EVALUATI.RSA, META-INF/EVALUATI.SF and META-INF/MANIFEST.MF are considered signing metadata) including DEX, resources, manifest and native libraries. This comparison is for this evaluation APK; it does not authenticate the origin of the archive. Compare published file hashes independently.
