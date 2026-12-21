@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  unpack-and-replace:
+  unpack-and-merge:
     runs-on: ubuntu-latest
 
     steps:
@@ -31,19 +31,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y rsync
 
       - name: Find uploaded ZIP
-        id: zip
         shell: bash
         run: |
-          mapfile -t zips < <(find . -maxdepth 1 -type f -iname "*.zip" -printf "%f\n")
+          mapfile -t zips < <(
+            find . -maxdepth 1 -type f -iname "*.zip" -printf "%f\n"
+          )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "Expected exactly one ZIP file in repository root."
+            echo "Expected exactly one ZIP in repository root."
             echo "Found: ${#zips[@]}"
             exit 1
           fi
 
           echo "ZIP_FILE=${zips[0]}" >> "$GITHUB_ENV"
-          echo "Selected ZIP: ${zips[0]}"
+          echo "Selected: ${zips[0]}"
 
       - name: Safely extract ZIP
         shell: bash
@@ -68,78 +69,87 @@ jobs:
                   path = PurePosixPath(name)
 
                   if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit(f"Unsafe ZIP path: {name}")
+                      raise SystemExit(f"Unsafe path: {name}")
 
                   if path.parts and path.parts[0] == ".git":
-                      raise SystemExit("ZIP must not contain repository .git data.")
+                      raise SystemExit("ZIP must not contain .git")
 
                   mode = item.external_attr >> 16
-                  if stat.S_ISLNK(mode):
-                      raise SystemExit(f"Symbolic links are not allowed: {name}")
 
-                  if stat.S_ISCHR(mode) or stat.S_ISBLK(mode) or stat.S_ISFIFO(mode):
-                      raise SystemExit(f"Special file is not allowed: {name}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink rejected: {name}")
+
+                  if (
+                      stat.S_ISCHR(mode)
+                      or stat.S_ISBLK(mode)
+                      or stat.S_ISFIFO(mode)
+                  ):
+                      raise SystemExit(f"Special file rejected: {name}")
 
               z.extractall(destination)
 
-          print("ZIP extraction completed successfully.")
+          print("Extraction successful.")
           PY
 
-      - name: Detect Android project root
-        id: project
+      - name: Detect project root
         shell: bash
         run: |
           ROOT="$RUNNER_TEMP/mirsad-extracted"
 
           SETTINGS=$(find "$ROOT" -type f \
-            \( -name "settings.gradle.kts" -o -name "settings.gradle" \) \
-            -not -path "*/.git/*" | \
-            awk '{ print length($0), $0 }' | sort -n | head -1 | cut -d' ' -f2-)
+            \( -name "settings.gradle.kts" \
+            -o -name "settings.gradle" \) \
+            -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "Android/Gradle project settings file was not found."
+            echo "Gradle settings file not found."
             exit 1
           fi
 
           PROJECT_ROOT=$(dirname "$SETTINGS")
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-          echo "Detected project root: $PROJECT_ROOT"
+          echo "Project root: $PROJECT_ROOT"
 
-      - name: Validate project
+      - name: Validate extracted project
         shell: bash
         run: |
-          test -f "$PROJECT_ROOT/settings.gradle.kts" -o \
-               -f "$PROJECT_ROOT/settings.gradle"
+          test -f "$PROJECT_ROOT/settings.gradle.kts" \
+            -o -f "$PROJECT_ROOT/settings.gradle"
 
           echo "Project validation passed."
 
-      - name: Replace ALL old project files
+      - name: Merge files without deleting unmatched files
         shell: bash
         run: |
-          echo "Replacing repository contents..."
+          echo "Merging ZIP files into repository..."
 
-          rsync -a --delete \
+          rsync -a \
             --exclude='/.git/' \
             "$PROJECT_ROOT"/ ./
 
-          echo "All project files replaced."
+          echo "Merge completed."
 
-      - name: Verify replacement
+      - name: Verify merged project
         shell: bash
         run: |
-          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
-            echo "Project settings file missing after replacement."
-            exit 1
-          fi
+          test -f settings.gradle.kts \
+            -o -f settings.gradle
 
-          echo "Replacement verification passed."
+          echo "Repository verification passed."
 
-      - name: Commit and push complete replacement
+      - name: Remove uploaded ZIP
+        shell: bash
+        run: |
+          rm -f -- "$ZIP_FILE"
+          echo "Uploaded ZIP removed."
+
+      - name: Commit and push
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
 
@@ -148,8 +158,7 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Replace complete project from uploaded ZIP"
+          git commit -m "Merge project updates from uploaded ZIP"
+          git push origin HEAD:main
 
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-
-          echo "Complete project replacement pushed successfully."
+          echo "Updates pushed successfully."
