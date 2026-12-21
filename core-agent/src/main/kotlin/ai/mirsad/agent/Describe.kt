@@ -43,6 +43,7 @@ object Describe {
   is AgentAction.WaitFor -> if (ar) "انتظر ظهور ${target(a.target, true)}" else "Wait for ${target(a.target, false)}"
   is AgentAction.ReadScreen -> if (ar) "اقرأ الشاشة ولخّصها" else "Read and summarize the screen"
   is AgentAction.WebSearch -> if (ar) "ابحث في الويب عن «${a.query}»" else "Search the web for “${a.query}”"
+  is AgentAction.McpCall -> if (ar) "استدعِ أداة «${a.tool}» من خادم «${a.server}»" else "Call tool “${a.tool}” on server “${a.server}”"
   is AgentAction.Done -> if (ar) "إنهاء" else "Finish"
  }
 

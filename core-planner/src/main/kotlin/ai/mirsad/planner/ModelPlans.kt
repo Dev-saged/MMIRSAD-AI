@@ -62,6 +62,8 @@ object ActionParser {
   is AgentAction.ReadScreen -> null
   is AgentAction.WebSearch -> if (a.query.isNotBlank() && ok(a.query, 120)) null else "query"
   is AgentAction.Done -> if (ok(a.answer, 500)) null else "answer"
+  is AgentAction.McpCall -> if (a.server.isNotBlank() && a.tool.isNotBlank() && ok(a.server, 60) && ok(a.tool, 80) && a.args.length <= 2000 &&
+   runCatching { Json.parseToJsonElement(a.args) is kotlinx.serialization.json.JsonObject }.getOrDefault(false)) null else "mcp"
  }
 
  fun expectationFor(a: AgentAction): Expectation = when (a) {
@@ -69,7 +71,7 @@ object ActionParser {
   is AgentAction.TypeText -> if (a.submit) Expectation.ScreenChanged else Expectation.FieldEquals(a.target, a.text)
   is AgentAction.WaitFor -> Expectation.Visible(a.target)
   is AgentAction.WebSearch -> Expectation.AppForeground("chrome")
-  is AgentAction.ReadScreen, AgentAction.Home, is AgentAction.Done -> Expectation.None
+  is AgentAction.ReadScreen, AgentAction.Home, is AgentAction.Done, is AgentAction.McpCall -> Expectation.None
   else -> Expectation.ScreenChanged
  }
 

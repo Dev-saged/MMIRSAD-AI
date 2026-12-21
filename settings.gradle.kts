@@ -10,6 +10,6 @@ rootProject.name = "MMIRSAD-AI"
 include(
  ":app", ":core", ":core-common", ":core-tools", ":core-planner", ":core-agent", ":core-network", ":core-ai",
  ":core-ui", ":core-database", ":core-security", ":core-memory",
- ":core-screen", ":core-accessibility", ":core-execution", ":core-models", ":core-voice",
+ ":core-screen", ":core-accessibility", ":core-execution", ":core-models", ":core-voice", ":core-mcp",
  ":feature-onboarding", ":feature-home", ":feature-history", ":feature-settings", ":feature-screen-control", ":feature-providers", ":feature-models", ":feature-voice", ":feature-memory",
 )

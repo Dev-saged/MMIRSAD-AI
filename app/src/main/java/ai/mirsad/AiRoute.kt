@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
-private enum class AiPage { MAIN, PROVIDERS, EDIT, MODELS }
+private enum class AiPage { MAIN, PROVIDERS, EDIT, MODELS, MCP }
 
 /** تبويب الذكاء: وضع التخطيط، المزودون ومفاتيحهم واختبارهم، والنماذج المحلية. */
 @Composable
@@ -57,11 +57,13 @@ fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettin
    SectionCard {
     NavRow(t("المزودون ومفاتيح API", "Providers & API keys"), t("${providers.size} مزود · ${providers.count { it.enabled }} مفعّل", "${providers.size} providers · ${providers.count { it.enabled }} enabled"), MirsadIcons.Key) { page = AiPage.PROVIDERS }
     NavRow(t("النماذج المحلية", "Local models"), s.localModel.ifBlank { t("لا نموذج مفعّل", "No active model") }, MirsadIcons.Chip, Tone.GOOD) { page = AiPage.MODELS }
+    NavRow(t("أدوات MCP", "MCP tools"), t("خوادم أدوات خارجية بموافقتك", "External tool servers, with your approval"), MirsadIcons.Layers, Tone.NEUTRAL) { page = AiPage.MCP }
    }
   }
   AiPage.PROVIDERS -> ProvidersScreen(providers, onBack = { page = AiPage.MAIN }, onOpen = { editing = it; page = AiPage.EDIT }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
   AiPage.EDIT -> ProviderEdit(graph, providers.firstOrNull { it.id == editing }, s.arabic, onBack = { page = AiPage.PROVIDERS }) { editing = it }
   AiPage.MODELS -> ModelsRoute(graph, s, update) { page = AiPage.MAIN }
+  AiPage.MCP -> McpRoute(graph, s.arabic) { page = AiPage.MAIN }
  }
 }
 
@@ -152,4 +154,35 @@ private suspend fun importModel(graph: AppGraph, uri: Uri, sha: String): Boolean
   graph.engine.unloadNow()
   part.renameTo(File(dir, "model.litertlm"))
  }.getOrDefault(false)
+}
+
+@Composable
+private fun McpRoute(graph: AppGraph, ar: Boolean, onBack: () -> Unit) {
+ val scope = rememberCoroutineScope()
+ val servers by graph.mcp.servers.collectAsState(initial = emptyList())
+ var tools by remember { mutableStateOf(mapOf<String, List<ai.mirsad.mcp.McpTool>>()) }
+ var busy by remember { mutableStateOf<String?>(null) }
+ var message by remember { mutableStateOf<String?>(null) }
+ ai.mirsad.feature.providers.McpScreen(
+  ai.mirsad.feature.providers.McpUiState(servers, tools, busy, message),
+  ai.mirsad.feature.providers.McpActions(
+   back = onBack,
+   add = { name, url, token, lan ->
+    scope.launch {
+     val id = graph.mcp.save(name, url, token, if (lan) ai.mirsad.network.Connection.LAN else ai.mirsad.network.Connection.HTTPS)
+     message = if (id == null) (if (ar) "العنوان غير صالح: HTTPS فقط، أو HTTP لعنوان شبكة محلية." else "Invalid URL: HTTPS only, or HTTP for a private LAN address.") else null
+    }
+   },
+   discover = { id ->
+    busy = id
+    scope.launch {
+     graph.mcp.discover(id).onSuccess { tools = tools + (id to it); message = null }
+      .onFailure { message = if (ar) "تعذّر الاتصال بالخادم أو رفض الطلب." else "Couldn't reach the server or it refused." }
+     busy = null
+    }
+   },
+   toggle = { id, on -> scope.launch { graph.mcp.setEnabled(id, on) } },
+   delete = { id -> scope.launch { graph.mcp.delete(id); tools = tools - id } },
+  ),
+ )
 }

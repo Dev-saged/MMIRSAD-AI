@@ -10,4 +10,5 @@ dependencies {
  implementation(project(":core-ui"))
  implementation(project(":core-memory"))
  implementation(project(":core-ai"))
+ implementation(project(":core-mcp"))
 }

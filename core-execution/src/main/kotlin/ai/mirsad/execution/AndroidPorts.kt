@@ -71,7 +71,9 @@ class AppResolver(private val context: Context) {
  * منفذ الأفعال على Android. يفضّل أفعال عقد الوصول، ويلجأ للإيماءات عند غيابها.
  * قبول النظام للحدث لا يعني النجاح؛ التحقق يتم لاحقاً في دورة الوكيل.
  */
-class AndroidActions(private val context: Context, private val apps: AppResolver = AppResolver(context)) : ActionPort {
+class AndroidActions(private val context: Context, private val apps: AppResolver = AppResolver(context), private val mcp: (suspend (AgentAction.McpCall) -> String?)? = null) : ActionPort {
+ override suspend fun call(action: AgentAction.McpCall): String? = mcp?.invoke(action)
+
  override fun packagesFor(app: String) = apps.packagesFor(app)
 
  private fun start(intent: Intent): Boolean {
@@ -106,6 +108,7 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
    is AgentAction.Swipe -> swipe(action.direction)
    is AgentAction.Drag -> drag(target, second)
    is AgentAction.WaitFor, is AgentAction.ReadScreen, is AgentAction.Done -> true
+   is AgentAction.McpCall -> false
   }
  }
 

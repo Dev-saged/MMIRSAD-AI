@@ -102,7 +102,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    if (r.approvals.isNotEmpty()) add(t("يحتاج موافقتك: ", "Needs your approval: ") + r.approvals.joinToString("، "))
   }
  }.orEmpty()
- val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch }
+ val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch && it.action !is AgentAction.McpCall }
  val statusText = when {
   listening -> t("أستمع إليك…", "Listening…")
   planning -> t("أفكر في خطة…", "Thinking of a plan…")

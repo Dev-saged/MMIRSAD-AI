@@ -63,7 +63,7 @@ fun AgentState.mood(listening: Boolean): MascotMood = when {
  * بخدمة الوصول واللوحة العائمة والإشعار وسجل المهام ومركز الأمان.
  */
 class AgentController(private val app: Application, private val graph: AppGraph) {
- val runtime = AgentRuntime(graph.scope, AndroidScreen(app) { st -> graph.vision.read(st) }, AndroidActions(app), ApprovalCenter)
+ val runtime = AgentRuntime(graph.scope, AndroidScreen(app) { st -> graph.vision.read(st) }, AndroidActions(app) { call -> graph.mcp.call(call.server, call.tool, call.args) }, ApprovalCenter)
  val state: StateFlow<AgentState> = runtime.state
  private val _command = MutableStateFlow("")
  val command: StateFlow<String> = _command

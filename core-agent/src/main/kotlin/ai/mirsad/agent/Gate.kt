@@ -43,7 +43,7 @@ object SecurityGate {
   if (!ctx.unlocked) return GateDecision.Deny("device locked")
   val spec = ToolRegistry.of(a)
   // التنفيذ داخل نطاق تطبيق محدد فقط عند تفعيل وضع النطاق
-  if (ctx.scope != null && ctx.screen != null && a !is AgentAction.OpenApp && a !is AgentAction.Done && a !is AgentAction.ReadScreen) {
+  if (ctx.scope != null && ctx.screen != null && a !is AgentAction.OpenApp && a !is AgentAction.Done && a !is AgentAction.ReadScreen && a !is AgentAction.McpCall) {
    val pkg = ctx.screen.pkg
    val scopePkgs = Apps.find(ctx.scope)?.packages ?: listOf(ctx.scope)
    if (pkg !in scopePkgs && pkg != ctx.selfPackage) return GateDecision.Deny("outside app scope")
@@ -61,7 +61,7 @@ object SecurityGate {
   if (a is AgentAction.TypeText) {
    val hay = TextSafety.normalizeArabic(listOfNotNull(target?.hint, target?.desc, target?.resourceId).joinToString(" "))
    if (a.submit && composerHints.any { hay.contains(TextSafety.normalizeArabic(it)) }) risk = Risk.HIGH
-   if (ctx.source != PlanSource.RULES && !TextSafety.normalizeArabic(ctx.userCommand).contains(TextSafety.normalizeArabic(a.text))) risk = Risk.HIGH
+   if (ctx.source != PlanSource.RULES && ctx.source != PlanSource.SKILL && !TextSafety.normalizeArabic(ctx.userCommand).contains(TextSafety.normalizeArabic(a.text))) risk = Risk.HIGH
   }
   return when {
    risk == Risk.HIGH -> GateDecision.NeedsApproval(risk, "irreversible or external action")

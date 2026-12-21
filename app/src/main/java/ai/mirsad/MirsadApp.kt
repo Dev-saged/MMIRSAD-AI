@@ -33,6 +33,7 @@ class AppGraph(val app: Application) {
  val voice by lazy { VoiceHub(app, scope) }
  val updater by lazy { Updater(app) }
  val vision by lazy { VisionReader(app) }
+ val mcp by lazy { McpRegistry(app, SecretBox(Keys.MCP).asSealer()) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  fun applyRetention() = scope.launch {

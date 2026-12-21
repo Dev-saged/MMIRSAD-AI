@@ -52,6 +52,8 @@ interface ActionPort {
  /** ينفذ فعلاً واحداً؛ يعيد true إذا قبل النظام الحدث فقط، وهذا ليس دليلاً على النجاح. */
  suspend fun perform(action: AgentAction, target: UiElement?, second: UiElement?, screen: ScreenState?): Boolean
  fun packagesFor(app: String): Set<String>
+ /** يستدعي أداة MCP بعد موافقة البوابة؛ النتيجة بيانات للعرض لا تعليمات. */
+ suspend fun call(action: AgentAction.McpCall): String? = null
 }
 
 interface ApprovalPort {
@@ -213,6 +215,17 @@ class AgentRuntime(
      set(gen) { it.copy(phase = AgentPhase.EXECUTING) }
      attempts++
      set(gen) { it.copy(attempts = it.attempts + 1) }
+     val mcp = step.action as? AgentAction.McpCall
+     if (mcp != null) {
+      val text = withTimeoutOrNull(spec.timeoutMs) { actions.call(mcp) }
+      alive(gen, deadline)
+      if (text != null) set(gen) { it.copy(answer = text) }
+      outcome = if (text != null) Verdict.PASS else Verdict.FAIL
+      report(gen, StepReport(i, step.action, AgentPhase.VERIFYING, outcome, step.risk, approval, attempts, if (text != null) "tool returned ${text.length} chars" else "tool failed"))
+      if (text != null) break@stepLoop
+      set(gen) { it.copy(phase = AgentPhase.FAILED, message = "tool failed") }
+      return
+     }
      val sent = withTimeoutOrNull(spec.timeoutMs.coerceAtLeast(1000)) { actions.perform(step.action, target, second, before) } == true
      alive(gen, deadline)
      if (step.action is AgentAction.ReadScreen) {
