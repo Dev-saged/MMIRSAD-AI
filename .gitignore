@@ -11,3 +11,4 @@ local.properties
 *.keystore
 *.apk
 public/*.zip
+app/libs/

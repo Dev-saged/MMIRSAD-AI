@@ -1,56 +1,131 @@
 package ai.mirsad
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.os.Bundle
-import android.speech.*
 
-class Voice(private val context:Context){
- private var current:SpeechRecognizer?=null
- private val handler=android.os.Handler(context.mainLooper)
- fun cancel(){
-  handler.removeCallbacksAndMessages(null)
-  val old=current;current=null
-  runCatching{old?.cancel()};runCatching{old?.destroy()}
+import ai.mirsad.memory.AiMode
+import ai.mirsad.memory.AppSettings
+import ai.mirsad.models.ModelCatalog
+import ai.mirsad.models.ModelFiles
+import ai.mirsad.voice.AndroidRecognizer
+import ai.mirsad.voice.AudioCapture
+import ai.mirsad.voice.EngineId
+import ai.mirsad.voice.Recognizer
+import ai.mirsad.voice.Speaker
+import ai.mirsad.voice.VoiceRouter
+import android.content.Context
+import android.os.Build
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Whisper محلي عبر sherpa-onnx: يقرأ ملفات النموذج المنزّلة ويُفرَّغ من الذاكرة بعد الخمول. */
+class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineScope) : Recognizer {
+ override val id = EngineId.WHISPER_LOCAL
+ override val offline = true
+ private val lock = Mutex()
+ private var rec: OfflineRecognizer? = null
+ private var loadedId: String? = null
+ private var idle: Job? = null
+
+ private fun model() = listOf("whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
+  .firstOrNull { m -> m.files.all { val f = ModelFiles.file(ctx, m.id, it.name); f.exists() && f.length() == it.size } }
+
+ private val abiOk get() = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" }
+
+ fun installed() = model() != null
+ override fun available() = abiOk && installed()
+
+ private fun open(lang: String): OfflineRecognizer? {
+  val m = model() ?: return null
+  if (rec != null && loadedId == m.id + lang) return rec
+  rec?.release(); rec = null
+  val f = { suffix: String -> ModelFiles.file(ctx, m.id, m.files.first { it.name.endsWith(suffix) }.name).absolutePath }
+  val cfg = OfflineRecognizerConfig(
+   featConfig = FeatureConfig(sampleRate = AudioCapture.RATE, featureDim = 80),
+   modelConfig = OfflineModelConfig(
+    whisper = OfflineWhisperModelConfig(encoder = f("encoder.int8.onnx"), decoder = f("decoder.int8.onnx"), language = lang, task = "transcribe"),
+    tokens = f("tokens.txt"), numThreads = 2, provider = "cpu", modelType = "whisper",
+   ),
+  )
+  return try { OfflineRecognizer(config = cfg).also { rec = it; loadedId = m.id + lang } } catch (e: Throwable) { null }
  }
- fun listen(locale:String,result:(String?)->Unit){
-  cancel()
-  try {
-  if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){result(null);return}
-   val r=SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-   current=r
-   r.setRecognitionListener(object:RecognitionListener {
-    fun finish(s:String?){if(current===r){handler.removeCallbacksAndMessages(null);current=null;runCatching{r.destroy()};result(s)}}
-    override fun onResults(data:Bundle?)=finish(data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
-    override fun onError(error:Int)=finish(null)
-    override fun onBeginningOfSpeech()=Unit
-    override fun onEndOfSpeech()=Unit
-    override fun onReadyForSpeech(params:Bundle?)=Unit
-    override fun onRmsChanged(rmsdB:Float)=Unit
-    override fun onBufferReceived(buffer:ByteArray?)=Unit
-    override fun onPartialResults(partialResults:Bundle?)=Unit
-    override fun onEvent(eventType:Int,params:Bundle?)=Unit
-   })
-   handler.postDelayed({if(current===r){cancel();result(null)}},20000L)
-   r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale))
-  } catch(_:RuntimeException){cancel();result(null)}
+
+ suspend fun transcribe(samples: FloatArray, locale: String): String? = lock.withLock {
+  withContext(Dispatchers.Default) {
+   val r = open(locale.substringBefore('-').ifBlank { "ar" }) ?: return@withContext null
+   val stream = r.createStream()
+   try {
+    stream.acceptWaveform(samples, AudioCapture.RATE)
+    r.decode(stream)
+    ai.mirsad.common.TextSafety.clean(r.getResult(stream).text, 300)
+   } catch (e: RuntimeException) { null } finally { stream.release() }
+  }.also { scheduleUnload() }
  }
+
+ private fun scheduleUnload() {
+  idle?.cancel()
+  idle = scope.launch { delay(45_000); lock.withLock { rec?.release(); rec = null; loadedId = null } }
+ }
+
+ override suspend fun recognize(locale: String, onLevel: (Float) -> Unit): String? {
+  if (!available()) return null
+  val samples = AudioCapture().utterance(onLevel = onLevel) ?: return ""
+  return transcribe(samples, locale)
+ }
+
+ override fun cancel() = Unit
 }
 
-class Speaker(private val context:Context){
- private var tts:android.speech.tts.TextToSpeech?=null
- private var generation=0L
- fun stop(){generation++;tts?.stop();tts?.shutdown();tts=null}
- fun speak(text:String,ar:Boolean,rate:Float=1f,pitch:Float=1f,failed:()->Unit){
-  stop();val id=generation
-  tts=android.speech.tts.TextToSpeech(context){status->
-   android.os.Handler(context.mainLooper).post {
-    if(id!=generation)return@post
-    val engine=tts?:return@post
-    val voice=engine.voices?.firstOrNull{!it.isNetworkConnectionRequired && it.locale.language==(if(ar)"ar" else "en") && "notInstalled" !in it.features.orEmpty()}
-    engine.setSpeechRate(rate);engine.setPitch(pitch)
-    if(status!=0 || voice==null || engine.setVoice(voice)!=0 || engine.speak(text,0,null,"status")!=0)failed()
-   }
+/** مركز الصوت: يختار المحرك، ويحجز الميكروفون لمستخدم واحد، ويدير النطق والمقاطعة. */
+class VoiceHub(private val ctx: Context, private val scope: CoroutineScope) {
+ val whisper = WhisperRecognizer(ctx, scope)
+ private val androidLocal = AndroidRecognizer(ctx, onDevice = true)
+ private val androidOnline = AndroidRecognizer(ctx, onDevice = false)
+ private val router = VoiceRouter(listOf(whisper, androidLocal, androidOnline))
+ val speaker = Speaker(ctx)
+ private val _level = MutableStateFlow(0f)
+ val level: StateFlow<Float> = _level
+ private val _listening = MutableStateFlow(false)
+ val listening: StateFlow<Boolean> = _listening
+ private var job: Job? = null
+ private var engine: Recognizer? = null
+
+ private fun allowOnline(s: AppSettings) = s.onlineVoice && s.aiMode != AiMode.LOCAL
+ private fun preferred(s: AppSettings) = when (s.sttEngine) { "whisper" -> EngineId.WHISPER_LOCAL; "android" -> EngineId.ANDROID_ON_DEVICE; "online" -> EngineId.ANDROID_ONLINE; else -> null }
+ fun pick(s: AppSettings): Recognizer? = router.pick(preferred(s), allowOnline(s))
+ fun engines() = router.all()
+
+ /** يستمع لعبارة واحدة؛ النتيجة null عند الفشل و"" عند الصمت. */
+ fun listen(s: AppSettings, result: (String?) -> Unit) {
+  cancel(); speaker.stop()
+  val r = pick(s) ?: run { result(null); return }
+  engine = r
+  _listening.value = true
+  job = scope.launch {
+   val heard = runCatching { r.recognize(s.speechLocale) { _level.value = it } }.getOrNull()
+   _listening.value = false; _level.value = 0f
+   withContext(Dispatchers.Main) { result(heard) }
   }
  }
+
+ fun cancel() { engine?.cancel(); job?.cancel(); job = null; _listening.value = false; _level.value = 0f }
+
+ fun say(text: String, s: AppSettings, failed: () -> Unit = {}) {
+  scope.launch {
+   val ok = runCatching { speaker.speak(text, s.arabic, s.ttsRate, s.ttsPitch, s.ttsVoice.ifBlank { null }, allowOnline(s)) }.getOrDefault(false)
+   if (!ok) withContext(Dispatchers.Main) { failed() }
+  }
+ }
+
+ fun stopSpeaking() = speaker.stop()
 }

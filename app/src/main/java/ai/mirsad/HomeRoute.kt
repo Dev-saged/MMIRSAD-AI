@@ -57,11 +57,13 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
  val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { agent.run(direct) }
  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   if (!granted) { error = if (ar) "إذن الميكروفون مرفوض. يمكنك الكتابة بدلاً من الكلام." else "Microphone denied. You can type instead."; return@rememberLauncherForActivityResult }
+  if (graph.voice.pick(s) == null) { error = if (ar) "لا يوجد محرك تعرف متاح. نزّل Whisper من الإعدادات ← الصوت، أو اكتب الأمر." else "No recognition engine available. Download Whisper in Settings → Voice, or type the command."; return@rememberLauncherForActivityResult }
   listening = true
-  activity.voice.listen(s.speechLocale) { heard ->
+  graph.voice.listen(s) { heard ->
    listening = false
    when {
-    heard == null -> error = if (ar) "التعرف على الكلام على الجهاز غير متاح أو لم يُفهم الصوت. جرّب مرة أخرى أو اكتب الأمر." else "On-device speech is unavailable or unclear. Try again or type the command."
+    heard == null -> error = if (ar) "تعذّر التعرف على الكلام. جرّب مرة أخرى أو اكتب الأمر." else "Speech recognition failed. Try again or type the command."
+    heard.isBlank() -> error = if (ar) "لم أسمع شيئاً واضحاً." else "Nothing clear was heard."
     StopWords.matches(heard, s.assistantName) -> agent.stop("voice stop")
     else -> { text = heard; submit(heard, "voice") }
    }
@@ -118,16 +120,16 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
   ),
   HomeActions(
    onCommand = { text = it.take(300); if (previewing) agent.runtime.reset() },
-   onMic = { activity.speaker.stop(); agent.stop("new voice command"); mic.launch(Manifest.permission.RECORD_AUDIO) },
+   onMic = { graph.voice.stopSpeaking(); agent.stop("new voice command"); mic.launch(Manifest.permission.RECORD_AUDIO) },
    onPreview = { submit(text, "text") },
    onRun = {
     if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
      notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     else agent.run(direct)
    },
-   onStop = { activity.voice.cancel(); activity.speaker.stop(); listening = false; agent.stop("user stop") },
+   onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop") },
    onNext = {},
-   onSpeak = { activity.speaker.speak(st.answer?.takeIf { it.isNotBlank() } ?: statusText, ar, s.ttsRate, s.ttsPitch) { error = if (ar) "لا يتوفر صوت محلي على الجهاز." else "No offline voice available." } },
+   onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "لا يتوفر صوت مثبت على الجهاز." else "No installed voice available." } },
    onOpenTask = openTask,
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },

@@ -8,18 +8,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
 class MainActivity : ComponentActivity() {
- internal val speaker by lazy { Speaker(this) }
- internal val voice by lazy { Voice(this) }
  @Volatile private var ready = false
 
- override fun onStop() { speaker.stop(); voice.cancel(); super.onStop() }
+ private val graph get() = (application as MirsadApp).graph
+
+ override fun onStop() { graph.voice.stopSpeaking(); graph.voice.cancel(); super.onStop() }
+
+ override fun onResume() { super.onResume(); WakeService.syncFromForeground(this) }
 
  override fun onCreate(savedInstanceState: Bundle?) {
   installSplashScreen().setKeepOnScreenCondition { !ready }
   super.onCreate(savedInstanceState)
   enableEdgeToEdge()
   window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-  val graph = (application as MirsadApp).graph
   setContent { MirsadRoot(this, graph) { ready = true } }
  }
 }

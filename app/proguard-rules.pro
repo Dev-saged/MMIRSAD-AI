@@ -14,3 +14,5 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# sherpa-onnx تقرأ حقول الإعدادات بالاسم من JNI
+-keep class com.k2fsa.sherpa.onnx.** { *; }

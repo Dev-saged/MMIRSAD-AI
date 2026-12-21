@@ -1,0 +1,52 @@
+package ai.mirsad
+
+import ai.mirsad.feature.voice.EngineRow
+import ai.mirsad.feature.voice.VoiceActions
+import ai.mirsad.feature.voice.VoiceScreen
+import ai.mirsad.feature.voice.VoiceUiState
+import ai.mirsad.memory.AppSettings
+import ai.mirsad.voice.EngineId
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+
+/** يربط شاشة الصوت بمركز الصوت وخدمة التنبيه. */
+@Composable
+fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, openModels: () -> Unit) {
+ val ar = s.arabic
+ val hub = graph.voice
+ val level by hub.level.collectAsState()
+ val testing by hub.listening.collectAsState()
+ val wakeRunning by WakeService.running.collectAsState()
+ var heard by remember { mutableStateOf<String?>(null) }
+ var granted by remember { mutableStateOf(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+ var voices by remember { mutableStateOf(emptyList<Pair<String, Boolean>>()) }
+ LaunchedEffect(ar) { voices = runCatching { hub.speaker.voices(ar).map { it.name to it.isNetworkConnectionRequired } }.getOrDefault(emptyList()) }
+ val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+ DisposableEffect(Unit) { onDispose { hub.cancel() } }
+
+ val engines = hub.engines().map { e ->
+  when (e.id) {
+   EngineId.WHISPER_LOCAL -> EngineRow("whisper", "Whisper", if (ar) "محلي بالكامل عبر sherpa-onnx" else "Fully on-device via sherpa-onnx", e.available(), true)
+   EngineId.ANDROID_ON_DEVICE -> EngineRow("android", if (ar) "تعرّف Android على الجهاز" else "Android on-device", if (ar) "Android 12 فما فوق مع حزمة اللغة" else "Android 12+ with the language pack", e.available(), true)
+   EngineId.ANDROID_ONLINE -> EngineRow("online", if (ar) "خدمة النظام عبر الإنترنت" else "System online service", if (ar) "بموافقتك، خارج «محلي فقط»" else "With consent, outside Local Only", e.available(), false)
+  }
+ }
+ val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
+
+ VoiceScreen(
+  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning),
+  VoiceActions(
+   back = onBack,
+   change = update,
+   testMic = { heard = null; hub.listen(s) { heard = it ?: if (ar) "تعذّر التعرف." else "Recognition failed." } },
+   stopTest = { hub.cancel() },
+   testSpeak = { hub.say(if (ar) "أهلاً، أنا ${s.assistantName}. جاهز لمساعدتك." else "Hi, I'm ${s.assistantName}. Ready to help.", s) },
+   openModels = openModels,
+   toggleWake = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) },
+   requestMic = { mic.launch(Manifest.permission.RECORD_AUDIO) },
+  ),
+ )
+}

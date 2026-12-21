@@ -122,6 +122,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
         onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
         onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
       }
+      SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = { page = SettingsPage.MAIN }) { tab = Tab.AI }
       SettingsPage.DIAGNOSTICS -> {
        var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
        DiagnosticsScreen(rows, onBack = { page = SettingsPage.MAIN }) { rows = Diagnostics.read(activity, s) }

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN }
+enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN, VOICE }
 
 data class PermissionItem(val id: String, val icon: ImageVector, val title: String, val why: String, val granted: Boolean?, val action: String?)
 
@@ -79,6 +79,7 @@ fun SettingsScreen(
     dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("إلغاء", "Cancel")) } })
   }
   SectionCard(t("الصوت", "Voice"), MirsadIcons.Speaker) {
+   NavRow(t("المحركات والتنبيه", "Engines and wake"), t("Whisper المحلي، صوت النطق، عبارة التنبيه", "Local Whisper, speaking voice, wake phrase"), MirsadIcons.Mic) { onOpen(SettingsPage.VOICE) }
    Text(t("لغة التعرف", "Recognition language") + ": " + ltr(s.speechLocale), style = MaterialTheme.typography.titleSmall)
    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     SettingsRules.speechLocales.take(4).forEach { tag -> FilterChip(s.speechLocale == tag, { onChange { it.copy(speechLocale = tag) } }, { Text(tag) }) }

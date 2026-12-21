@@ -39,6 +39,10 @@ data class AppSettings(
  val localModel: String = "",
  val shareScreenWithCloud: Boolean = false,
  val migrated: Boolean = false,
+ val sttEngine: String = "auto",
+ val ttsVoice: String = "",
+ val wakeSensitivity: Float = 0.72f,
+ val onlineVoice: Boolean = false,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -68,14 +72,18 @@ class SettingsStore(context: Context) {
   val localModel = stringPreferencesKey("local_model")
   val shareScreen = booleanPreferencesKey("share_screen_cloud")
   val migrated = booleanPreferencesKey("migrated_v02")
+  val stt = stringPreferencesKey("stt_engine")
+  val ttsVoice = stringPreferencesKey("tts_voice")
+  val wakeSens = floatPreferencesKey("wake_sensitivity")
+  val onlineVoice = booleanPreferencesKey("online_voice")
  }
 
  private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =
   this[key]?.let { v -> enumValues<E>().firstOrNull { it.name == v } } ?: default
 
- val settings: Flow<AppSettings> = store.data.map { p ->
+ private fun read(p: Preferences): AppSettings {
   val d = AppSettings()
-  AppSettings(
+  return AppSettings(
    onboarded = p[K.onboarded] ?: false,
    arabic = p[K.arabic] ?: d.arabic,
    assistantName = p[K.name] ?: d.assistantName,
@@ -97,22 +105,18 @@ class SettingsStore(context: Context) {
    localModel = p[K.localModel] ?: d.localModel,
    shareScreenWithCloud = p[K.shareScreen] ?: d.shareScreenWithCloud,
    migrated = p[K.migrated] ?: d.migrated,
+   sttEngine = p[K.stt] ?: d.sttEngine,
+   ttsVoice = p[K.ttsVoice] ?: d.ttsVoice,
+   wakeSensitivity = p[K.wakeSens] ?: d.wakeSensitivity,
+   onlineVoice = p[K.onlineVoice] ?: d.onlineVoice,
   )
  }
 
+ val settings: Flow<AppSettings> = store.data.map { read(it) }
+
  suspend fun update(change: (AppSettings) -> AppSettings) {
   store.edit { p ->
-   val cur = AppSettings(
-    onboarded = p[K.onboarded] ?: false, arabic = p[K.arabic] ?: true,
-    assistantName = p[K.name] ?: "مرصاد", wakePhrase = p[K.wake] ?: "يا مرصاد",
-    aiMode = p.enum(K.mode, AiMode.LOCAL), theme = p.enum(K.theme, ThemeMode.SYSTEM),
-    speechLocale = p[K.locale] ?: "ar-PS", ttsRate = p[K.rate] ?: 1f, ttsPitch = p[K.pitch] ?: 1f,
-    historyEnabled = p[K.history] ?: true, retentionDays = p[K.retention] ?: 30,
-    disabledMemory = p[K.disabled] ?: emptySet(), lowMemory = p.enum(K.low, LowMemory.AUTO),
-    wifiOnlyDownloads = p[K.wifi] ?: true, reduceMotion = p[K.motion] ?: false,
-    dryRunFirst = p[K.dry] ?: true, wakeEnabled = p[K.wakeOn] ?: false, voiceLog = p[K.voiceLog] ?: false,
-    localModel = p[K.localModel] ?: "", shareScreenWithCloud = p[K.shareScreen] ?: false, migrated = p[K.migrated] ?: false,
-   )
+   val cur = read(p)
    val n = SettingsRules.sanitize(change(cur))
    p[K.onboarded] = n.onboarded; p[K.arabic] = n.arabic; p[K.name] = n.assistantName; p[K.wake] = n.wakePhrase
    p[K.mode] = n.aiMode.name; p[K.theme] = n.theme.name; p[K.locale] = n.speechLocale
@@ -121,12 +125,14 @@ class SettingsStore(context: Context) {
    p[K.wifi] = n.wifiOnlyDownloads; p[K.motion] = n.reduceMotion; p[K.dry] = n.dryRunFirst
    p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
    p[K.localModel] = n.localModel; p[K.shareScreen] = n.shareScreenWithCloud; p[K.migrated] = n.migrated
+   p[K.stt] = n.sttEngine; p[K.ttsVoice] = n.ttsVoice; p[K.wakeSens] = n.wakeSensitivity; p[K.onlineVoice] = n.onlineVoice
   }
  }
 }
 
 /** حدود القيم المسموحة؛ تُطبق قبل كل حفظ. */
 object SettingsRules {
+ val sttEngines = listOf("auto", "whisper", "android", "online")
  val speechLocales = listOf("ar-PS", "ar-SA", "ar-EG", "ar-JO", "ar-AE", "ar-MA", "en-US", "en-GB")
  fun sanitize(s: AppSettings): AppSettings {
   val name = ai.mirsad.common.TextSafety.clean(s.assistantName, 30).ifBlank { "مرصاد" }
@@ -138,6 +144,9 @@ object SettingsRules {
    ttsRate = s.ttsRate.coerceIn(0.5f, 2f),
    ttsPitch = s.ttsPitch.coerceIn(0.5f, 2f),
    retentionDays = s.retentionDays.coerceIn(1, 365),
+   sttEngine = s.sttEngine.takeIf { it in sttEngines } ?: "auto",
+   ttsVoice = ai.mirsad.common.TextSafety.clean(s.ttsVoice, 120),
+   wakeSensitivity = s.wakeSensitivity.coerceIn(0.55f, 0.9f),
   )
  }
 }
