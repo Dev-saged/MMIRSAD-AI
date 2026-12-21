@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 179 ملفاً · 19754 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 188 ملفاً · 20506 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Agent.kt 244 · AndroidPorts.kt 238 · Home.kt 232
 
 ### ./
@@ -39,26 +39,28 @@
 - settings.gradle.kts (10)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (145)
+- android-release.yml (148)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
-- build.gradle.kts (68)
+- build.gradle.kts (71)
 ### app/src/main/
-- AndroidManifest.xml (19)
+- AndroidManifest.xml (22)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (244): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (156): AiRoute
 - AssistantPanels.kt (45): Skills
-- HomeRoute.kt (157): HomeRoute, StopWords
+- HomeRoute.kt (159): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (57): LegacyMigration
-- MainActivity.kt (26): MainActivity
-- MirsadApp.kt (55): AppGraph, MirsadApp
+- MainActivity.kt (27): MainActivity
+- MirsadApp.kt (56): AppGraph, MirsadApp
 - Planning.kt (104): PlanOutcome, PlanningService
-- Root.kt (153): Tab, MirsadRoot
+- Root.kt (154): Tab, MirsadRoot
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
-- Voice.kt (57): Voice, Speaker
+- Voice.kt (132): WhisperRecognizer, VoiceHub
+- VoiceRoute.kt (53): VoiceRoute
+- WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
 - TestArenaActivity.kt (106): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -136,13 +138,13 @@
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
 - ProviderStore.kt (99): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
-- Settings.kt (144): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Settings.kt (153): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
 ### core-models/
 - build.gradle.kts (10)
 ### core-models/src/main/kotlin/ai/mirsad/models/
-- Catalog.kt (63): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
+- Catalog.kt (65): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
 - Downloads.kt (144): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
 - LocalEngine.kt (97): EngineStatus, LocalEngine
 ### core-models/src/test/kotlin/ai/mirsad/models/
@@ -187,6 +189,13 @@
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Theme.kt (100): MirsadEnv, t, MirsadTheme
+### core-voice/
+- build.gradle.kts (8)
+### core-voice/src/main/kotlin/ai/mirsad/voice/
+- Audio.kt (86): EnergyVad, AudioCapture
+- Speech.kt (135): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, Speaker, WakeMatcher
+### core-voice/src/test/kotlin/ai/mirsad/voice/
+- VoiceTest.kt (21): VoiceTest
 ### core/src/main/kotlin/ai/mirsad/
 - Engine.kt (98): Target, Action, Planner, ContextCheck, Step, Evidence, Snapshot +4
 - Planning.kt (63): Mode, Route, ProviderRouter, Risk, Tool, Registry, Sequences +2
@@ -262,9 +271,14 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (197): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
+- Settings.kt (198): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
+### feature-voice/
+- build.gradle.kts (13)
+### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
+- VoiceScreen.kt (150): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
 - e2e.sh (31)
+- fetch-native.sh (12)
 - repomap.py (146): files, symbols, build, main
 - sign-release.sh (32)
 - verify-delivery.py (49): digest, entries
