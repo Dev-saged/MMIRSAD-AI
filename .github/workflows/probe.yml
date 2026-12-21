@@ -1,4 +1,4 @@
-name: Probe versions
+name: Probe models
 on:
   push:
     branches: ['probe/**']
@@ -9,43 +9,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          g(){ curl -sf "https://dl.google.com/android/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev' | tail -4 | tr '\n' ' '; echo " <= $1"; }
-          m(){ curl -sf "https://repo1.maven.org/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev|M[0-9]' | tail -5 | tr '\n' ' '; echo " <= $1"; }
-          p(){ curl -sf "https://plugins.gradle.org/m2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev' | tail -6 | tr '\n' ' '; echo " <= $1"; }
-          p com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin
-          m com/google/devtools/ksp/symbol-processing-api
-          g androidx/room/room-runtime
-          g androidx/room/room-compiler
-          m com/google/dagger/hilt-android
-          g androidx/hilt/hilt-navigation-compose
-          g androidx/work/work-runtime-ktx
-          g androidx/core/core-splashscreen
-          g androidx/core/core-ktx
-          g androidx/navigation/navigation-compose
-          g androidx/compose/compose-bom
-          g androidx/activity/activity-compose
-          g androidx/lifecycle/lifecycle-viewmodel-compose
-          g androidx/lifecycle/lifecycle-service
-          g androidx/datastore/datastore-preferences
-          g androidx/sqlite/sqlite-bundled
-          g androidx/test/ext/junit
-          g androidx/test/runner
-          g androidx/test/uiautomator/uiautomator
-          g androidx/compose/material/material-icons-core
-          g com/google/ai/edge/litertlm/litertlm-android
-          g com/android/tools/build/gradle
-          m org/jetbrains/kotlinx/kotlinx-serialization-json
-          m org/jetbrains/kotlinx/kotlinx-coroutines-android
-          m org/jetbrains/kotlin/plugin/serialization/org.jetbrains.kotlin.plugin.serialization.gradle.plugin
-          m com/k2fsa/sherpa/onnx/sherpa-onnx
-          m com/squareup/okhttp3/okhttp
-          m com/squareup/retrofit2/retrofit
-          m org/robolectric/robolectric
-          curl -sf https://jitpack.io/api/builds/com.github.adaptech-cz/Tesseract4Android/latestOk || true; echo
-          curl -sf https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | grep -E '"tag_name"|android.*\.aar"' | head -6
-          curl -sf https://api.github.com/repos/adaptech-cz/Tesseract4Android/releases/latest | grep tag_name
-          curl -sfI https://huggingface.co/api/models/litert-community/Qwen2.5-0.5B-Instruct | head -1
-          curl -sf https://huggingface.co/api/models/litert-community/Qwen2.5-0.5B-Instruct | grep -o '"rfilename":"[^"]*"' | head
-          curl -sf https://huggingface.co/api/models/litert-community/Qwen2.5-1.5B-Instruct | grep -o '"rfilename":"[^"]*"' | head
-          curl -sf "https://huggingface.co/api/models?author=litert-community&search=litertlm&limit=40" | grep -o '"id":"[^"]*"' | head -40
-          curl -sf "https://huggingface.co/api/models?author=csukuangfj&search=sherpa-onnx-whisper&limit=20" | grep -o '"id":"[^"]*"' | head -20
+          for m in litert-community/Qwen2.5-1.5B-Instruct litert-community/Qwen2.5-0.5B-Instruct litert-community/Gemma3-1B-IT litert-community/gemma-3-270m-it litert-community/SmolLM-135M-Instruct litert-community/Phi-4-mini-instruct litert-community/DeepSeek-R1-Distill-Qwen-1.5B; do
+            echo "== $m"; curl -s "https://huggingface.co/api/models/$m" | python3 -c "import sys,json;d=json.load(sys.stdin);print('gated',d.get('gated'),'license',(d.get('cardData') or {}).get('license'))" 2>/dev/null
+            curl -s "https://huggingface.co/api/models/$m/tree/main" | python3 -c "
+          import sys,json
+          for f in json.load(sys.stdin):
+            if f['path'].endswith(('.litertlm','.task')): print(f['path'], f.get('size'), (f.get('lfs') or {}).get('oid'))" 2>/dev/null
+          done
+          curl -s "https://huggingface.co/api/models?search=litertlm&limit=60" | python3 -c "import sys,json;[print(m['id']) for m in json.load(sys.stdin)]"
+          for m in csukuangfj/sherpa-onnx-whisper-tiny csukuangfj/sherpa-onnx-whisper-base; do echo "== $m"; curl -s "https://huggingface.co/api/models/$m/tree/main" | python3 -c "
+          import sys,json
+          for f in json.load(sys.stdin): print(f['path'], f.get('size'), (f.get('lfs') or {}).get('oid'))"; done
+          curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | python3 -c "
+          import sys,json;d=json.load(sys.stdin);print(d['tag_name'])
+          [print(a['name'],a['size'],a['browser_download_url']) for a in d['assets'] if 'android' in a['name'] or a['name'].endswith('.aar') or 'silero' in a['name'] or 'vad' in a['name']]"
+          curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/asr-models | python3 -c "
+          import sys,json;d=json.load(sys.stdin);[print(a['name'],a['size']) for a in d.get('assets',[]) if 'whisper' in a['name'] or 'silero' in a['name']][:40]"
+          curl -sI https://repo1.maven.org/maven2/com/k2fsa/sherpa/onnx/ | head -1
+          curl -s https://jitpack.io/com/github/k2-fsa/sherpa-onnx/v1.12.20/ | head -c 200; echo
+          curl -s "https://api.github.com/repos/tesseract-ocr/tessdata_fast/contents/ara.traineddata" | python3 -c "import sys,json;d=json.load(sys.stdin);print('ara',d.get('size'),d.get('sha'))"
