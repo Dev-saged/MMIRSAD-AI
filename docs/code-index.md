@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 201 ملفاً · 21944 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 201 ملفاً · 21962 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Home.kt 247 · AndroidPorts.kt 245 · Agent.kt 244
 
 ### ./
-- ACCEPTANCE.md (22)
+- ACCEPTANCE.md (40)
 - ACCESSIBILITY.md (7)
 - ACTION_EXECUTOR.md (12)
 - AGENT_ENGINE.md (13)
