@@ -89,7 +89,7 @@ class TestArenaActivity : ComponentActivity() {
     approvals?.cancel()
     delay(500)
     val phase = end?.phase
-    val ok = phase != null && phase in sc.expect && sc.check(end)
+    val ok = end != null && end.phase in sc.expect && sc.check(end)
     val detail = "${phase ?: "timeout"} ${end?.message.orEmpty()}".trim()
     results += ArenaResult(sc.name, ok, detail)
     Log.i(TAG, "${sc.name} ${if (ok) "PASS" else "FAIL"} $detail")

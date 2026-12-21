@@ -18,7 +18,7 @@ object Describe {
   s.role == Role.SEARCH -> if (ar) "حقل البحث" else "the search box"
   s.role == Role.INPUT -> if (ar) "حقل الكتابة" else "the text field"
   s.id != null -> if (ar) "العنصر رقم ${s.id}" else "element #${s.id}"
-  s.resourceId != null -> s.resourceId.substringAfter('/')
+  s.resourceId != null -> s.resourceId!!.substringAfter('/')
   else -> if (ar) "العنصر" else "the element"
  }
 
