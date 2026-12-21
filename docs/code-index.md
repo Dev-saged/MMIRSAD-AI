@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 188 ملفاً · 20506 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Agent.kt 244 · AndroidPorts.kt 238 · Home.kt 232
+> 201 ملفاً · 21547 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Home.kt 247 · Agent.kt 244 · AndroidPorts.kt 242
 
 ### ./
 - ACCEPTANCE.md (22)
@@ -36,33 +36,35 @@
 - VOICE_ENGINE.md (6)
 - WAKE_WORD.md (6)
 - build.gradle.kts (25)
-- settings.gradle.kts (10)
+- settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
 - android-release.yml (148)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
-- build.gradle.kts (71)
+- build.gradle.kts (73)
 ### app/src/main/
-- AndroidManifest.xml (22)
+- AndroidManifest.xml (24)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (244): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (156): AiRoute
-- AssistantPanels.kt (45): Skills
-- HomeRoute.kt (159): HomeRoute, StopWords
+- HomeRoute.kt (197): HomeRoute, StopWords
 - LegacyStore.kt (16)
-- LegacyVault.kt (57): LegacyMigration
+- LegacyVault.kt (71): LegacyMigration
 - MainActivity.kt (27): MainActivity
-- MirsadApp.kt (56): AppGraph, MirsadApp
-- Planning.kt (104): PlanOutcome, PlanningService
-- Root.kt (154): Tab, MirsadRoot
+- MemoryRoute.kt (119): TeachSession, MemoryRoute
+- MirsadApp.kt (62): AppGraph, MirsadApp
+- Planning.kt (107): PlanOutcome, PlanningService
+- Root.kt (144): Tab, MirsadRoot
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
+- Updates.kt (149): UpdateState, Updater, InstallReceiver
+- Vision.kt (97): VisionReader
 - Voice.kt (132): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (53): VoiceRoute
 - WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
-- TestArenaActivity.kt (106): TestArenaActivity
+- TestArenaActivity.kt (112): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
@@ -91,7 +93,8 @@
 ### core-accessibility/src/main/
 - AndroidManifest.xml (9)
 ### core-accessibility/src/main/kotlin/ai/mirsad/accessibility/
-- Service.kt (101): AccessibilityHub, MirsadAccessibilityService
+- Recorder.kt (68): Recorder
+- Service.kt (102): AccessibilityHub, MirsadAccessibilityService
 ### core-accessibility/src/main/res/values/
 - strings.xml (6)
 ### core-accessibility/src/main/res/values-ar/
@@ -101,12 +104,13 @@
 ### core-agent/
 - build.gradle.kts (11)
 ### core-agent/src/main/kotlin/ai/mirsad/agent/
-- Decision.kt (74): Verdict, Recovery, DecisionEngine, ScreenReader
+- Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (69): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
 - Resolver.kt (68): Resolver
 - Runtime.kt (303): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
+- DecisionTest.kt (22): DecisionTest
 - RuntimeTest.kt (162): RuntimeTest
 ### core-ai/
 - build.gradle.kts (12)
@@ -132,36 +136,43 @@
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (238): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (242): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
 ### core-memory/
 - build.gradle.kts (16)
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
 - ProviderStore.kt (99): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
 - Settings.kt (153): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Skills.kt (79): Skill, SkillSave, SkillMatch, SkillRepository
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
+### core-memory/src/test/kotlin/ai/mirsad/memory/
+- SkillMatchTest.kt (15): SkillMatchTest
 ### core-models/
 - build.gradle.kts (10)
 ### core-models/src/main/kotlin/ai/mirsad/models/
-- Catalog.kt (65): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
-- Downloads.kt (144): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
+- Catalog.kt (73): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
+- Downloads.kt (146): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
 - LocalEngine.kt (97): EngineStatus, LocalEngine
 ### core-models/src/test/kotlin/ai/mirsad/models/
 - CatalogTest.kt (20): CatalogTest
 ### core-network/
-- build.gradle.kts (8)
+- build.gradle.kts (9)
 ### core-network/src/main/kotlin/ai/mirsad/network/
 - Network.kt (70): Connection, NetworkException, EndpointPolicy, Http, Call.await
+- Update.kt (33): UpdatePolicy
 ### core-network/src/test/kotlin/ai/mirsad/network/
 - PolicyTest.kt (23): PolicyTest
+- UpdateTest.kt (23): UpdateTest
 ### core-planner/
 - build.gradle.kts (9)
 ### core-planner/src/main/kotlin/ai/mirsad/planner/
 - Apps.kt (41): AppAlias, Apps
+- Demonstration.kt (79): Demonstration
 - ModelPlans.kt (120): ModelPlan, ParseResult, ActionParser, PromptBuilder
 - RulePlanner.kt (211): Goal, Understanding, RulePlanner
 ### core-planner/src/test/kotlin/ai/mirsad/planner/
+- DemonstrationTest.kt (42): DemonstrationTest
 - PlannerTest.kt (78): PlannerTest
 ### core-screen/
 - build.gradle.kts (7)
@@ -173,10 +184,11 @@
 ### core-security/
 - build.gradle.kts (11)
 ### core-security/src/main/kotlin/ai/mirsad/security/
-- SecretBox.kt (74): SecretBox, Keys, TextSealer, SecretBox.asSealer
+- SecretBox.kt (75): SecretBox, Keys, TextSealer, SecretBox.asSealer
 ### core-tools/
 - build.gradle.kts (10)
 ### core-tools/src/main/kotlin/ai/mirsad/tools/
+- Demo.kt (10): DemoEvent
 - Model.kt (136): Role, Bounds, UiElement, ScreenState, Direction, Selector, AgentAction +5
 - Registry.kt (53): Capability, ToolSpec, ToolRegistry
 ### core-tools/src/test/kotlin/ai/mirsad/tools/
@@ -250,7 +262,11 @@
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (232): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+- Home.kt (247): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+### feature-memory/
+- build.gradle.kts (13)
+### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
+- MemoryScreen.kt (230): SkillView, PendingDemo, MemoryUiState, MemoryActions, typeLabel, MemoryScreen, NameDialog
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
@@ -271,7 +287,7 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (198): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
+- Settings.kt (199): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
