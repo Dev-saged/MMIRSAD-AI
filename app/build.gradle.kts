@@ -1,6 +1,6 @@
 plugins {
- id("com.android.application")
- id("org.jetbrains.kotlin.plugin.compose")
+ alias(libs.plugins.android.application)
+ alias(libs.plugins.compose)
 }
 android {
  namespace = "ai.mirsad"
@@ -9,27 +9,49 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 4
-  versionName = "0.2.2"
+  versionCode = 5
+  versionName = "0.3.0"
  }
  buildFeatures { compose = true }
  compileOptions {
   sourceCompatibility = JavaVersion.VERSION_17
   targetCompatibility = JavaVersion.VERSION_17
  }
+ buildTypes {
+  release {
+   isMinifyEnabled = true
+   isShrinkResources = true
+   proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+  }
+ }
+ lint {
+  checkDependencies = true
+  abortOnError = true
+ }
 }
 dependencies {
  implementation(project(":core"))
- implementation("com.google.ai.edge.litertlm:litertlm-android:0.10.2")
- implementation("com.squareup.retrofit2:retrofit:2.11.0")
- implementation("com.squareup.okhttp3:okhttp:4.12.0")
- testImplementation("junit:junit:4.13.2")
- testImplementation("org.json:json:20250517")
- implementation(platform("androidx.compose:compose-bom:2025.10.01"))
- implementation("androidx.compose.material3:material3")
- implementation("androidx.activity:activity-compose:1.11.0")
- implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
- implementation("androidx.datastore:datastore-preferences:1.1.7")
+ implementation(project(":core-common"))
+ implementation(project(":core-ui"))
+ implementation(project(":core-database"))
+ implementation(project(":core-security"))
+ implementation(project(":core-memory"))
+ implementation(project(":feature-onboarding"))
+ implementation(project(":feature-home"))
+ implementation(project(":feature-history"))
+ implementation(project(":feature-settings"))
+ implementation(libs.litertlm)
+ implementation(libs.retrofit)
+ implementation(libs.okhttp)
+ implementation(libs.activity.compose)
+ implementation(libs.lifecycle.viewmodel.compose)
+ implementation(libs.lifecycle.runtime.compose)
+ implementation(libs.datastore.preferences)
+ implementation(libs.splashscreen)
+ implementation(platform(libs.compose.bom))
+ implementation(libs.compose.material3)
+ testImplementation(libs.junit)
+ testImplementation(libs.json)
 }
 androidComponents {
  beforeVariants(selector().withBuildType("release")) { variant ->

@@ -1,1 +1,4 @@
-<resources><string name="app_name">مرصاد</string><string name="purpose">اختياري للتحقق من فتح التطبيقات، وبعد التأكيد للضغط على بحث واتساب وملء حقل البحث الفارغ وفحصه فقط، دون رسائل أو تصوير.</string></resources>
+<resources>
+ <string name="app_name">مرصاد</string>
+ <string name="purpose">يقرأ مرصاد عناصر الشاشة فقط أثناء مهمة بدأتها أنت، ويتحقق من كل خطوة، ولا ينفذ إلا ما وافقت عليه. لا يقرأ حقول كلمات المرور ولا يرسل صور الشاشة.</string>
+</resources>

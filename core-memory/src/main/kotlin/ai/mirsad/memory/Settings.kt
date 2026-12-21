@@ -1,0 +1,132 @@
+package ai.mirsad.memory
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class AiMode { LOCAL, HYBRID, CLOUD }
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class LowMemory { AUTO, ON, OFF }
+
+data class AppSettings(
+ val onboarded: Boolean = false,
+ val arabic: Boolean = true,
+ val assistantName: String = "مرصاد",
+ val wakePhrase: String = "يا مرصاد",
+ val aiMode: AiMode = AiMode.LOCAL,
+ val theme: ThemeMode = ThemeMode.SYSTEM,
+ val speechLocale: String = "ar-PS",
+ val ttsRate: Float = 1f,
+ val ttsPitch: Float = 1f,
+ val historyEnabled: Boolean = true,
+ val retentionDays: Int = 30,
+ val disabledMemory: Set<String> = emptySet(),
+ val lowMemory: LowMemory = LowMemory.AUTO,
+ val wifiOnlyDownloads: Boolean = true,
+ val reduceMotion: Boolean = false,
+ val dryRunFirst: Boolean = true,
+ val wakeEnabled: Boolean = false,
+ val voiceLog: Boolean = false,
+)
+
+private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
+
+class SettingsStore(context: Context) {
+ private val store = context.applicationContext.settingsStore
+
+ private object K {
+  val onboarded = booleanPreferencesKey("onboarded")
+  val arabic = booleanPreferencesKey("arabic")
+  val name = stringPreferencesKey("assistant_name")
+  val wake = stringPreferencesKey("wake_phrase")
+  val mode = stringPreferencesKey("ai_mode")
+  val theme = stringPreferencesKey("theme")
+  val locale = stringPreferencesKey("speech_locale")
+  val rate = floatPreferencesKey("tts_rate")
+  val pitch = floatPreferencesKey("tts_pitch")
+  val history = booleanPreferencesKey("history_enabled")
+  val retention = intPreferencesKey("retention_days")
+  val disabled = stringSetPreferencesKey("memory_disabled")
+  val low = stringPreferencesKey("low_memory")
+  val wifi = booleanPreferencesKey("wifi_only")
+  val motion = booleanPreferencesKey("reduce_motion")
+  val dry = booleanPreferencesKey("dry_run_first")
+  val wakeOn = booleanPreferencesKey("wake_enabled")
+  val voiceLog = booleanPreferencesKey("voice_log")
+ }
+
+ private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =
+  this[key]?.let { v -> enumValues<E>().firstOrNull { it.name == v } } ?: default
+
+ val settings: Flow<AppSettings> = store.data.map { p ->
+  val d = AppSettings()
+  AppSettings(
+   onboarded = p[K.onboarded] ?: false,
+   arabic = p[K.arabic] ?: d.arabic,
+   assistantName = p[K.name] ?: d.assistantName,
+   wakePhrase = p[K.wake] ?: d.wakePhrase,
+   aiMode = p.enum(K.mode, d.aiMode),
+   theme = p.enum(K.theme, d.theme),
+   speechLocale = p[K.locale] ?: d.speechLocale,
+   ttsRate = p[K.rate] ?: d.ttsRate,
+   ttsPitch = p[K.pitch] ?: d.ttsPitch,
+   historyEnabled = p[K.history] ?: d.historyEnabled,
+   retentionDays = p[K.retention] ?: d.retentionDays,
+   disabledMemory = p[K.disabled] ?: d.disabledMemory,
+   lowMemory = p.enum(K.low, d.lowMemory),
+   wifiOnlyDownloads = p[K.wifi] ?: d.wifiOnlyDownloads,
+   reduceMotion = p[K.motion] ?: d.reduceMotion,
+   dryRunFirst = p[K.dry] ?: d.dryRunFirst,
+   wakeEnabled = p[K.wakeOn] ?: d.wakeEnabled,
+   voiceLog = p[K.voiceLog] ?: d.voiceLog,
+  )
+ }
+
+ suspend fun update(change: (AppSettings) -> AppSettings) {
+  store.edit { p ->
+   val cur = AppSettings(
+    onboarded = p[K.onboarded] ?: false, arabic = p[K.arabic] ?: true,
+    assistantName = p[K.name] ?: "مرصاد", wakePhrase = p[K.wake] ?: "يا مرصاد",
+    aiMode = p.enum(K.mode, AiMode.LOCAL), theme = p.enum(K.theme, ThemeMode.SYSTEM),
+    speechLocale = p[K.locale] ?: "ar-PS", ttsRate = p[K.rate] ?: 1f, ttsPitch = p[K.pitch] ?: 1f,
+    historyEnabled = p[K.history] ?: true, retentionDays = p[K.retention] ?: 30,
+    disabledMemory = p[K.disabled] ?: emptySet(), lowMemory = p.enum(K.low, LowMemory.AUTO),
+    wifiOnlyDownloads = p[K.wifi] ?: true, reduceMotion = p[K.motion] ?: false,
+    dryRunFirst = p[K.dry] ?: true, wakeEnabled = p[K.wakeOn] ?: false, voiceLog = p[K.voiceLog] ?: false,
+   )
+   val n = SettingsRules.sanitize(change(cur))
+   p[K.onboarded] = n.onboarded; p[K.arabic] = n.arabic; p[K.name] = n.assistantName; p[K.wake] = n.wakePhrase
+   p[K.mode] = n.aiMode.name; p[K.theme] = n.theme.name; p[K.locale] = n.speechLocale
+   p[K.rate] = n.ttsRate; p[K.pitch] = n.ttsPitch; p[K.history] = n.historyEnabled
+   p[K.retention] = n.retentionDays; p[K.disabled] = n.disabledMemory; p[K.low] = n.lowMemory.name
+   p[K.wifi] = n.wifiOnlyDownloads; p[K.motion] = n.reduceMotion; p[K.dry] = n.dryRunFirst
+   p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
+  }
+ }
+}
+
+/** حدود القيم المسموحة؛ تُطبق قبل كل حفظ. */
+object SettingsRules {
+ val speechLocales = listOf("ar-PS", "ar-SA", "ar-EG", "ar-JO", "ar-AE", "ar-MA", "en-US", "en-GB")
+ fun sanitize(s: AppSettings): AppSettings {
+  val name = ai.mirsad.common.TextSafety.clean(s.assistantName, 30).ifBlank { "مرصاد" }
+  val wake = ai.mirsad.common.TextSafety.clean(s.wakePhrase, 40).ifBlank { "يا $name" }
+  return s.copy(
+   assistantName = name,
+   wakePhrase = wake,
+   speechLocale = s.speechLocale.takeIf { it in speechLocales } ?: speechLocales.first(),
+   ttsRate = s.ttsRate.coerceIn(0.5f, 2f),
+   ttsPitch = s.ttsPitch.coerceIn(0.5f, 2f),
+   retentionDays = s.retentionDays.coerceIn(1, 365),
+  )
+ }
+}

@@ -1,0 +1,137 @@
+package ai.mirsad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** يعزل الأرقام والنصوص اللاتينية داخل جملة عربية. */
+fun ltr(text: String) = "\u2066$text\u2069"
+
+enum class Tone { NEUTRAL, GOOD, WARN, BAD, INFO }
+
+@Composable
+fun toneColors(tone: Tone): Pair<Color, Color> {
+ val c = MaterialTheme.colorScheme
+ val dark = LocalMirsad.current.dark
+ return when (tone) {
+  Tone.NEUTRAL -> c.surfaceVariant to c.onSurfaceVariant
+  Tone.GOOD -> (if (dark) Color(0xFF173A2B) else Color(0xFFE3F3EA)) to (if (dark) BrandConfig.SuccessDark else BrandConfig.Success)
+  Tone.WARN -> c.secondaryContainer to c.onSecondaryContainer
+  Tone.BAD -> (if (dark) Color(0xFF3F1C1B) else Color(0xFFFBE6E4)) to c.error
+  Tone.INFO -> c.tertiaryContainer to c.onTertiaryContainer
+ }
+}
+
+@Composable
+fun StatusChip(text: String, icon: ImageVector? = null, tone: Tone = Tone.NEUTRAL, modifier: Modifier = Modifier) {
+ val (bg, fg) = toneColors(tone)
+ Row(
+  modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 6.dp),
+  verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+ ) {
+  if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = fg)
+  Text(text, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+ }
+}
+
+@Composable
+fun SectionCard(title: String? = null, icon: ImageVector? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+ Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+  Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (icon != null) IconBadge(icon)
+    Text(title, style = MaterialTheme.typography.titleMedium)
+   }
+   content()
+  }
+ }
+}
+
+@Composable
+fun IconBadge(icon: ImageVector, tone: Tone = Tone.INFO, size: Int = 34) {
+ val (bg, fg) = toneColors(tone)
+ Box(Modifier.size(size.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+  Icon(icon, null, Modifier.size((size * 0.55f).dp), tint = fg)
+ }
+}
+
+/** صف قابل للنقر بارتفاع لمس لا يقل عن 48dp. */
+@Composable
+fun NavRow(title: String, subtitle: String? = null, icon: ImageVector? = null, tone: Tone = Tone.INFO, onClick: () -> Unit) {
+ Row(
+  Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
+   .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+  verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+ ) {
+  if (icon != null) IconBadge(icon, tone)
+  Column(Modifier.weight(1f)) {
+   Text(title, style = MaterialTheme.typography.titleSmall)
+   if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  Icon(MirsadIcons.Forward, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+ }
+}
+
+@Composable
+fun ToggleRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+ Row(
+  Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
+   .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(horizontal = 6.dp, vertical = 6.dp),
+  verticalAlignment = Alignment.CenterVertically,
+ ) {
+  Column(Modifier.weight(1f)) {
+   Text(title, style = MaterialTheme.typography.titleSmall)
+   if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  Spacer(Modifier.width(12.dp))
+  Switch(checked, onChange, enabled = enabled)
+ }
+}
+
+@Composable
+fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null) {
+ Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+  if (onBack != null) IconButton(onClick = onBack) { Icon(MirsadIcons.Back, t("رجوع", "Back")) }
+  Column(Modifier.weight(1f).padding(horizontal = if (onBack == null) 4.dp else 0.dp)) {
+   Text(title, style = MaterialTheme.typography.headlineSmall)
+   if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  action?.invoke()
+ }
+}
+
+@Composable
+fun EmptyState(icon: ImageVector, title: String, body: String) {
+ Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  IconBadge(icon, Tone.NEUTRAL, 56)
+  Text(title, style = MaterialTheme.typography.titleMedium)
+  Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+ }
+}

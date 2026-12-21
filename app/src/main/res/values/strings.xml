@@ -1,1 +1,7 @@
-<resources><color name="navy">#101B2B</color><string name="app_name">MIRSAD AI</string><string name="purpose">Optional: verify app launches. With confirmation, tap WhatsApp search and fill and check its empty search box. No messages or screenshots.</string><string name="pip" translatable="false">MIRSAD PIP</string><string name="compact" translatable="false">M</string></resources>
+<resources>
+ <color name="navy">#101B2B</color>
+ <string name="app_name">MIRSAD AI</string>
+ <string name="purpose">MIRSAD reads on-screen elements only during a task you start, verifies each step, and performs only actions you approved. It never reads password fields or sends screenshots.</string>
+ <string name="pip" translatable="false">MIRSAD PIP</string>
+ <string name="compact" translatable="false">M</string>
+</resources>
