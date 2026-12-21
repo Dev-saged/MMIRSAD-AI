@@ -1,0 +1,5 @@
+<resources>
+ <string name="a11y_label">MIRSAD AI agent</string>
+ <string name="a11y_summary">Reads on-screen elements and performs approved steps only during a task you start.</string>
+ <string name="a11y_description">MIRSAD uses this service only while a task you started is running: it reads visible interface elements (never password fields), performs the taps, typing and scrolling in the plan you reviewed, and verifies each result. Sending, paying, deleting or posting always asks you first. Screen content is never sent anywhere in Local-only mode. You can stop any task from the floating panel or turn this service off at any time.</string>
+</resources>

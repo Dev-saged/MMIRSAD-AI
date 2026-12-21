@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# اختبار طرفي على المحاكي: تشغيل بارد، ثم سيناريوهات ميدان الاختبار عبر خدمة الوصول الحقيقية
+set -uo pipefail
+api=${1:-34}
+out=e2e-api$api
+mkdir -p "$out"
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
+adb install -r MIRSAD-AI-Release.apk | tee "$out/install.txt"
+adb logcat -c
+adb shell am start -W -n ai.mirsad/.MainActivity | tee "$out/start.txt"
+sleep 6
+pid=$(adb shell pidof ai.mirsad | tr -d '\r')
+echo "pid=$pid" | tee -a "$out/start.txt"
+adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+sleep 6
+adb shell dumpsys accessibility | grep -i mirsad | head -5 | tee "$out/a11y.txt"
+adb shell am start -n ai.mirsad/.arena.TestArenaActivity --ez autorun true
+for i in $(seq 1 90); do
+ sleep 5
+ if adb logcat -d -s MIRSAD_E2E:I | grep -q MIRSAD_E2E_SUMMARY; then break; fi
+done
+adb logcat -d -s MIRSAD_E2E:I | tee "$out/e2e.log"
+adb logcat -d -b crash > "$out/crash.log" || true
+adb shell screencap -p /sdcard/arena.png && adb pull /sdcard/arena.png "$out/arena.png" >/dev/null || true
+test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
+summary=$(grep MIRSAD_E2E_SUMMARY "$out/e2e.log" | tail -1)
+echo "summary: $summary"
+test -n "$summary" || { echo "::error::E2E did not finish (API $api)"; exit 1; }
+echo "$summary" | grep -q "fail=0" || { echo "::error::E2E failures on API $api: $summary"; exit 1; }

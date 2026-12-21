@@ -75,7 +75,7 @@ object Permissions {
   val notes = ctx.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
   return listOf(
    PermissionItem("mic", MirsadIcons.Mic, tx("الميكروفون", "Microphone"), tx("لسماع أوامرك عند الضغط على زر الميكروفون. لا تسجيل في الخلفية.", "To hear commands when you tap the mic. No background recording."), mic, tx("إدارة", "Manage")),
-   PermissionItem("accessibility", MirsadIcons.Screen, tx("خدمة إمكانية الوصول", "Accessibility service"), tx("لقراءة عناصر الشاشة والتحقق من النتائج وتنفيذ الخطوات المعتمدة. يمكن إيقافها في أي وقت من إعدادات النظام.", "To read on-screen elements, verify results and perform approved steps. Turn it off any time in system settings."), Observer.active != null, tx("فتح الإعدادات", "Open settings")),
+   PermissionItem("accessibility", MirsadIcons.Screen, tx("خدمة إمكانية الوصول", "Accessibility service"), tx("لقراءة عناصر الشاشة والتحقق من النتائج وتنفيذ الخطوات المعتمدة. يمكن إيقافها في أي وقت من إعدادات النظام.", "To read on-screen elements, verify results and perform approved steps. Turn it off any time in system settings."), ai.mirsad.accessibility.AccessibilityHub.connected, tx("فتح الإعدادات", "Open settings")),
    PermissionItem("notifications", MirsadIcons.Pip, tx("الإشعارات", "Notifications"), tx("لعرض حالة المهمة وزر الإيقاف أثناء العمل في الخلفية.", "To show task status and a stop button while working in the background."), notes, tx("إدارة", "Manage")),
    PermissionItem("capture", MirsadIcons.Screen, tx("التقاط الشاشة", "Screen capture"), tx("يُطلب فقط عندما لا تكفي عناصر الواجهة، وبموافقة Android في كل جلسة.", "Requested only when UI elements are not enough, with Android consent each session."), null, null),
    PermissionItem("internet", MirsadIcons.Globe, tx("الإنترنت", "Internet"), tx("لمزوديك وتنزيل النماذج فقط. في الوضع المحلي لا يُرسل شيء.", "Only for your providers and model downloads. Local mode sends nothing."), true, null),
@@ -125,7 +125,7 @@ object Diagnostics {
    tx("وضع الذكاء", "AI mode") to s.aiMode.name,
    tx("النموذج المحلي", "Local model") to if (model.exists()) mib(model.length()) else tx("غير مثبت", "Not installed"),
    tx("التعرف على الكلام على الجهاز", "On-device speech") to if (onDevice) tx("متاح", "Available") else tx("غير متاح", "Unavailable"),
-   tx("خدمة الوصول", "Accessibility") to if (Observer.active != null) tx("متصلة", "Connected") else tx("غير متصلة", "Disconnected"),
+   tx("خدمة الوصول", "Accessibility") to if (ai.mirsad.accessibility.AccessibilityHub.connected) tx("متصلة", "Connected") else tx("غير متصلة", "Disconnected"),
   )
  }
 }

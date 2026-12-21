@@ -54,6 +54,10 @@ data class HomeUiState(
  val recent: List<TaskView>,
  val error: String?,
  val suggestions: List<String>,
+ val report: List<String> = emptyList(),
+ val answer: String? = null,
+ val needsAccessibility: Boolean = false,
+ val canResume: Boolean = false,
 )
 
 data class HomeActions(
@@ -66,6 +70,8 @@ data class HomeActions(
  val onSpeak: () -> Unit,
  val onOpenTask: (String) -> Unit,
  val onMascot: () -> Unit,
+ val onEnableAccessibility: () -> Unit = {},
+ val onResume: () -> Unit = {},
 )
 
 @Composable
@@ -98,6 +104,17 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
    }
   }
   state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+  state.answer?.takeIf { it.isNotBlank() }?.let { a ->
+   SectionCard(t("ما قرأته على الشاشة", "What I read on screen"), MirsadIcons.Screen) { Text(a, style = MaterialTheme.typography.bodyMedium) }
+  }
+  if (state.needsAccessibility) {
+   SectionCard(t("أحتاج خدمة الوصول", "I need the accessibility service"), MirsadIcons.Hand) {
+    Text(t("لأقرأ عناصر الشاشة وأنفذ الخطوات وأتحقق منها. بدونها أفتح التطبيقات فقط ولا أستطيع تأكيد النتيجة.",
+     "To read screen elements, perform steps and verify them. Without it I can only open apps and cannot confirm results."), style = MaterialTheme.typography.bodySmall)
+    Button(onClick = actions.onEnableAccessibility, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تفعيل خدمة مرصاد", "Enable Mirsad service")) }
+   }
+  }
+  if (state.canResume) OutlinedButton(onClick = actions.onResume, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("استئناف المهمة من حيث توقفت", "Resume where it stopped")) }
 
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
    OutlinedTextField(
@@ -128,6 +145,10 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
       Text(line.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
       if (line.needsApproval) StatusChip(t("موافقة", "Approval"), MirsadIcons.Lock, Tone.WARN)
      }
+    }
+    if (state.report.isNotEmpty()) {
+     HorizontalDivider()
+     state.report.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     state.consentText?.let { text ->
      Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Checkbox) { consent = !consent }.padding(4.dp),

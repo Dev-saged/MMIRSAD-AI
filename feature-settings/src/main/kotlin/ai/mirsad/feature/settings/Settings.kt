@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS }
+enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN }
 
 data class PermissionItem(val id: String, val icon: ImageVector, val title: String, val why: String, val granted: Boolean?, val action: String?)
 
@@ -34,6 +34,7 @@ fun SettingsScreen(
  onChange: ((AppSettings) -> AppSettings) -> Unit,
  onOpen: (SettingsPage) -> Unit,
  onClearMemory: () -> Unit,
+ onArena: () -> Unit = {},
 ) {
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
   ScreenHeader(t("الإعدادات", "Settings"))
@@ -96,6 +97,8 @@ fun SettingsScreen(
   SectionCard {
    NavRow(t("مركز الأذونات", "Permissions center"), t("ما الذي يحتاجه مرصاد ولماذا", "What Mirsad needs and why"), MirsadIcons.Key) { onOpen(SettingsPage.PERMISSIONS) }
    NavRow(t("مركز الأمان", "Security center"), t("سجل الأحداث الأمنية", "Security event log"), MirsadIcons.Shield, Tone.WARN) { onOpen(SettingsPage.SECURITY) }
+   NavRow(t("فهم الشاشة", "Screen understanding"), t("ما يراه الوكيل الآن", "What the agent sees now"), MirsadIcons.Screen) { onOpen(SettingsPage.SCREEN) }
+   NavRow(t("ميدان الاختبار", "Test arena"), t("جرّب الوكيل على شاشة اصطناعية", "Try the agent on a synthetic screen"), MirsadIcons.Bolt, Tone.GOOD, onArena)
    NavRow(t("التشخيص", "Diagnostics"), t("الذاكرة والخدمات والشبكة", "Memory, services and network"), MirsadIcons.Phone, Tone.NEUTRAL) { onOpen(SettingsPage.DIAGNOSTICS) }
   }
   Text("${BrandConfig.NAME_EN} · ${BrandConfig.NAME_AR}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

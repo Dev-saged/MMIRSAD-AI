@@ -1,0 +1,212 @@
+package ai.mirsad.execution
+
+import ai.mirsad.accessibility.AccessibilityHub
+import ai.mirsad.agent.ActionPort
+import ai.mirsad.agent.ApprovalPort
+import ai.mirsad.agent.ScreenPort
+import ai.mirsad.common.TextSafety
+import ai.mirsad.planner.Apps
+import ai.mirsad.tools.AgentAction
+import ai.mirsad.tools.Direction
+import ai.mirsad.tools.PlannedStep
+import ai.mirsad.tools.ScreenState
+import ai.mirsad.tools.UiElement
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Path
+import android.net.Uri
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+import android.accessibilityservice.AccessibilityService
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+class AndroidScreen(private val context: Context) : ScreenPort {
+ override suspend fun observe(): ScreenState? = withContext(Dispatchers.Default) {
+  runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull()
+ }
+ override fun unlocked() = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
+}
+
+/** يحل اسم التطبيق إلى حزمة مثبتة: الأسماء المعروفة أولاً ثم الاسم الظاهر في المشغّل. */
+class AppResolver(private val context: Context) {
+ private val pm get() = context.packageManager
+
+ fun installed(pkg: String) = runCatching { pm.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false)
+
+ fun launchables(): List<Pair<String, String>> = runCatching {
+  pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+   .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }
+ }.getOrDefault(emptyList())
+
+ fun browser(): String? = runCatching {
+  pm.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+ }.getOrNull()?.takeIf { it != "android" }
+
+ fun packagesFor(app: String): Set<String> {
+  val out = LinkedHashSet<String>()
+  Apps.find(app)?.packages?.let(out::addAll)
+  if (app.contains('.') && !app.contains(' ')) out += app
+  val n = TextSafety.normalizeArabic(app)
+  launchables().filter { (_, label) -> TextSafety.normalizeArabic(label) == n || TextSafety.normalizeArabic(label).contains(n) && n.length >= 3 }.forEach { out += it.first }
+  if (Apps.find(app)?.key == "chrome") browser()?.let(out::add)
+  return out
+ }
+
+ fun resolve(app: String): String? = packagesFor(app).firstOrNull { installed(it) }
+}
+
+/**
+ * منفذ الأفعال على Android. يفضّل أفعال عقد الوصول، ويلجأ للإيماءات عند غيابها.
+ * قبول النظام للحدث لا يعني النجاح؛ التحقق يتم لاحقاً في دورة الوكيل.
+ */
+class AndroidActions(private val context: Context, private val apps: AppResolver = AppResolver(context)) : ActionPort {
+ override fun packagesFor(app: String) = apps.packagesFor(app)
+
+ private fun start(intent: Intent): Boolean {
+  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+  AccessibilityHub.expectEvents(2500)
+  val host: Context = AccessibilityHub.service.value ?: context
+  return runCatching { host.startActivity(intent); true }.getOrDefault(false)
+ }
+
+ override suspend fun perform(action: AgentAction, target: UiElement?, second: UiElement?, screen: ScreenState?): Boolean {
+  val service = AccessibilityHub.service.value
+  return when (action) {
+   is AgentAction.OpenApp -> {
+    val pkg = apps.resolve(action.app) ?: return false
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+    start(intent)
+   }
+   is AgentAction.WebSearch -> {
+    val uri = Uri.parse("https://www.google.com/search").buildUpon().appendQueryParameter("q", action.query).build()
+    val intent = Intent(Intent.ACTION_VIEW, uri)
+    if (apps.installed("com.android.chrome")) intent.setPackage("com.android.chrome")
+    start(intent)
+   }
+   AgentAction.Back -> service?.global(AccessibilityService.GLOBAL_ACTION_BACK) == true
+   AgentAction.Home -> service?.global(AccessibilityService.GLOBAL_ACTION_HOME) == true
+   AgentAction.Recents -> service?.global(AccessibilityService.GLOBAL_ACTION_RECENTS) == true
+   is AgentAction.Tap -> tap(target, long = false)
+   is AgentAction.LongPress -> tap(target, long = true)
+   is AgentAction.DoubleTap -> tap(target, long = false) && run { delay(90); tap(target, long = false) }
+   is AgentAction.TypeText -> type(target, action.text, action.submit)
+   is AgentAction.Scroll -> scroll(action.direction, target, screen)
+   is AgentAction.Swipe -> swipe(action.direction)
+   is AgentAction.Drag -> drag(target, second)
+   is AgentAction.WaitFor, is AgentAction.ReadScreen, is AgentAction.Done -> true
+  }
+ }
+
+ private fun node(e: UiElement?): AccessibilityNodeInfo? {
+  e ?: return null
+  val n = AccessibilityHub.lastSnapshot?.node(e.id) ?: return null
+  return n.takeIf { runCatching { it.refresh() }.getOrDefault(false) }
+ }
+
+ private fun clickableAncestor(n: AccessibilityNodeInfo, long: Boolean): AccessibilityNodeInfo? {
+  var cur: AccessibilityNodeInfo? = n
+  repeat(6) {
+   val c = cur ?: return null
+   if (if (long) c.isLongClickable else c.isClickable) return c
+   cur = c.parent
+  }
+  return null
+ }
+
+ private suspend fun tap(e: UiElement?, long: Boolean): Boolean {
+  e ?: return false
+  val n = node(e)
+  if (n != null && !n.isPassword) {
+   val c = clickableAncestor(n, long)
+   if (c != null) {
+    AccessibilityHub.expectEvents()
+    if (c.performAction(if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK)) return true
+   }
+  }
+  val s = AccessibilityHub.service.value ?: return false
+  val p = Path().apply { moveTo(e.bounds.centerX.toFloat(), e.bounds.centerY.toFloat()) }
+  return s.gesture(p, if (long) 700 else 60)
+ }
+
+ private suspend fun type(e: UiElement?, text: String, submit: Boolean): Boolean {
+  val n = node(e) ?: return false
+  if (n.isPassword || !n.isEditable) return false
+  AccessibilityHub.expectEvents(2500)
+  if (!n.isFocused) { n.performAction(AccessibilityNodeInfo.ACTION_CLICK); n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); delay(150) }
+  val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+  if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+  if (submit && android.os.Build.VERSION.SDK_INT >= 30) {
+   delay(120)
+   n.refresh()
+   n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+  }
+  return true
+ }
+
+ private suspend fun scroll(d: Direction, target: UiElement?, screen: ScreenState?): Boolean {
+  val container = target ?: screen?.elements?.filter { it.scrollable }?.maxByOrNull { it.bounds.area }
+  val n = node(container)
+  if (n != null) {
+   AccessibilityHub.expectEvents()
+   val act = if (d == Direction.DOWN || d == Direction.RIGHT) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+   if (n.performAction(act)) return true
+  }
+  return swipe(when (d) { Direction.DOWN -> Direction.UP; Direction.UP -> Direction.DOWN; Direction.LEFT -> Direction.RIGHT; Direction.RIGHT -> Direction.LEFT })
+ }
+
+ /** إيماءة سحب بالإصبع في الاتجاه المطلوب عبر منتصف الشاشة. */
+ private suspend fun swipe(d: Direction): Boolean {
+  val s = AccessibilityHub.service.value ?: return false
+  val (w, h) = s.screenSize()
+  val cx = w / 2f; val cy = h / 2f
+  val dx = w * 0.3f; val dy = h * 0.3f
+  val p = Path().apply {
+   when (d) {
+    Direction.UP -> { moveTo(cx, cy + dy); lineTo(cx, cy - dy) }
+    Direction.DOWN -> { moveTo(cx, cy - dy); lineTo(cx, cy + dy) }
+    Direction.LEFT -> { moveTo(cx + dx, cy); lineTo(cx - dx, cy) }
+    Direction.RIGHT -> { moveTo(cx - dx, cy); lineTo(cx + dx, cy) }
+   }
+  }
+  return s.gesture(p, 320)
+ }
+
+ private suspend fun drag(from: UiElement?, to: UiElement?): Boolean {
+  val s = AccessibilityHub.service.value ?: return false
+  if (from == null || to == null) return false
+  val p = Path().apply { moveTo(from.bounds.centerX.toFloat(), from.bounds.centerY.toFloat()); lineTo(to.bounds.centerX.toFloat(), to.bounds.centerY.toFloat()) }
+  return s.gesture(p, 1200)
+ }
+}
+
+data class ApprovalRequest(val id: Long, val step: PlannedStep, val reason: String, val label: String?)
+
+/** مركز الموافقات: الوكيل ينتظر هنا، والواجهة داخل التطبيق أو اللوحة العائمة تجيب. */
+object ApprovalCenter : ApprovalPort {
+ private val _request = MutableStateFlow<ApprovalRequest?>(null)
+ val request: StateFlow<ApprovalRequest?> = _request
+ private var pending: CompletableDeferred<Boolean>? = null
+ private var counter = 0L
+
+ override suspend fun approve(step: PlannedStep, reason: String, targetLabel: String?): Boolean {
+  val d = CompletableDeferred<Boolean>()
+  synchronized(this) { pending?.complete(false); pending = d; _request.value = ApprovalRequest(++counter, step, reason, targetLabel) }
+  return try { withTimeoutOrNull(120_000) { d.await() } ?: false } finally {
+   synchronized(this) { if (pending === d) { pending = null; _request.value = null } }
+  }
+ }
+
+ fun respond(id: Long, ok: Boolean) = synchronized(this) {
+  if (_request.value?.id == id) pending?.complete(ok)
+ }
+
+ fun clear() = synchronized(this) { pending?.complete(false) }
+}

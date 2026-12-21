@@ -13,7 +13,7 @@ class StopWordsTest {
    assertFalse(s, StopWords.matches(s, "مرصاد"))
  }
  @Test fun phasesMapToStatuses() {
-  assertEquals(ai.mirsad.memory.TaskStatus.COMPLETED, Phase.FIELD_VERIFIED.status())
-  assertEquals(ai.mirsad.memory.TaskStatus.FAILED, Phase.BLOCKED.status())
+  assertEquals(ai.mirsad.memory.TaskStatus.COMPLETED, ai.mirsad.agent.AgentPhase.COMPLETED.status())
+  assertEquals(ai.mirsad.memory.TaskStatus.WAITING_PERMISSION, ai.mirsad.agent.AgentPhase.WAITING_PERMISSION.status())
  }
 }

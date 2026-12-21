@@ -15,7 +15,7 @@ object Resolver {
 
  fun resolve(sel: Selector, screen: ScreenState): UiElement? {
   sel.id?.let { id -> return screen.byId(id) }
-  val candidates = screen.elements.filter { it.enabled && !it.password && matches(sel, it) }
+  val candidates = screen.elements.filter { it.enabled && matches(sel, it) }
   if (candidates.isEmpty()) return null
   val ranked = candidates.sortedWith(compareByDescending<UiElement> { score(sel, it) }.thenBy { it.bounds.top }.thenBy { it.bounds.left })
   return ranked.getOrNull(sel.nth) ?: ranked.first()

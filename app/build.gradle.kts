@@ -9,8 +9,8 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 5
-  versionName = "0.3.0"
+  versionCode = 6
+  versionName = "0.5.0"
  }
  buildFeatures { compose = true }
  compileOptions {
@@ -40,12 +40,17 @@ dependencies {
  implementation(project(":feature-home"))
  implementation(project(":feature-history"))
  implementation(project(":feature-settings"))
+ implementation(project(":feature-screen-control"))
+ implementation(project(":core-agent"))
+ implementation(project(":core-execution"))
+ implementation(project(":core-accessibility"))
  implementation(libs.litertlm)
  implementation(libs.retrofit)
  implementation(libs.okhttp)
  implementation(libs.activity.compose)
  implementation(libs.lifecycle.viewmodel.compose)
  implementation(libs.lifecycle.runtime.compose)
+ implementation(libs.lifecycle.runtime)
  implementation(libs.datastore.preferences)
  implementation(libs.splashscreen)
  implementation(platform(libs.compose.bom))

@@ -16,13 +16,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** حاوية الاعتماديات: تُنشأ مرة واحدة وتمرَّر للشاشات صراحةً. */
-class AppGraph(app: Application) {
+class AppGraph(val app: Application) {
  val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
  val db: MirsadDatabase by lazy { MirsadDatabase.open(app) }
  val settings = SettingsStore(app)
  val history by lazy { HistoryRepository(db.tasks(), SecretBox(Keys.HISTORY).asSealer(), enabled = { settings.settings.first().historyEnabled }) }
  val memory by lazy { MemoryRepository(db.memories(), SecretBox(Keys.MEMORY).asSealer(), disabled = { settings.settings.first().disabledMemory }) }
  val security by lazy { SecurityLog(db.security()) }
+ val agent by lazy { AgentController(app, this) }
 
  fun applyRetention() = scope.launch {
   runCatching { history.applyRetention(settings.settings.first().retentionDays) }

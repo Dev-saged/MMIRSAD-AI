@@ -41,13 +41,14 @@ class Speaker(private val context:Context){
  private var tts:android.speech.tts.TextToSpeech?=null
  private var generation=0L
  fun stop(){generation++;tts?.stop();tts?.shutdown();tts=null}
- fun speak(text:String,ar:Boolean,failed:()->Unit){
+ fun speak(text:String,ar:Boolean,rate:Float=1f,pitch:Float=1f,failed:()->Unit){
   stop();val id=generation
   tts=android.speech.tts.TextToSpeech(context){status->
    android.os.Handler(context.mainLooper).post {
     if(id!=generation)return@post
     val engine=tts?:return@post
     val voice=engine.voices?.firstOrNull{!it.isNetworkConnectionRequired && it.locale.language==(if(ar)"ar" else "en") && "notInstalled" !in it.features.orEmpty()}
+    engine.setSpeechRate(rate);engine.setPitch(pitch)
     if(status!=0 || voice==null || engine.setVoice(voice)!=0 || engine.speak(text,0,null,"status")!=0)failed()
    }
   }

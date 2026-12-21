@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 
 enum class Tab { HOME, TASKS, AI, SETTINGS }
@@ -67,8 +66,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
  var taskId by rememberSaveable { mutableStateOf<String?>(null) }
  var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
- var command by rememberSaveable { mutableStateOf("") }
- val agent: AgentModel = viewModel()
+ val command by graph.agent.command.collectAsState()
  val scope = rememberCoroutineScope()
 
  BackHandler(enabled = taskId != null || page != SettingsPage.MAIN || tab != Tab.HOME) {
@@ -92,7 +90,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
   Box(Modifier.padding(pad)) {
    AnimatedContent(Triple(tab, taskId, page), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tabs") { (current, openTask, settingsPage) ->
     when (current) {
-     Tab.HOME -> HomeRoute(activity, graph, s, agent, command, { command = it }) { id -> taskId = id; tab = Tab.TASKS }
+     Tab.HOME -> HomeRoute(activity, graph, s) { id -> taskId = id; tab = Tab.TASKS }
      Tab.TASKS -> {
       val tasksFlow = remember { graph.history.recent() }
       val tasks by tasksFlow.collectAsState(initial = emptyList())
@@ -103,17 +101,26 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
         scope.launch { graph.history.delete(id) }; taskId = null
        }
       } else HistoryScreen(tasks, s.historyEnabled, onOpen = { taskId = it }, onClear = { scope.launch { graph.history.clear() } }) {
-       LegacySkills(activity, s.arabic, command) { text -> command = text; agent.preview(text); tab = Tab.HOME }
+       LegacySkills(activity, s.arabic, command) { text -> graph.agent.preview(text, "skill"); tab = Tab.HOME }
       }
      }
-     Tab.AI -> AiRoute(s, command) { text -> command = text; agent.preview(text); tab = Tab.HOME }
+     Tab.AI -> AiRoute(s, command) { text -> graph.agent.preview(text, "provider"); tab = Tab.HOME }
      Tab.SETTINGS -> when (settingsPage) {
-      SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { page = it }, onClearMemory = { scope.launch { graph.memory.clear() } })
+      SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { page = it }, onClearMemory = { scope.launch { graph.memory.clear() } }) {
+       runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) }
+      }
       SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic) { page = SettingsPage.MAIN }
       SettingsPage.SECURITY -> {
        val eventsFlow = remember { graph.security.recent() }
        val events by eventsFlow.collectAsState(initial = emptyList())
        SecurityCenterScreen(events, onBack = { page = SettingsPage.MAIN }) { scope.launch { graph.security.clear() } }
+      }
+      SettingsPage.SCREEN -> {
+       var snap by remember { mutableStateOf(ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state) }
+       val svc by ai.mirsad.accessibility.AccessibilityHub.service.collectAsState()
+       ai.mirsad.feature.screencontrol.ScreenUnderstandingScreen(snap, svc != null, onBack = { page = SettingsPage.MAIN },
+        onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
+        onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
       }
       SettingsPage.DIAGNOSTICS -> {
        var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }

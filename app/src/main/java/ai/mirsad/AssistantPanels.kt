@@ -110,6 +110,6 @@ val memoryKey=booleanPreferencesKey("skills_enabled")
  }
  val ctx=LocalContext.current
  var info by remember{mutableStateOf("")}
- TextButton(onClick={val m=ActivityManager.MemoryInfo();ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(m);info="API ${android.os.Build.VERSION.SDK_INT} · ${m.availMem/1048576} / ${m.totalMem/1048576} MiB · Accessibility: ${Observer.active!=null}"}){Text(t("تحديث تشخيص الجهاز","Refresh device diagnostics"))}
+ TextButton(onClick={val m=ActivityManager.MemoryInfo();ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(m);info="API ${android.os.Build.VERSION.SDK_INT} · ${m.availMem/1048576} / ${m.totalMem/1048576} MiB · Accessibility: ${ai.mirsad.accessibility.AccessibilityHub.connected}"}){Text(t("تحديث تشخيص الجهاز","Refresh device diagnostics"))}
  if(info.isNotEmpty())Text(info)
 }
