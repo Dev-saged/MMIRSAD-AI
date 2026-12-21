@@ -121,7 +121,13 @@ jobs:
           version=$(grep -oP '"version":"\K[^"]+' version.json)
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="${GITHUB_REF_NAME}"
-            gh release create "$tag" MIRSAD-AI-Release.apk SIGNATURE.txt --title "MIRSAD AI $tag" --notes-file "docs/releases/v${version}.md" --verify-tag
+            # إن أنشأ المالك الإصدار من واجهة GitHub نرفع الملفات إليه بدل إنشائه
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release upload "$tag" MIRSAD-AI-Release.apk SIGNATURE.txt --clobber
+              gh release edit "$tag" --title "MIRSAD AI $tag" --notes-file "docs/releases/v${version}.md"
+            else
+              gh release create "$tag" MIRSAD-AI-Release.apk SIGNATURE.txt --title "MIRSAD AI $tag" --notes-file "docs/releases/v${version}.md" --verify-tag
+            fi
           else
             gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
             gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --target "$GITHUB_SHA" --title "MIRSAD AI ${version} (latest build)" --notes "Automatic build of ${GITHUB_SHA::7}. See docs/releases/v${version}.md"
