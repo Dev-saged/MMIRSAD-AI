@@ -4,15 +4,18 @@
 - `app/` composition root: `MirsadApp.kt` (AppGraph), `Root.kt` (tabs/routes), `Agent.kt` (AgentController, PIP, notification), `Planning.kt` (PlanningService), `HomeRoute.kt`, `AiRoute.kt` (providers, models, MCP), `VoiceRoute.kt`, `MemoryRoute.kt` (TeachSession), `Voice.kt` (VoiceHub, WhisperRecognizer), `WakeService.kt`, `Vision.kt` (VisionReader), `Updates.kt` (Updater, InstallReceiver), `McpStore.kt` (McpRegistry), `LegacyVault.kt` (0.2 migrations), `arena/TestArenaActivity.kt` (E2E).
 - JVM: `core-common`, `core-tools`, `core-planner`, `core-agent`, `core-network`, `core-ai`, `core-mcp`.
 - Android: `core-database`, `core-security`, `core-memory`, `core-screen`, `core-accessibility`, `core-execution`, `core-models`, `core-voice`, `core-ui`.
-- Features: `feature-onboarding|home|history|settings|screen-control|providers|models|voice|memory`.
-- `brand/` approved logo C (brackets + cursor). `tools/` sign-release.sh, e2e.sh, fetch-native.sh, repomap.py. `extras/web-dashboard/` not built.
+- Features: `feature-onboarding|home|history|settings|screen-control|providers|models|voice|memory|mission`.
+- `brand/` approved logo C (brackets + cursor). `tools/` sign-release.sh, e2e.sh, fetch-native.sh, repomap.py.
 - Workflows: `android-release.yml` (test, lint, release, sign, E2E API 29/34, publish), `unpack-zip.yml`, `repomap.yml`.
 
 ## Feature → file → symbol
 - Command → `AgentController.preview` → `PlanningService.plan` (skill → `RulePlanner` → `ModelPlanner` local → `Router` cloud).
 - Execution → `AgentRuntime.start` → `SecurityGate.evaluate` → `AndroidActions.perform/call` → `DecisionEngine.verify/recover`.
 - Screen → `AndroidScreen.observe` → `NodeMapper.map` (+ `VisionReader.read` when < 3 labelled elements).
-- Voice → `VoiceHub.listen/say`; wake → `WakeService.run` → `WakeMatcher.match`.
+- Staged command → `PlanningService.plan` returns `STAGED` → `TemplateController.compile/start` → `MissionEngine` per stage (`MissionMove.Collect`) → summary via `cloudComplete`.
+- Free provider → `QuickConnectRoute` → `quickConnect` (`FreeProviders.detect/best`, `ProviderTester`); failover `Router.firstSuccess` + `Cooldown`.
+- Update → `Updater.check/download/installNow` → `UpdateCard`; highlights `UpdatePolicy.highlights`.
+- Voice → `VoiceHub.listen/say` (`NeuralSpeaker` Gemini TTS first, device TTS fallback); wake → `WakeService.run` → `WakeMatcher.match`.
 - Skills → `SkillRepository`; teach → `Recorder` → `Demonstration.build` → `TeachSession`.
 - MCP → `McpRegistry` → `McpClient`; verb `AgentAction.McpCall`.
 - Update → `Updater.check/downloadAndInstall` → `UpdatePolicy.signerOk`.

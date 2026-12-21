@@ -1,24 +1,26 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-21, evening)
-- Version 1.2.0 (versionCode 13) on main. v1.1.0 published automatically (27.7MB arm64 APK). `latest-build` is a transitional channel for 1.0.0 installs only.
-- CI: test → lintRelease → assembleRelease (ABI splits arm64 + x86_64) → sign both → E2E (API 29/34, x86_64 APK, 13 scenarios + mission_loop) → publish `v<version>` from version.json when missing. `dependencies` job always fails (dependency graph disabled), continue-on-error.
-- Housekeeping workflow deletes `probe/*` and `dependabot/*` branches weekly and when edited. The session proxy cannot push tags, delete branches, or create refs: let CI do it.
-- Signing cert SHA-256 0459747c235c5f14e2b077059c28e09e8a993ac7c82e8c9b7fe73588ce79ec2c (pinned in `UpdatePolicy`). Updater reads `releases/latest/download`.
+## State (2026-12-22)
+- Published: v1.3.0, v1.4.0 (28.9MB). 1.5.0 (versionCode 16) pushed and building; it also ships the repo cleanup and new README.
+- CI: test → lintRelease → assembleRelease (arm64 + x86_64) → sign → E2E API 29/34 (13 scenarios + mission_loop, which now also checks the `collect` move) → publish `v<version>` with APK, SIGNATURE, version.json, RELEASE-NOTES.md and live media (screen-start.png, screen-arena.png, demo.gif from the API 34 emulator). README pulls those images from `releases/latest/download`.
+- `dependencies` job always fails (graph submission), continue-on-error. Concurrency cancels in-progress runs: never push while a release run is publishing.
+- Session proxy cannot push tags/delete branches; CI does it. `latest-build` kept until Sajed confirms 1.2+ is installed.
 
-## What 1.1 / 1.2 added
-- `core-ui/Navigation.kt`: `NavStack` + `NavHost` with SaveableStateHolder per destination; Root has a stack per tab (tasks, ai, settings). Back pops; tapping the active tab pops to root.
-- Settings hub (`SettingsScreen`) with 4 groups + search; `SettingsSubPage` for ASSISTANT, AI_PRIVACY, PRIVACY, SYSTEM. Voice controls live only in VOICE.
-- Models screen: "recommended for your phone" (`recommendedFor(totalMb)`), groups LISTEN/SCREEN/PLAN, Arabic titles/notes.
-- `core-agent/Mission.kt`: `MissionEngine`, `MissionPermit`, `PermitGate` (hard denies, send cap, review hold), circuit breaker on platform-limit text, offline/thermal pauses. `MissionPrompt` (one step per turn, untrusted screen). `Pacer` (event-quiet settle, per-kind EMA, human gaps).
-- `ScreenPort.settle/online`; `AndroidScreen.settle` uses `AccessibilityHub.lastChangeAt`; ProgressBar nodes kept for loading detection.
-- Runtime re-resolves the target from a fresh snapshot after approval waits.
-- `app/Missions.kt` (`MissionController`, cloud brain, PIP keepAwake, notification, draft store), `MissionRoute`, `feature-mission` screen. Instagram sales template.
-- `AppSettings.trustAll`: auto-approve everything except `PermitGate.isHard` and MCP.
+## Added in 1.3–1.5
+- Staged commands: `core-agent/Stages.kt` (`Stage`, `TaskTemplate`, `TemplatePrompt` compile/parse/fill, `looksStaged`, `needsScreen`, summary prompts). `MissionMove.Collect` stores screen text in `MissionState.collected`.
+- `app/Templates.kt` `TemplateController` (compile 3000 tokens, run each stage with `MissionEngine`, summarize, explained failures, retry from stage, DataStore "templates"). `TemplateRoute.kt` run card + studio; `feature-mission/Templates.kt` UI. Planning returns `PlanningService.STAGED` → HomeRoute compiles. `cloudComplete()` in Missions.kt shared.
+- Providers: `core-ai/FreeProviders.kt` (directory, clipboard key detection, live chat-model filter/best, `Cooldown`); `Router.working` + cooldown sort; kinds NVIDIA/SAMBANOVA/CEREBRAS. `app/QuickConnect.kt` + `feature-providers/QuickConnect.kt`, route "QUICK" in AI stack.
+- Voice: `core-ai/CloudVoice.kt` (Gemini TTS, 20 voices, `VoiceTone`, model picked from live list with fallbacks), `app/NeuralVoice.kt` (`NeuralSpeaker`: sentence streaming, prefetch, 40MB cache). VoiceHub tries neural first, device TTS as fallback. Settings `voiceEngine/neuralVoice/voiceTone`.
+- Local: Gemma 4 E2B/E4B in catalog (MAX_MODEL 3600 MiB), LiteRT-LM 0.16.1 (newest with Kotlin metadata 2.3; 0.17+ needs Kotlin 2.4).
+- Trust: `PermitGate.userAsked/isPay`; approvals auto-pass sensitive steps only when the user's command names them; payment never automatic. `MissionPermit.request`.
+- `secureScreen` setting (FLAG_SECURE off by default). Updater: `download()` → `Ready` → `installNow()`, files in filesDir/updates, cleanup on start, `UpdateNotice`, `UpdateCard` on Home, highlights parsed from RELEASE-NOTES.md.
+- Cleanup: extras/, CONTINUATION_STATUS.md, docs/evidence, tools/verify-delivery.py removed; 21 docs moved to docs/.
 
 ## Open issues
-- Mission brain not tested live (needs provider + real Instagram). Wake word / Whisper / OCR still untested on ARM.
-- Remaining plan: 1.3 richer Instagram simulation + eval harness (tasks.json, false-success), 1.4 Gemini Nano (ML Kit genai-prompt), visual polish pass with design skills, "keep listening after task", QS tile.
+- Not verified on a real phone: staged run, quick connect, Gemini TTS playback, Gemma 4 load, update card flow.
+- functiongemma-270m is gated on HF (hashes hidden) → not added. Gemini Nano (ML Kit genai-prompt) not added.
+- Piper/Kokoro local neural voices not added. MediaProjection for vision on Android 10 not added.
+- 1.6 remaining: build flavors full/play, Play policy check + disclosure, delete latest-build after confirmation.
 
 ## Next step
-- Check the CI run for the latest main commit; if green, v1.2.0 publishes automatically. Then continue with 1.3 (eval harness + Instagram sim) and 1.4.
+- Confirm 1.5.0 run green and published; check README images resolve. Then 1.6 (flavors + Play compliance), then local neural voices and MediaProjection.
