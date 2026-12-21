@@ -1,4 +1,4 @@
-name: Probe models
+name: Probe voice
 on:
   push:
     branches: ['probe/**']
@@ -8,23 +8,19 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          for m in litert-community/Qwen2.5-1.5B-Instruct litert-community/Qwen2.5-0.5B-Instruct litert-community/Gemma3-1B-IT litert-community/gemma-3-270m-it litert-community/SmolLM-135M-Instruct litert-community/Phi-4-mini-instruct litert-community/DeepSeek-R1-Distill-Qwen-1.5B; do
-            echo "== $m"; curl -s "https://huggingface.co/api/models/$m" | python3 -c "import sys,json;d=json.load(sys.stdin);print('gated',d.get('gated'),'license',(d.get('cardData') or {}).get('license'))" 2>/dev/null
-            curl -s "https://huggingface.co/api/models/$m/tree/main" | python3 -c "
-          import sys,json
-          for f in json.load(sys.stdin):
-            if f['path'].endswith(('.litertlm','.task')): print(f['path'], f.get('size'), (f.get('lfs') or {}).get('oid'))" 2>/dev/null
-          done
-          curl -s "https://huggingface.co/api/models?search=litertlm&limit=60" | python3 -c "import sys,json;[print(m['id']) for m in json.load(sys.stdin)]"
-          for m in csukuangfj/sherpa-onnx-whisper-tiny csukuangfj/sherpa-onnx-whisper-base; do echo "== $m"; curl -s "https://huggingface.co/api/models/$m/tree/main" | python3 -c "
-          import sys,json
-          for f in json.load(sys.stdin): print(f['path'], f.get('size'), (f.get('lfs') or {}).get('oid'))"; done
-          curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | python3 -c "
-          import sys,json;d=json.load(sys.stdin);print(d['tag_name'])
-          [print(a['name'],a['size'],a['browser_download_url']) for a in d['assets'] if 'android' in a['name'] or a['name'].endswith('.aar') or 'silero' in a['name'] or 'vad' in a['name']]"
-          curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/asr-models | python3 -c "
-          import sys,json;d=json.load(sys.stdin);[print(a['name'],a['size']) for a in d.get('assets',[]) if 'whisper' in a['name'] or 'silero' in a['name']][:40]"
-          curl -sI https://repo1.maven.org/maven2/com/k2fsa/sherpa/onnx/ | head -1
-          curl -s https://jitpack.io/com/github/k2-fsa/sherpa-onnx/v1.12.20/ | head -c 200; echo
-          curl -s "https://api.github.com/repos/tesseract-ocr/tessdata_fast/contents/ara.traineddata" | python3 -c "import sys,json;d=json.load(sys.stdin);print('ara',d.get('size'),d.get('sha'))"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          gh api repos/k2-fsa/sherpa-onnx/releases --jq '.[0:3][]|.tag_name' 
+          tag=$(gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq .tag_name)
+          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.assets[]|select(.name|test("aar|android"))|[.name,.size,.browser_download_url]|@tsv' | head -20
+          url=$(gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '[.assets[]|select(.name|test("^sherpa-onnx-[0-9.]+\\.aar$"))][0].browser_download_url')
+          echo "AAR=$url"
+          curl -sL "$url" -o s.aar && sha256sum s.aar && ls -la s.aar
+          mkdir x && cd x && unzip -q ../s.aar && ls && unzip -l classes.jar | grep -i "k2fsa" | head -80 && ls jni/*/ | head
+          mkdir c && cd c && unzip -q ../classes.jar
+          for k in OfflineRecognizer OfflineRecognizerConfig OfflineModelConfig OfflineWhisperModelConfig FeatureConfig OfflineStream OfflineRecognizerResult; do javap -p -cp . com.k2fsa.sherpa.onnx.$k 2>&1 | head -40; done
+          cd ../..
+          for f in tiny-tokens.txt; do curl -sL "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/$f" | sha256sum; curl -sIL "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/$f" | grep -i content-length | tail -1; done
+          for f in base-tokens.txt; do curl -sL "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/$f" | sha256sum; done
