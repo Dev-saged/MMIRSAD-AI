@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 211 ملفاً · 23363 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 211 ملفاً · 23401 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 268 · Home.kt 259
 
 ### ./
@@ -48,7 +48,7 @@
 ### app/src/main/
 - AndroidManifest.xml (25)
 ### app/src/main/java/ai/mirsad/
-- Agent.kt (251): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
+- Agent.kt (254): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (209): AiRoute
 - HomeRoute.kt (200): HomeRoute, StopWords
 - LegacyStore.kt (16)
@@ -68,7 +68,7 @@
 - VoiceRoute.kt (53): VoiceRoute
 - WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
-- TestArenaActivity.kt (112): TestArenaActivity
+- TestArenaActivity.kt (136): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
@@ -295,7 +295,7 @@
 - build.gradle.kts (15)
 ### feature-screen-control/src/main/kotlin/ai/mirsad/feature/screencontrol/
 - Pip.kt (208): PipState, PipActions, PipOverlay
-- Screens.kt (91): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
+- Screens.kt (102): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
