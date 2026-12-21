@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 179 ملفاً · 19753 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 179 ملفاً · 19754 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Agent.kt 244 · AndroidPorts.kt 238 · Home.kt 232
 
 ### ./
@@ -112,7 +112,7 @@
 - ChatClient.kt (126): Completion, ChatClient
 - ModelPlanner.kt (24): interface, ModelPlanner, ParseResult.planOrNull
 - Providers.kt (42): Protocol, Usage, ConnectionStatus, ProviderKind, ProviderConfig, Capabilities
-- Tester.kt (89): CheckStatus, Check, TestReport, ProviderTester, Router
+- Tester.kt (90): CheckStatus, Check, TestReport, ProviderTester, Router
 ### core-ai/src/test/kotlin/ai/mirsad/ai/
 - AiTest.kt (83): AiTest
 ### core-common/
