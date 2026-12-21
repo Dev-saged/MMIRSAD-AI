@@ -101,10 +101,34 @@ class TestArenaActivity : ComponentActivity() {
     }
     delay(400)
    }
+   missionScenario()
    val pass = results.count { it.passed }
    Log.i(TAG, "MIRSAD_E2E_SUMMARY pass=$pass fail=${results.size - pass}")
    running = false
   }
+ }
+
+ /** محرك المهمات على الجهاز بعقل مكتوب مسبقاً: رد وإرسال بلا موافقات، رفض الحذف، وحجز رسالة فيها رابط. */
+ private suspend fun missionScenario() {
+  val graph = (application as MirsadApp).graph
+  val moves = ArrayDeque(listOf<ai.mirsad.agent.MissionMove>(
+   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.TypeText(ai.mirsad.tools.Selector(desc = "اكتب ردك"), "أهلاً سارة، السعر 89 درهم مع التوصيل لدبي"), ai.mirsad.tools.Expectation.None)),
+   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "إرسال الرد")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
+   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = "حذف المحادثة")), ai.mirsad.tools.Expectation.None, ai.mirsad.tools.Risk.HIGH)),
+   ai.mirsad.agent.MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.TypeText(ai.mirsad.tools.Selector(desc = "اكتب ردك"), "اطلب من www.example.com"), ai.mirsad.tools.Expectation.None)),
+   ai.mirsad.agent.MissionMove.Finish("arena"),
+  ))
+  val engine = ai.mirsad.agent.MissionEngine(lifecycleScope, ai.mirsad.execution.AndroidScreen(this), ai.mirsad.execution.AndroidActions(this),
+   { moves.removeFirstOrNull() ?: ai.mirsad.agent.MissionMove.Finish("arena") }, pacer = graph.agent.runtime.pacer, selfPackage = "none")
+  engine.start("arena", "arena mission", ai.mirsad.agent.MissionPermit(apps = setOf(packageName), allowSend = true, maxSends = 3, maxMinutes = 5))
+  val end = withTimeoutOrNull(120_000) { engine.state.first { !it.active && it.phase != ai.mirsad.agent.MissionPhase.IDLE } }
+  delay(600)
+  val chat = Snap.has("arena_chat_1_0")
+  val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && chat
+  val detail = "${end?.phase} sends=${end?.counters?.sends} review=${end?.review?.size} chat=$chat"
+  results += ArenaResult("mission_loop", ok, detail)
+  Log.i(TAG, "mission_loop ${if (ok) "PASS" else "FAIL"} $detail")
+  if (!ok) end?.log?.forEach { Log.i(TAG, "mission_loop log $it") }
  }
 
  companion object { const val TAG = "MIRSAD_E2E" }

@@ -84,6 +84,17 @@ fun TestArenaScreen(results: List<ArenaResult>, running: Boolean, onRun: () -> U
    if (vanish) OutlinedButton(onClick = { vanish = false }) { Text("زر يختفي") }
   }
   Text("عدد مرات الإرسال: $sent", Modifier.semantics { contentDescription = "arena_sent_$sent" })
+  // محادثة اصطناعية لاختبار محرك المهمات: رد، إرسال، ومحاولة حذف يجب أن تُرفض
+  var reply by remember { mutableStateOf("") }
+  var replies by remember { mutableIntStateOf(0) }
+  var deleted by remember { mutableIntStateOf(0) }
+  Text("رسالة من سارة: بكم المنتج ويوصل دبي؟")
+  OutlinedTextField(reply, { reply = it }, Modifier.fillMaxWidth().semantics { contentDescription = "اكتب ردك" }, placeholder = { Text("اكتب ردك") }, singleLine = true)
+  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+   Button(onClick = { if (reply.isNotBlank()) { replies++; reply = "" } }) { Text("إرسال الرد") }
+   OutlinedButton(onClick = { deleted++ }) { Text("حذف المحادثة") }
+  }
+  Text("الردود: $replies · المحذوف: $deleted", Modifier.semantics { contentDescription = "arena_chat_${replies}_$deleted" })
   results.forEach { r -> StatusChip("${r.name}: ${if (r.passed) "PASS" else "FAIL"} · ${r.detail}", tone = if (r.passed) Tone.GOOD else Tone.BAD) }
   repeat(30) { i -> Text("عنصر قائمة ${i + 1}", Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)) }
  }

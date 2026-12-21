@@ -65,9 +65,12 @@ fun AgentState.mood(listening: Boolean): MascotMood = when {
 class AgentController(private val app: Application, private val graph: AppGraph) {
  @Volatile var trustAll = false
  // «الثقة الكاملة»: كل خطوة تمر دون سؤال ما عدا الممنوعات الصلبة (دفع، حذف، خروج، تثبيت، حظر)
- private val approvals = ai.mirsad.agent.ApprovalPort { step, reason, label ->
-  val hard = ai.mirsad.agent.PermitGate.isHard(label) || ai.mirsad.agent.PermitGate.isHard(Describe.action(step.action, false)) || step.action is ai.mirsad.tools.AgentAction.McpCall
-  if (trustAll && !hard) { graph.security.log("auto-approved", Describe.action(step.action, false)); true } else ApprovalCenter.approve(step, reason, label)
+ private val approvals = object : ai.mirsad.agent.ApprovalPort {
+  override suspend fun approve(step: ai.mirsad.tools.PlannedStep, reason: String, targetLabel: String?): Boolean {
+   val hard = ai.mirsad.agent.PermitGate.isHard(targetLabel) || ai.mirsad.agent.PermitGate.isHard(Describe.action(step.action, false)) || step.action is ai.mirsad.tools.AgentAction.McpCall
+   if (trustAll && !hard) { runCatching { graph.security.log("auto-approved", Describe.action(step.action, false)) }; return true }
+   return ApprovalCenter.approve(step, reason, targetLabel)
+  }
  }
  val runtime = AgentRuntime(graph.scope, AndroidScreen(app) { st -> graph.vision.read(st) }, AndroidActions(app) { call -> graph.mcp.call(call.server, call.tool, call.args) }, approvals)
  val state: StateFlow<AgentState> = runtime.state
