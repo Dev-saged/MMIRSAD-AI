@@ -18,4 +18,11 @@ class DecisionTest {
   val sel = Selector(text = "بحث")
   assertEquals(Verdict.FAIL, DecisionEngine.verify(Expectation.FieldEquals(sel, "قهوة"), screen("بحث", ""), screen("شاي", ""), { emptySet() }))
  }
+ @Test fun composeLabelChildResolvesToItsField() {
+  val field = UiElement(8, Role.INPUT, hint = "", bounds = Bounds(47, 875, 1033, 1025), editable = true, parent = 1)
+  val inner = UiElement(21, Role.OTHER, desc = "بحث في الميدان", bounds = Bounds(47, 875, 1033, 1025), parent = 8)
+  val label = UiElement(34, Role.TEXT, text = "بحث في الميدان", bounds = Bounds(741, 917, 991, 983), parent = 8)
+  val s = ScreenState("p", 1, elements = listOf(field, inner, label))
+  assertEquals(8, Resolver.resolveEditable(Selector(text = "بحث في الميدان"), s)?.id)
+ }
 }

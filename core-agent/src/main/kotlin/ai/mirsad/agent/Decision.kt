@@ -29,9 +29,9 @@ object DecisionEngine {
   is Expectation.FieldEquals -> {
    val want = TextSafety.normalizeArabic(expect.text)
    // بعد الكتابة قد يتغير نص الحقل الذي حُدد به، لذا نقبل الحقل المطابق بالموضع السابق أو بالتركيز
-   val prior = before?.let { Resolver.resolve(expect.target, it) }
+   val prior = before?.let { Resolver.resolveEditable(expect.target, it) ?: Resolver.resolve(expect.target, it) }
    val candidates = after?.elements?.filter { it.editable && !it.password }.orEmpty()
-   val field = after?.let { s -> Resolver.resolve(expect.target, s)?.takeIf { it.editable } }
+   val field = after?.let { s -> Resolver.resolveEditable(expect.target, s) }
     ?: candidates.firstOrNull { prior != null && it.bounds == prior.bounds }
     ?: candidates.firstOrNull { it.focused }
    fun holds(e: ai.mirsad.tools.UiElement) = TextSafety.normalizeArabic(e.text).let { it == want || it.endsWith(" $want") || it.endsWith(",$want") }

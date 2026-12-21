@@ -23,6 +23,32 @@ object Resolver {
 
  fun present(sel: Selector, screen: ScreenState) = resolve(sel, screen) != null
 
+ /**
+  * الحقل القابل للكتابة الذي يمثله المحدد: العنصر نفسه، أو أقرب سلف قابل للكتابة،
+  * أو حقل يحتويه. في Compose تقع تسمية الحقل على عقدة ابن غير قابلة للكتابة.
+  */
+ fun resolveEditable(sel: Selector, screen: ScreenState): UiElement? {
+  sel.id?.let { id -> return screen.byId(id)?.let { editableFor(it, screen) } }
+  val candidates = screen.elements.filter { it.enabled && matches(sel, it) }
+   .sortedWith(compareByDescending<UiElement> { score(sel, it) }.thenBy { it.bounds.top }.thenBy { it.bounds.left })
+  val fields = candidates.mapNotNull { editableFor(it, screen) }.distinctBy { it.id }
+  return fields.getOrNull(sel.nth) ?: fields.firstOrNull()
+ }
+
+ private fun editableFor(e: UiElement, screen: ScreenState): UiElement? {
+  if (e.editable) return e
+  var p = e.parent
+  var hops = 0
+  while (p != null && hops++ < 4) {
+   val up = screen.byId(p) ?: break
+   if (up.editable) return up
+   p = up.parent
+  }
+  val b = e.bounds
+  return screen.elements.filter { it.editable && it.bounds.left <= b.left && it.bounds.top <= b.top && it.bounds.right >= b.right && it.bounds.bottom >= b.bottom }
+   .minByOrNull { (it.bounds.right - it.bounds.left).toLong() * (it.bounds.bottom - it.bounds.top) }
+ }
+
  private fun norm(s: String) = TextSafety.normalizeArabic(s)
 
  private fun isSearch(e: UiElement): Boolean {

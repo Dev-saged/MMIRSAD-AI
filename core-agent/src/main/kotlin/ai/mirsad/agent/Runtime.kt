@@ -280,7 +280,7 @@ class AgentRuntime(
    is AgentAction.Tap -> r(a.target) to null
    is AgentAction.LongPress -> r(a.target) to null
    is AgentAction.DoubleTap -> r(a.target) to null
-   is AgentAction.TypeText -> (r(a.target)?.takeIf { it.editable } ?: s.elements.firstOrNull { it.focused && it.editable }
+   is AgentAction.TypeText -> (Resolver.resolveEditable(a.target, s) ?: s.elements.firstOrNull { it.focused && it.editable }
     ?: r(a.target)) to null
    is AgentAction.Scroll -> r(a.target) to null
    is AgentAction.Drag -> r(a.from) to r(a.to)
