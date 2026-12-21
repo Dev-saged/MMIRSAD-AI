@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 201 ملفاً · 21962 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 201 ملفاً · 21995 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Home.kt 247 · AndroidPorts.kt 245 · Agent.kt 244
 
 ### ./
@@ -105,10 +105,10 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Resolver.kt (68): Resolver
+- Resolver.kt (94): Resolver
 - Runtime.kt (316): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
-- DecisionTest.kt (22): DecisionTest
+- DecisionTest.kt (29): DecisionTest
 - RuntimeTest.kt (162): RuntimeTest
 ### core-ai/
 - build.gradle.kts (12)
