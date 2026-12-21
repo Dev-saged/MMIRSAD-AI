@@ -1,3 +1,13 @@
-# 0.2.1 capability index
+# المزايا
 
-See ACCEPTANCE.md for test scope and status. Native bilingual UI, system theme, manual speech and status TTS, bounded local commands, user-paced app sequences, optional encrypted model profiles, local CPU model import, opt-in shortcuts, history, diagnostics, package checks and experimental WhatsApp search overlay. No general autonomous interaction. The companion has browser-only notes, extractive summaries, previews, external web search and release downloads; no Android bridge.
+| المجال | ما هو موجود |
+|---|---|
+| الأوامر | فتح، نقر، ضغط مطوّل، نقر مزدوج، كتابة، ملء نموذج، تمرير، سحب، رجوع، الرئيسية، الأخيرة، انتظار، قراءة الشاشة، بحث ويب، أداة MCP، سلاسل بـ «ثم» |
+| التخطيط | قواعد عربية/إنجليزية، نموذج محلي LiteRT-LM، مزودون سحابيون، مهارات، إعادة تخطيط حتى مرتين |
+| التنفيذ | محددات بالاسم والدور والمعرّف، بحث بالتمرير، إيماءات احتياطية، رؤية OCR |
+| الأمان | بوابة مركزية، مستويات LOW/MEDIUM/HIGH، موافقة صريحة، نطاق التطبيق، رفض كلمات المرور، قفل الجهاز، تجربة جافة |
+| التحكم | PIP، إشعار إيقاف، إيقاف صوتي، استئناف بعد تدخل المستخدم، رمز جلسة وجيل |
+| الصوت | Whisper محلي، Android على الجهاز، خدمة سحابية بموافقة، نطق، تنبيه |
+| الذاكرة | أنواع، بحث، تعديل، حذف، تعطيل، «لماذا»، مهارات، تعليم بالعرض |
+| الذكاء | 9 أنواع مزودين، مفاتيح متعددة، اختبار، كشف قدرات، موجّه، نماذج محلية |
+| النظام | سجل مهام بحالات، مركز أذونات، مركز أمان، تشخيص، ميدان اختبار، تحديث ذاتي آمن |

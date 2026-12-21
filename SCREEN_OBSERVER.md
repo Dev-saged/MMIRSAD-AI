@@ -1,5 +1,7 @@
-# Observation boundary
+# مراقب الشاشة
 
-Observer uses rootInActiveWindow only during an initiated verification. No event text is retained. ScopedSearch requires com.whatsapp and the same window ID. It only looks up menuitem_search and search_input, requiring one match, expected package, visibility, enabled state, and no password flag. A field must be editable and have the EditText class. IDs are unverified hypotheses, not compatibility guarantees. No screenshot, OCR, protected-window bypass, arbitrary reading or result-list parsing.
-
-Observer additionally listens for long clicks and touch-interaction start as cancellation signals without collecting event content. Delivery depends on Android and service configuration; it cannot reliably detect all manual touches. No assertion of complete protection from races.
+- `NodeMapper.map`: BFS حتى 400 عقدة وعمق 40، يحوّل الشجرة إلى `UiElement` بدور (BUTTON، INPUT، SEARCH، TAB، LIST، TEXT…) وحدود وحالة. حقول كلمات المرور تُدرج بلا نص.
+- `ScreenState.signature`: بصمة بنيوية لاكتشاف التغيّر دون صور.
+- `AndroidScreen.observe`: لقطة من خدمة الوصول؛ إن قلّت العناصر المسماة عن ثلاثة تُضاف عناصر مقروءة بالصورة (`VisionReader`) بمعرفات تبدأ من 10000.
+- `VisionReader`: `takeScreenshot` (Android 11+) ثم Tesseract محلي للعربية والإنجليزية؛ الصورة لا تُحفظ ولا تُرسل.
+- شاشة «فهم الشاشة» في الإعدادات تعرض ما يراه الوكيل الآن.

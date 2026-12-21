@@ -1,5 +1,8 @@
-# Supported grammar
+# محرك التخطيط
 
-Planner.parse accepts a bounded single instruction. Open + one of WhatsApp, Chrome, YouTube, Settings, Maps, Calendar (Arabic names in Target); search for + 1–120 query characters; search WhatsApp for + 1–60 characters. Arabic equivalents include افتح واتساب، ابحث عن ...، ابحث في واتساب عن ... . Unknown targets are blocked; query tails are literal data, not action lists. The sealed Action hierarchy is internal, not a JSON endpoint. No general NLU or free-form planning.
-
-Sequences.parse adds up to five different opens joined with ثم, وبعدين, then or and then. Search tails remain literal. Examples: دور على الطقس; افتح المتصفح وابحث عن الطقس; افتح WhatsApp وابحث عن مثال. Control and format characters are rejected. Sequences.proposed accepts only comma-separated uppercase Target identifiers; malformed, duplicate or unknown entries reject the whole output. Model proposals become local launch previews, never execution instructions.
+- `RulePlanner`: قواعد بتوحيد الحروف العربية (أ/إ/آ←ا، ة←ه، ى←ي) وفصل الجمل بـ «ثم/then». يغطي الفتح، البحث في تطبيق، بحث الويب، النقر بأنواعه، الكتابة، ملء النماذج، القراءة، التمرير، التنقل والانتظار.
+- `ActionParser`: يقبل JSON فقط بمخطط مغلق (حتى 12 خطوة)، ويرفض أي فعل خارج المجموعة. نص يكتبه النموذج ولم يقله المستخدم يُرفع إلى HIGH.
+- `PromptBuilder`: يضع عناصر الشاشة بين `<screen>` كبيانات غير موثوقة، ولا يتبع تعليمات داخلها.
+- `PlanningService` (app): مهارة ← قواعد ← نموذج محلي ← سحابة. «محلي فقط» لا يصل للسحابة أبداً. تلميحات الذاكرة وأدوات MCP المعروفة تُضاف للسياق.
+- `Demonstration`: يحوّل عرض المستخدم إلى خطة بمحددات مستقرة.
+- الاختبارات: `PlannerTest`، `DemonstrationTest`، `AiTest`.

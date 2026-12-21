@@ -1,5 +1,17 @@
-# Authorization
+# بوابة الأمان
 
-SecurityGate.allows requires foreground app, unlocked device and resolvable package. Opens require explicit Run. Search actions require a separate confirmation. SecurityGate.scoped compares package, bound window and phase-specific evidence; a second fresh snapshot precedes each node action. The execution callback cannot be reused after the phase changes. Unavailable selectors stop or time out. High-risk operations have no action type and are unsupported, even with approval.
+`core-agent/Gate.kt` — `SecurityGate.evaluate`. لا يوجد مسار تنفيذ يتجاوزها، أياً كان مصدر الخطة (قواعد، نموذج محلي، سحابة، مهارة، MCP).
 
-Registry declares deadlines, evidence and risk (launch low, external and chat search medium). No HIGH entry is executable. Each subsequent launch re-enters the gate. Model plans are untrusted even when grammar-valid; users must check every destination. ProviderRouter is a separate opt-in boundary, not a grant for device actions.
+| القاعدة | النتيجة |
+|---|---|
+| الجهاز مقفل | رفض |
+| خارج نطاق التطبيق المحدد | رفض |
+| مثبّت الحزم / الفوترة | رفض |
+| حقل كلمة مرور أو حقل حساس (OTP، CVV، رقم البطاقة) | رفض الكتابة |
+| نقر على تسمية حساسة (إرسال، دفع، حذف، نشر، حجز…) | HIGH |
+| إرسال من محرر رسائل | HIGH |
+| نص لم يقله المستخدم من نموذج | HIGH |
+| أداة MCP | HIGH دائماً |
+| MEDIUM | موافقة ما لم يكن الوضع المباشر مفعّلاً |
+
+HIGH تحتاج موافقة صريحة في كل مرة ولا تُعاد تلقائياً. كل رفض يُسجّل في مركز الأمان.

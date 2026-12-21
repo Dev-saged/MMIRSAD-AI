@@ -95,8 +95,8 @@ class TestArenaActivity : ComponentActivity() {
     Log.i(TAG, "${sc.name} ${if (ok) "PASS" else "FAIL"} $detail")
     if (!ok) {
      Log.i(TAG, "${sc.name} plan " + plan.steps.joinToString(" | ") { it.action.toString().take(160) })
-     ai.mirsad.accessibility.AccessibilityHub.service.value?.snapshot()?.state?.elements?.filter { it.editable }?.forEach { e ->
-      Log.i(TAG, "${sc.name} field id=${e.id} role=${e.role} text='${e.text.take(40)}' desc='${e.desc.take(40)}' hint='${e.hint.take(40)}' rid=${e.resourceId} focused=${e.focused}")
+     ai.mirsad.accessibility.AccessibilityHub.service.value?.snapshot()?.state?.elements?.take(40)?.forEach { e ->
+      Log.i(TAG, "${sc.name} field id=${e.id} role=${e.role} text='${e.text.take(40)}' desc='${e.desc.take(40)}' hint='${e.hint.take(40)}' rid=${e.resourceId} focused=${e.focused} edit=${e.editable} cls=${e.className?.substringAfterLast('.')} b=${e.bounds.left},${e.bounds.top},${e.bounds.right},${e.bounds.bottom} p=${e.parent}")
      }
     }
     delay(400)

@@ -1,7 +1,7 @@
-# Verification matrix
+# الاختبارات
 
-Run the tasks in BUILD.md. EngineTest uses a deterministic fake clock and synthetic snapshots. BoundaryTest runs on the JVM, not on a phone. Expected: single launch, no stale dispatch, rejection of locked/unapproved requests, no double mutation, explicit mismatch or timeout and separate field evidence.
-
-Pending device checks, not passed: Android 10 and 17; 4 GB and 6 GB. Use an isolated synthetic profile. Compare foreground package after launch with and without service. Deny mic, check typing remains. Disconnect network, test grammar and an installed speech pack. Confirm only an empty WhatsApp search field changes and no message is sent; repeat with different window, nonempty input, manual intervention and missing selector. Stop via PIP before entry; require no later write. Inspect retained data after clearing. Measure frame timing, battery and peak RSS. For historical 0.2.0 only, the API 29 emulator reached MainActivity RESUMED; no UI interaction verified. See docs/evidence/0.2.0/emulator-api29.txt.
-
-PlanningTest covers sequences, local policy, limits, malformed proposals, stale dispatch and low-memory gating. ProviderTest injects an OkHttp interceptor without reaching the Internet. Pending: test encrypted profiles after relaunch and deletion, bad checksums, memory pressure, TTS cancellation, offline model quality, wrong destination suggestions, focus loss and real service responses. Consult ACCEPTANCE.md for executed tests; the scenario list above is not evidence.
+- وحدات JVM وAndroid: `./gradlew test` (75+ حالة) تشمل المخطط، البوابة، المحلل، المحرك، التحقق، السياسات الشبكية، التحديث، MCP، الصوت، المهارات، الكتالوج.
+- Lint: `:app:lintRelease` مع abortOnError.
+- E2E: `tools/e2e.sh` على محاكي API 29 و34 (KVM) بميدان الاختبار `TestArenaActivity`، 13 سيناريو: نقر تبويب، كتابة، ملء نموذج، قراءة، تمرير، تمرير عكسي، متعدد الخطوات، رفض حساس، قبول حساس، رفض كلمة مرور، هدف يختفي، هدف مفقود، إلغاء في المنتصف.
+- النتيجة في السجل: `MIRSAD_E2E_SUMMARY pass=N fail=M`؛ CI يفشل ما لم يكن fail=0.
+- ما لا يُختبر آلياً: Whisper وOCR (يحتاجان ARM)، مزودون حيّون، تثبيت التحديث.

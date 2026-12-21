@@ -1,3 +1,6 @@
-# Experimental opt-in
+# الوصول
 
-Open Accessibility settings from the home screen and inspect the service disclosure. Without it, launches may be requested but verification is uncertain and chat field control is blocked. The service is not represented as a disability accommodation. Uses reportViewIds and window-state, long-click and touch-interaction events, not touch exploration. MIRSAD PIP is a temporary accessibility overlay for the chat search only. Drag its label or tap it to collapse/expand; Stop cancels subsequent steps and removes it. Return cancels then requests the dashboard. Signals may be absent; not all interventions can be detected. No pause, resume or general overlay. Verify usability with TalkBack before release.
+- خدمة `MirsadAccessibilityService` اختيارية، يفعّلها المستخدم من إعدادات النظام، ولا يعمل التحكم بالشاشة دونها.
+- الأحداث: تغيّر النوافذ والمحتوى، النقر، الكتابة، التمرير، التركيز؛ مع الإيماءات ولقطة الشاشة.
+- طبقة PIP من نوع TYPE_ACCESSIBILITY_OVERLAY.
+- واجهة مرصاد نفسها: RTL، تباين ≥ 4.5:1، أهداف لمس ≥ 44dp، تسميات للعناصر، احترام «إزالة الحركة»، الأرقام داخل عزل LTR.

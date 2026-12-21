@@ -1,7 +1,32 @@
-# Architecture
+# البنية
 
-:core is a Kotlin/JVM module with no Android APIs. Engine owns generation, deadlines and decisions. Dispatch is a synchronous callback confined to the UI thread. A clock is injected for deterministic tests. SecurityGate checks typed actions. No free-form code, model output or remote command channel exists.
+## الطبقات
+`feature-*` (Compose) ← `app` (التركيب والتوجيه وAppGraph) ← وحدات `core*`.
 
-:app maps MainActivity → AgentModel (ViewModel + StateFlow) → Device/Observer/ScopedSearch. Voice only fills a preview. DataStore handles small preferences and a bounded optional event list. Android resource and manifest files are under android/app/src/main. Separate Gradle modules for each unimplemented feature were intentionally not generated. Room, WorkManager, large model dependencies and service DI are deferred. Next.js is a separate companion, not a wrapped Android UI.
+| الوحدة | النوع | المسؤولية |
+|---|---|---|
+| core-common | JVM | TextSafety، Redact، ErrorCode، Outcome |
+| core-tools | JVM | AgentAction (مجموعة أفعال مغلقة)، Selector، Plan، ScreenState، ToolRegistry، DemoEvent |
+| core-planner | JVM | RulePlanner، Apps، ActionParser، PromptBuilder، Demonstration |
+| core-agent | JVM | AgentRuntime، SecurityGate، DecisionEngine، Resolver، Describe، DryRun |
+| core-network | JVM | EndpointPolicy، Http، UpdatePolicy |
+| core-ai | JVM | ChatClient، ProviderTester، Router، ModelPlanner |
+| core-mcp | JVM | McpClient (Streamable HTTP، JSON-RPC) |
+| core-database | Android | Room v2 (مهام، خطوات، ذاكرة، مهارات، مزودون، نماذج، أحداث أمنية) |
+| core-security | Android | SecretBox (AES-GCM في Keystore) |
+| core-memory | Android | الإعدادات، السجل، الذاكرة، المهارات، المزودون |
+| core-screen / core-accessibility / core-execution | Android | NodeMapper، خدمة الوصول، Recorder، AndroidScreen، AndroidActions، ApprovalCenter |
+| core-models | Android | الكتالوج المثبت، التنزيل المستأنف، LiteRT-LM |
+| core-voice | Android | VAD، الالتقاط، المحركات، النطق، مطابقة التنبيه |
+| core-ui | Android | BrandConfig، Theme، Icons، Mascot، Components |
 
-0.2.1: Planning.kt owns typed tool metadata, sequence parsing, memory limits and provider routing. The Activity holds Compose UI and provider dialog state. AgentModel owns the foreground session, one cancellable verification job, queue and per-run log; DataStore also stores canonical launch shortcuts and encrypted provider profiles. Providers.kt uses Retrofit/OkHttp; LocalModel.kt imports and runs a single LiteRT-LM file on demand, outside the main thread. Both produce only a restricted launch list for human preview. No model receives the accessibility tree or can call dispatch. No Hilt, Room, WorkManager or continuous service added. Only two real Gradle modules.
+## التبعيات
+- لا Hilt: `AppGraph` في `MirsadApp.kt` يبني كل شيء يدوياً وبكسل (lazy).
+- لا WebView. لا مفاتيح في المصدر. لا كتابة على الشبكة دون EndpointPolicy.
+- الوحدات JVM تُختبر بسرعة دون محاكي؛ وحدات Android تُختبر في CI والمحاكي.
+
+## مسار الأمر
+1. Home/صوت/تنبيه/مهارة ← `AgentController.preview`.
+2. `PlanningService`: مهارة مطابقة ← قواعد ← نموذج محلي (إن وُجد والوضع ليس سحابياً) ← سحابة عبر Router (إن سُمح).
+3. `AgentRuntime.start` بدورة الوكيل؛ كل خطوة تمر بـ `SecurityGate` ثم `AndroidActions` ثم `DecisionEngine.verify`.
+4. السجل (مشفّر) وPIP والإشعار يتبعون الحالة عبر StateFlow.

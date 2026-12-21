@@ -1,5 +1,14 @@
-# NOT IMPLEMENTED — detection
+# عبارة التنبيه
 
-Name and wake phrase are independent DataStore preferences. No wake model is loaded, no microphone foreground service is started and neither value creates an active listener. Evaluate Arabic accuracy, false positives, battery and licensing before enabling.
+`app/WakeService.kt`.
 
-openWakeWord and Porcupine remain candidates only; verify Arabic model availability, licensing, device support and microphone service requirements before selection.
+- خدمة أمامية من نوع microphone بإشعار دائم وزر إيقاف.
+- تقطيع الكلام بـ VAD ثم Whisper محلي ثم `WakeMatcher` (مسافة تحرير بعد التوحيد، الحساسية قابلة للضبط) على عبارة التنبيه أو الاسم.
+- «يا مرصاد افتح الخرائط» ينفذ مباشرة؛ «يا مرصاد» وحدها ترد «نعم؟» وتستمع للأمر.
+- «مرصاد توقف» يوقف أي مهمة جارية.
+- مع «التجربة الجافة أولاً» يظهر إشعار «الخطة جاهزة» بدل التنفيذ.
+
+## حدود صريحة
+- لا تبدأ من الخلفية ولا بعد إعادة التشغيل (قيود Android على خدمات الميكروفون).
+- تتوقف مؤقتاً عند إطفاء الشاشة وأثناء استماع التطبيق.
+- تحتاج نموذج Whisper؛ الاستهلاك أعلى من كاشف كلمات مخصص.

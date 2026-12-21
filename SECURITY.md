@@ -1,7 +1,15 @@
-# Threat model
+# الأمان ونموذج التهديد
 
-Untrusted UI text cannot become a command. Search input is data, never code. No external tool execution or background listener. INTERNET supports user-approved external model suggestions. See API_PROVIDERS.md and LOCAL_MODELS.md for endpoint, key and model trust boundaries. No third-party receiver for automated launches. BIND_ACCESSIBILITY_SERVICE restricts service binding to Android. Only enable Accessibility on an isolated test device. Users can revoke it from system settings.
+| التهديد | التخفيف |
+|---|---|
+| حقن تعليمات من نص الشاشة | النص بيانات داخل `<screen>`، مخطط أفعال مغلق، بوابة مستقلة عن النموذج |
+| تنفيذ فعل خطير بالخطأ | مستويات خطورة، موافقة صريحة لـ HIGH، تجربة جافة، إيقاف فوري |
+| تسريب كلمات المرور | لا قراءة لحقول كلمات المرور، رفض الكتابة فيها، فلتر الأسرار في الذاكرة والمهارات |
+| تسريب مفاتيح API | مختومة بـ AES-GCM في Keystore، مقنّعة في الواجهة، محذوفة من السجلات (`Redact`) |
+| خادم ضار / شبكة | HTTPS فقط أو HTTP لعناوين LAN خاصة، لا بيانات اعتماد في الرابط، حد حجم للردود |
+| تحديث مزيف | مصدر GitHub فقط، HTTPS، تطابق توقيع المالك المثبّت والنسخة المثبتة، رقم إصدار أعلى |
+| نموذج مزيف | بصمة SHA-256 مثبتة لكل ملف |
+| لقطات الشاشة | FLAG_SECURE على مرصاد، الصورة في الذاكرة فقط |
+| تجاوز القفل | البوابة ترفض أي خطوة والجهاز مقفل |
 
-Residual risks: service grants broad visibility; malicious app impersonation by package on a compromised device, race after final node check, input methods and browser history, manual interaction within the same window, modified selectors and incorrectly marked password fields. Do not use with secrets. The companion stores notes unencrypted. Do not distribute the test signer as a trusted update. Third-party licenses, supply-chain vulnerability scanning, trust revalidation, backup/rollback, protected-screen detection and Play policy review remain release blockers. Report privately to the repository maintainer, without screenshots or personal input.
-
-FLAG_SECURE is requested for MainActivity; do not rely on it against compromised systems or keyboards. Native model parsing is not sandboxed from the process. Only use trusted files. A prompt injection may produce a misleading proposal; only allowlisted launch IDs survive, with manual review. User commands can contain sensitive information; automatic secret classification is not provided. Never approve such transfers. Do not place secrets in preferences or model identifiers.
+التوقيع: مفتاح المالك في أسرار GitHub فقط (`KEYSTORE_BASE64` وكلمات المرور). لا مفاتيح افتراضية؛ بدون الأسرار يُوقّع CI بمفتاح تقييم مؤقت ولا يُنشر.

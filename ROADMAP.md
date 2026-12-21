@@ -1,5 +1,11 @@
-# Release gates after 0.2.1
+# خارطة الطريق
 
-1. Run UI, privacy, interference, selectors, overlay and speech tests on API 29 and current Android including 4/6 GB devices. Profile main-thread Accessibility calls and native model footprint. Validate model licenses, installers, corruption and cancellation. Exercise each provider with a dedicated test account and revocation.
-2. Review service disclosure, app identity, sensitive input restrictions and device policies before expanding screen operations. Design consent-bound OCR and MediaProjection with protected content exclusion, structured forms and explicit approval for risky actions. Add scoped recovery without repeated writes.
-3. Evaluate Room migration and encrypted history, Hilt, WorkManager model downloads and a reviewed semantic demonstration format. Benchmark wake detection and offline dialect packs. MCP remains optional. Verify hosted CI and third-party licenses before stable production signing.
+## تم (حتى 1.0.0)
+0.2.2 أساس CI والتوقيع · 0.3.0 الواجهة والبيانات · 0.4.0 نواة الوكيل · 0.5.0 التنفيذ وPIP · 0.6.0 الذكاء الهجين · 0.7.0 الصوت · 0.8.0 الذاكرة والمهارات · 0.9.0 الرؤية والتحديث وMCP · 1.0.0 التوثيق والقبول.
+
+## التالي
+- MediaProjection لقراءة الصورة على Android 10.
+- كلمة تنبيه منخفضة الاستهلاك (KeywordSpotter من sherpa-onnx) بدل Whisper المستمر.
+- معلمات المهارات (قيمة متغيرة مثل اسم جهة الاتصال).
+- اختبارات E2E لمسارات الصوت والمهارات على جهاز ARM حقيقي.
+- رفع الحد الأدنى لعقد الوصول المقروءة وتحسين الأداء على أجهزة 4GB.

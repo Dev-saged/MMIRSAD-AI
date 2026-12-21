@@ -1,5 +1,12 @@
-# Agent runtime
+# محرك الوكيل
 
-Engine.prepare invalidates prior ids and records UNDERSTAND → OBSERVE → PLAN or BLOCKED. OBSERVE at preview is a checkpoint, not a screen scrape. Device state is sampled at execution. A plan expires in 60 s. VALIDATE checks capabilities, then EXECUTE delegates one launch. VERIFY and RECOVER inspect up to ten missing observations, nominally 400 ms apart, with a 5 s clock budget. A synchronous platform call may overrun this budget. No dispatch retries. Stop invalidates the id and cancels the polling job, but cannot undo a platform event. No persistence of active sessions after process death.
+`core-agent/Runtime.kt` — `AgentRuntime`.
 
-0.2.1: AgentModel adds a UUID per preview, a generation per engine preparation and one cleanup handler for logging/overlay release. TaskQueue accepts up to five distinct launches. A fresh manual review follows COMPLETE; no automatic progression on UNVERIFIED, FIELD_VERIFIED or failure. User re-entry and Run are required. Stop resets the queue. Provider previews use scoped coroutine cancellation and do not dispatch. There is no autonomous replanning.
+- المراحل: IDLE، PLANNING، WAITING_PERMISSION، OBSERVING، VALIDATING، EXECUTING، VERIFYING، RECOVERING، COMPLETED، UNVERIFIED، FAILED، CANCELLED.
+- المنافذ: `ScreenPort` (ملاحظة الشاشة والقفل)، `ActionPort` (تنفيذ وMCP)، `ApprovalPort`، `ReplanPort`.
+- رمز الجيل: كل `start/cancel/reset` يرفع الجيل؛ أي نتيجة من جيل قديم تُهمل فلا تتسرب خطوات بعد الإيقاف.
+- المهلة الكلية وعدد المحاولات والإعادات في `RuntimeConfig`.
+- لا تُعاد خطوة HIGH أبداً تلقائياً.
+- التعافي (`DecisionEngine.recover`): إعادة، بحث بالتمرير، إعادة تخطيط (≤2)، تخطي الاختياري، أو إيقاف «غير مؤكد».
+- تدخّل المستخدم (نقر أو كتابة في تطبيق آخر أثناء التنفيذ) يوقف المهمة مع إمكانية الاستئناف من الخطوة نفسها.
+- الاختبارات: `RuntimeTest`، `DecisionTest` بمنافذ وهمية.

@@ -64,7 +64,7 @@ object NodeMapper {
    if (useful && rect.width() > 0 && rect.height() > 0) {
     val id = elements.size + 1
     elements += UiElement(
-     id = id, role = role, text = if (n.isShowingHintText) "" else text, desc = desc, hint = hint, resourceId = rid.ifBlank { null },
+     id = id, role = role, text = if (n.isShowingHintText) "" else text, desc = desc, hint = if (n.isShowingHintText && hint.isBlank()) text.take(120) else hint, resourceId = rid.ifBlank { null },
      className = n.className?.toString(), bounds = Bounds(rect.left, rect.top, rect.right, rect.bottom),
      clickable = n.isClickable, longClickable = n.isLongClickable, editable = n.isEditable, scrollable = n.isScrollable,
      checkable = n.isCheckable, checked = n.isChecked, selected = n.isSelected, enabled = n.isEnabled, focused = n.isFocused,
@@ -75,8 +75,26 @@ object NodeMapper {
    }
    if (depth < MAX_DEPTH) for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(Triple(it, depth + 1, myId)) }
   }
-  val state = ScreenState(pkg = root.packageName?.toString().orEmpty(), windowId = windowId, elements = elements, width = width, height = height, capturedAt = now)
+  val state = ScreenState(pkg = root.packageName?.toString().orEmpty(), windowId = windowId, elements = labelFields(elements), width = width, height = height, capturedAt = now)
   return Snapshot(state, nodes)
+ }
+}
+
+/**
+ * يمنح الحقول الخالية من أي تسمية تسميةَ أقرب نص مرتبط بها: عنصر يحتويها أو داخلها، أو نص فوقها مباشرة
+ * ضمن الأب نفسه. شائع في واجهات Compose حيث يُرسم عنوان الحقل كعقدة منفصلة.
+ */
+internal fun labelFields(elements: List<UiElement>): List<UiElement> {
+ fun area(b: Bounds) = (b.right - b.left).toLong() * (b.bottom - b.top)
+ fun inside(a: Bounds, b: Bounds) = a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom
+ return elements.map { e ->
+  if (!e.editable || e.password || e.text.isNotBlank() || e.desc.isNotBlank() || e.hint.isNotBlank()) return@map e
+  val named = elements.filter { it !== e && !it.editable && (it.desc.isNotBlank() || it.text.isNotBlank()) }
+  val overlap = named.filter { inside(it.bounds, e.bounds) || inside(e.bounds, it.bounds) }.minByOrNull { kotlin.math.abs(area(it.bounds) - area(e.bounds)) }
+  val above = named.filter { it.parent == e.parent && it.bounds.bottom <= e.bounds.top && e.bounds.top - it.bounds.bottom < 96 && it.bounds.right > e.bounds.left && it.bounds.left < e.bounds.right }
+   .maxByOrNull { it.bounds.bottom }
+  val label = (overlap ?: above)?.let { it.desc.ifBlank { it.text } }?.take(120)
+  if (label.isNullOrBlank()) e else e.copy(hint = label)
  }
 }
 

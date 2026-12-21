@@ -1,5 +1,11 @@
-# PARTIAL — foreground only
+# محرك الصوت
 
-Voice.kt requires API 31+ and an available createOnDeviceSpeechRecognizer. No network recognizer fallback. Provides ar-SA, ar-EG, ar-PS, ar-AE, ar-MA, en-US, en-GB and en-IN with a 20-second listening deadline, subject to installed language support. Manual microphone uses RECORD_AUDIO only on request. A new session discards the old recognizer and onStop cancels it. A transcript becomes a preview, not an execution. Stop words are handled only during recognition. No simultaneous voice stop during external actions, dialect verification or second recognition engine.
+`core-voice` + `app/Voice.kt`.
 
-Speaker in Voice.kt requests an installed Android TTS voice that reports no network requirement, and speaks a fixed status only (never provider keys or raw queries). Stop/onStop shut it down. Availability, engine behavior and Arabic quality require device tests. No Piper, Whisper.cpp, Vosk or sherpa-onnx runtime bundled.
+- `Recognizer` موحد بثلاثة محركات: Whisper محلي (sherpa-onnx 2.0.4)، Android على الجهاز (Android 12+)، خدمة النظام عبر الإنترنت (بموافقة، وممنوعة في «محلي فقط»).
+- `EnergyVad`: كاشف طاقة متكيّف مع الضجيج، 30ms إطارات، صمت النهاية ~0.5 ثانية.
+- `AudioCapture`: 16kHz أحادي، VOICE_RECOGNITION، بحد 12 ثانية.
+- `VoiceHub`: يختار المحرك، يحجز الميكروفون لمستخدم واحد، ومستوى حي لمؤشر الواجهة.
+- النطق: `Speaker` باختيار الصوت والسرعة والطبقة، أصوات شبكية فقط بموافقة، ومقاطعة فورية عند الضغط على الميكروفون.
+- العربية: ar-PS أولاً مع ar-SA وar-EG وar-JO وar-AE وar-MA. Whisper يعمل بلغة `ar` ويتعامل مع اللهجات بقدر قدرة النموذج.
+- Whisper يعمل على ARM فقط؛ على x86 يظهر غير متاح.

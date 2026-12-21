@@ -1,3 +1,12 @@
-# Permission matrix
+# الأذونات
 
-RECORD_AUDIO → user presses microphone → deny: retain typing. Accessibility → explicit system settings → deny: no search-field automation. Package visibility is limited by queries to six packages and speech services. INTERNET for explicit provider requests; local inference does not call providers. User-selected model via OpenDocument. No broad storage, notification, camera, media projection, foreground service or SYSTEM_ALERT_WINDOW permission is requested. Overlay is tied to enabled Accessibility. No Android consent is bypassed.
+| الإذن | لماذا | متى يُطلب |
+|---|---|---|
+| خدمة الوصول | قراءة الشاشة والتنفيذ | عند أول مهمة تحتاجها |
+| RECORD_AUDIO | الأوامر الصوتية والتنبيه | عند الضغط على الميكروفون |
+| POST_NOTIFICATIONS | إشعار الإيقاف والتنبيه | عند أول تشغيل |
+| FOREGROUND_SERVICE(_MICROPHONE) | خدمة التنبيه | عند تفعيلها |
+| INTERNET / ACCESS_NETWORK_STATE | المزودون والتنزيل والتحديث | دائم |
+| REQUEST_INSTALL_PACKAGES | التحديث الذاتي | عند الضغط على «تحديث» |
+
+لا أذونات للموقع أو جهات الاتصال أو الرسائل. «مركز الأذونات» في الإعدادات يعرض الحالة وطريقة المنح أو السحب.

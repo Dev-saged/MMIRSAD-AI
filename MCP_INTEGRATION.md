@@ -1,5 +1,8 @@
-# NOT IMPLEMENTED — MCP
+# تكامل MCP
 
-No external tools, socket listener or server discovery. Adding any requires identity verification, fixed input schemas, a per-tool user permission, bounded response size, timeout and cancellation. Never map tool output directly to Android actions.
-
-Planning.kt Registry covers built-in actions only, with dispatch and stop owned by Engine and AgentModel. It is not an MCP transport.
+- `core-mcp/McpClient`: Streamable HTTP (بروتوكول 2025-06-18)، JSON-RPC 2.0، ردود JSON أو SSE، جلسة `Mcp-Session-Id` مع إعادة التهيئة عند 404.
+- `McpRegistry` (app): خوادم ورموز وصول مختومة في Keystore؛ HTTPS أو LAN خاص فقط.
+- الاكتشاف: `tools/list` حتى 64 أداة بأسماء آمنة، مع readOnlyHint.
+- الاستخدام: فعل `mcp_call(server, tool, args)` في المخطط المغلق؛ الأداة يجب أن تكون مكتشفة؛ HIGH دائماً فتحتاج موافقة صريحة.
+- النتيجة نص حتى 4000 حرف يُعرض كجواب، ولا يُنفّذ منه أي شيء.
+- الإعداد: تبويب «الذكاء» ← أدوات MCP.

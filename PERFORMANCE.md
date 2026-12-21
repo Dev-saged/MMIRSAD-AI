@@ -1,3 +1,8 @@
-# Resource limits
+# الأداء
 
-160-character command bound, no images, no bundled model, no continuous microphone, 20-record Android log. One verification job per model, ten missing-state attempts and a five-second deadline. Accessibility calls currently run synchronously; measure main-thread stalls and binder latency. No RAM, CPU, power or device measurements have been collected. LocalModel.kt adds a low-memory admission mode; see LOCAL_MODELS.md. Diagnostics samples ActivityManager available and total RAM on demand, not model RSS.
+- وضع الذاكرة المنخفضة (تلقائي على الأجهزة منخفضة الذاكرة): تفريغ النماذج بعد 5 ثوان.
+- النماذج والرؤية تُحرَّر عند `onTrimMemory`.
+- لقطة الوصول محدودة بـ 400 عقدة؛ OCR على صورة مصغّرة إلى عرض 1080 وبحد 80 سطراً.
+- Whisper يُفرَّغ بعد 45 ثانية خمول؛ التنبيه يتوقف مع إطفاء الشاشة.
+- R8 مفعّل مع تقليص الموارد؛ الحركة تحترم «إزالة الحركة».
+- الحجم يتأثر بمكتبات sherpa-onnx وTesseract وLiteRT-LM الأصلية.

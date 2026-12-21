@@ -1,19 +1,38 @@
 # MIRSAD AI · repo map
 
 ## Layout
-- `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, Gradle 9.3.1 wrapper.
-- `app/` Android application (Compose UI, Accessibility service, providers, local model, voice).
-- `core/` pure-JVM agent core: Engine (cycle, gate, evidence), Planning (router, registry, sequences, model limits).
-- `brand/` approved vector identity (corner brackets + cursor).
-- `tools/` sign-release.sh, repomap.py. `extras/web-dashboard/` optional Next.js page, not built.
-- `.github/workflows/` android-release.yml (CI/release), unpack-zip.yml (phone ZIP uploads), repomap.yml (code index).
+- `app/` composition root: `MirsadApp.kt` (AppGraph), `Root.kt` (tabs/routes), `Agent.kt` (AgentController, PIP, notification), `Planning.kt` (PlanningService), `HomeRoute.kt`, `AiRoute.kt` (providers, models, MCP), `VoiceRoute.kt`, `MemoryRoute.kt` (TeachSession), `Voice.kt` (VoiceHub, WhisperRecognizer), `WakeService.kt`, `Vision.kt` (VisionReader), `Updates.kt` (Updater, InstallReceiver), `McpStore.kt` (McpRegistry), `LegacyVault.kt` (0.2 migrations), `arena/TestArenaActivity.kt` (E2E).
+- JVM: `core-common`, `core-tools`, `core-planner`, `core-agent`, `core-network`, `core-ai`, `core-mcp`.
+- Android: `core-database`, `core-security`, `core-memory`, `core-screen`, `core-accessibility`, `core-execution`, `core-models`, `core-voice`, `core-ui`.
+- Features: `feature-onboarding|home|history|settings|screen-control|providers|models|voice|memory`.
+- `brand/` approved logo C (brackets + cursor). `tools/` sign-release.sh, e2e.sh, fetch-native.sh, repomap.py. `extras/web-dashboard/` not built.
+- Workflows: `android-release.yml` (test, lint, release, sign, E2E API 29/34, publish), `unpack-zip.yml`, `repomap.yml`.
+
+## Feature → file → symbol
+- Command → `AgentController.preview` → `PlanningService.plan` (skill → `RulePlanner` → `ModelPlanner` local → `Router` cloud).
+- Execution → `AgentRuntime.start` → `SecurityGate.evaluate` → `AndroidActions.perform/call` → `DecisionEngine.verify/recover`.
+- Screen → `AndroidScreen.observe` → `NodeMapper.map` (+ `VisionReader.read` when < 3 labelled elements).
+- Voice → `VoiceHub.listen/say`; wake → `WakeService.run` → `WakeMatcher.match`.
+- Skills → `SkillRepository`; teach → `Recorder` → `Demonstration.build` → `TeachSession`.
+- MCP → `McpRegistry` → `McpClient`; verb `AgentAction.McpCall`.
+- Update → `Updater.check/downloadAndInstall` → `UpdatePolicy.signerOk`.
 
 ## Decisions
-- Proven toolchain kept from 0.2.1: AGP 9.1.1 built-in Kotlin 2.2.10, Gradle 9.3.1, SDK 37, minSdk 29.
-- Waves: 0 repair → 1 foundation → 2 agent core → 3 screen control → 4 AI → 5 voice → 6 memory → 7 advanced → 8 quality.
-- Release signing via repository secrets; evaluation-signed builds are never published.
+- Proven toolchain: AGP 9.1.1 built-in Kotlin 2.2.10, Gradle 9.3.1, SDK 37, minSdk 29, JDK 17. CI is the compiler.
+- Manual DI (AppGraph), no Hilt. Room v2 with append-only migrations.
+- Native libs fetched with pinned SHA (sherpa-onnx) or pinned JitPack group (Tesseract); never committed.
+- MCP calls and model-typed text are always HIGH; skill-typed text treated like rules (user-provided).
+- Release signing only from repository secrets; evaluation-signed builds are never published.
 
 ## Solved bugs
 - Missing gradle-wrapper.jar broke every CI build (0.2.2).
-- Calendar package mismatch in `<queries>` blocked "open calendar" on Android 11+ (0.2.2).
-- `Observer.onInterrupt` cleared the connected service reference (0.2.2).
+- Calendar package mismatch in `<queries>` (0.2.2). `Observer.onInterrupt` cleared the service reference (0.2.2).
+- Cross-module smart cast on `resourceId` (0.4.0): use locals.
+- Stale node on typing (0.6.0): lookup by bounds + focus fallback.
+- Missing `EndpointPolicy` import in Tester (0.6.0). `Protocol` name clash in AiTest (0.7.0): use `okhttp3.Protocol`.
+- Model downloads did not follow HTTPS redirects (0.9.0).
+- FieldEquals failed when the selector text was the field's own label replaced by the value (0.9.0): match by prior bounds.
+
+## Open issues
+- Vision on Android 10 needs MediaProjection. Whisper/OCR untested on real ARM devices in CI.
+- Live provider and MCP tests need real keys/servers.

@@ -1,5 +1,13 @@
-# PARTIAL — LiteRT-LM Android 0.10.2
+# النماذج المحلية
 
-Use an independently licensed, trusted CPU-compatible .litertlm instruction model and its publisher SHA-256. Download separately, verify origin and license, then in Providers → Local enter the digest and choose a local document. No weights or automatic downloader. Cloud document pickers may themselves use the network. Import copies 1–1536 MiB to a private temporary file, checks digest, LITERTLM magic and little-endian header bounds, then replaces a single retained model. Digest matching is not proof of model safety or format. Delete removes the retained file, not the original document. Do not load unknown binaries.
+| النموذج | الحجم | الاستخدام |
+|---|---|---|
+| Qwen2.5 1.5B Instruct q8 (LiteRT-LM) | 1.60GB | تخطيط متعدد اللغات |
+| DeepSeek-R1 Distill Qwen 1.5B q8 | 1.83GB | تخطيط أدق وأبطأ |
+| Whisper tiny int8 (sherpa-onnx) | 104MB | تعرّف كلام |
+| Whisper base int8 | 161MB | تعرّف أدق |
+| Tesseract ara+eng fast | 5.5MB | OCR |
 
-LocalModel.kt requires a 64-bit process (arm64-v8a or x86_64), no OS low-memory signal and available RAM over file size + 640 MiB. Low mode caps the file at 512 MiB and uses one thread and 256 tokens; otherwise two threads and 512 tokens. These are conservative gates, not guarantees. On-demand CPU inference collects streamed fragments with a 45-second generation limit and validates a launch-only preview. Native initialization can outlast cancellation; native memory exhaustion can still terminate the app. Engine is closed after use. No benchmark or model run verified. llama.cpp/GGUF, ONNX, MediaPipe and hardware acceleration are not integrated. See https://ai.google.dev/edge/litert-lm/android .
+- كل ملف بحجم وبصمة SHA-256 مثبتة؛ التنزيل عبر WorkManager مستأنف (Range)، يتبع تحويلات HTTPS فقط، Wi-Fi فقط افتراضياً.
+- فحص الذاكرة قبل التحميل وهامش 640MiB؛ تفريغ بعد 60 ثانية خمول (5 ثوان في وضع الذاكرة المنخفضة) وعند ضغط الذاكرة.
+- استيراد نموذج يدوي بفحص ترويسة LITERTLM والبصمة.

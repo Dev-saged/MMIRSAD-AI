@@ -1,5 +1,11 @@
-# Actions and evidence
+# منفّذ الأفعال
 
-Device uses package-limited launcher intents and a fixed Google HTTPS search URI encoded with Uri.Builder. Opening the target is verified by foreground package, not intent acceptance. Web results are always UNVERIFIED. ScopedSearch rechecks the node and gate for ACTION_CLICK and ACTION_SET_TEXT. FIELD_VERIFIED only means the expected field text appeared. If it cannot be checked, the result is uncertain. No coordinate fallback, arbitrary tap, sending, purchasing, deletion, or broad gestures.
+`core-execution/AndroidPorts.kt` — `AndroidActions`.
 
-0.2.1 launch sequences are foreground user-paced only. Failure or an exception never triggers a second dispatch. Return in the overlay stops first, then requests MainActivity; it does not undo a completed operation.
+- النقر: أقرب سلف قابل للنقر بـ ACTION_CLICK، وإلا إيماءة عند مركز العنصر.
+- الكتابة: ACTION_SET_TEXT، وإلا تركيز ثم كتابة في الحقل المركّز؛ IME_ENTER عند الإرسال (Android 11+).
+- التمرير: ACTION_SCROLL على الحاوية، وإلا سحب.
+- فتح التطبيقات: `AppResolver` بالأسماء المعروفة ثم اسم المشغّل ثم المتصفح الافتراضي.
+- قبول النظام للحدث ليس نجاحاً؛ التحقق يتم في `DecisionEngine.verify` (تطبيق في المقدمة، عنصر ظاهر، قيمة حقل، تغيّر الشاشة).
+- `call(McpCall)` يمرر استدعاء الأداة إلى `McpRegistry` بعد موافقة البوابة.
+- `ApprovalCenter`: طلب موافقة واحد في كل مرة بمهلة 120 ثانية.

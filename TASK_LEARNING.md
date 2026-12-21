@@ -1,3 +1,14 @@
-# PARTIAL — manually saved routines only
+# تعلّم المهام
 
-Enable launch shortcuts. Enter e.g. Open Maps then Open Calendar. Review canonical targets and save. Edit loads into the command field; use Update to replace. Preview re-parses and requires Run and package verification at each stage. No demonstration recording, automatic extraction or training. No search text, passwords or arbitrary form controls in saved routines.
+## المهارات
+- `SkillRepository` في Room: اسم، عبارة، خطة مختومة، تفعيل، عدد مرات التشغيل.
+- التشغيل: قول العبارة أو كتابتها (مطابقة بعد التوحيد، أو «نفّذ/شغّل + العبارة»)، ثم تمر كل خطوة ببوابة الأمان.
+- «احفظها كمهارة» بعد أي مهمة نجحت.
+
+## التعليم بالعرض
+1. «ابدأ التعليم» ← مرصاد ينتقل للخلفية مع إشعار.
+2. ينفّذ المستخدم المهمة مرة واحدة؛ `Recorder` يسجل فتح التطبيقات والنقر والكتابة والتمرير بوصف العناصر.
+3. العودة إلى مرصاد تُنهي التسجيل؛ `Demonstration.build` يدمج الكتابة المتتالية ويحذف الحساس ويبني الخطة.
+4. يسمّيها المستخدم ويحدد عبارتها.
+
+اختصارات الإصدار القديم تُرحّل تلقائياً إلى مهارات.

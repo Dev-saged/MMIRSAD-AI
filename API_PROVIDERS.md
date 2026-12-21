@@ -1,5 +1,9 @@
-# PARTIAL — provider planning
+# مزودو الذكاء الاصطناعي
 
-Providers.kt and AssistantPanels.kt: choose Local (default), Hybrid (local grammar preferred) or Remote in a per-dialog session. Hybrid only proposes a remote request for unmatched input after approval. No silent failover. Three separately selected slots per provider each store endpoint, model ID and key under AES-GCM with Android Keystore and per-provider associated data. Delete to remove; leaving the key blank reuses the saved one only for that URL. Do not enter secrets into the command or URL.
+الأنواع: Gemini، OpenAI، Anthropic، OpenRouter، Groq، DeepSeek، Ollama، LM Studio، متوافق مع OpenAI.
 
-Retrofit POST chat/completions over HTTPS, optional Bearer token. Presets: OpenAI, Gemini OpenAI compatibility, OpenRouter, Groq, DeepSeek. Supply a trusted full HTTPS API base including version for Ollama, LM Studio or Custom; HTTP loopback is not enabled. All endpoints including self-hosted are treated as external. Anthropic uses native POST messages with x-api-key, anthropic-version and a single text block. 401/403, 404 and 429 have distinct messages. No redirects, automatic connection retries or raw response log. Budget 20 seconds, 64 KiB decoded. Test in Remote sends Open Maps and checks the classified answer. A charge may apply. No real keys or network service tests supplied. Compatibility varies; organization headers, image/tool support, streaming remote output, capability discovery and cross-provider optimization not implemented. Review ProviderTest for intercepted transport tests.
+- حتى 5 مفاتيح لكل مزود، مختومة بـ AES-GCM مع AAD `provider:<id>`؛ عند AUTH يُجرَّب المفتاح التالي.
+- الاختبار (`ProviderTester`): الرابط، المعرّف، المفتاح، الوصول، النموذج، طلب، البث، الرؤية، الأدوات — مع تنبيه أن بعض الفحوص قد تُحتسب.
+- الموجّه (`Router`): حسب الأولوية والاستخدام، تراجع آمن فقط قبل استلام الرد (لا تكرار لطلب نُفّذ).
+- الحدود: رد 256KB، مهلات محددة، لا تحويلات تلقائية.
+- الإعداد من تبويب «الذكاء» ← المزودون.
