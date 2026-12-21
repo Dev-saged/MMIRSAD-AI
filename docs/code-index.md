@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 211 ملفاً · 23401 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 268 · Home.kt 259
+> 211 ملفاً · 23420 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 275 · Home.kt 259
 
 ### ./
-- ACCEPTANCE.md (40)
+- ACCEPTANCE.md (46)
 - ACCESSIBILITY.md (7)
 - ACTION_EXECUTOR.md (12)
 - AGENT_ENGINE.md (13)
@@ -68,7 +68,7 @@
 - VoiceRoute.kt (53): VoiceRoute
 - WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
-- TestArenaActivity.kt (136): TestArenaActivity
+- TestArenaActivity.kt (140): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
@@ -141,7 +141,7 @@
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (268): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (275): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
 ### core-mcp/
 - build.gradle.kts (9)
 ### core-mcp/src/main/kotlin/ai/mirsad/mcp/
@@ -295,7 +295,7 @@
 - build.gradle.kts (15)
 ### feature-screen-control/src/main/kotlin/ai/mirsad/feature/screencontrol/
 - Pip.kt (208): PipState, PipActions, PipOverlay
-- Screens.kt (102): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
+- Screens.kt (103): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
@@ -305,7 +305,7 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (150): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (31)
+- e2e.sh (32)
 - fetch-native.sh (12)
 - repomap.py (146): files, symbols, build, main
 - sign-release.sh (33)
