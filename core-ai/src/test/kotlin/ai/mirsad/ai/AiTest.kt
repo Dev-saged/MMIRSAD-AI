@@ -13,7 +13,7 @@ import org.junit.Test
 class AiTest {
  private fun fake(handler: (Request) -> Pair<Int, String>): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
   val r = chain.request(); val (code, body) = handler(r)
-  Response.Builder().code(code).message("x").protocol(Protocol.HTTP_1_1).request(r).body(body.toResponseBody()).build()
+  Response.Builder().code(code).message("x").protocol(okhttp3.Protocol.HTTP_1_1).request(r).body(body.toResponseBody()).build()
  }.build()
 
  private val openai = ProviderConfig("1", ProviderKind.OPENAI, "o", ProviderKind.OPENAI.defaultUrl, "gpt-test", Connection.HTTPS)
