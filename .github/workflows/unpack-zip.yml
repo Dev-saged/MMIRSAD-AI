@@ -1,0 +1,155 @@
+
+name: Unpack ZIP Upload
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unpack-project-main
+  cancel-in-progress: false
+
+jobs:
+  unpack-and-replace:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.MIRSAD_PUSH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y rsync
+
+      - name: Find uploaded ZIP
+        id: zip
+        shell: bash
+        run: |
+          mapfile -t zips < <(find . -maxdepth 1 -type f -iname "*.zip" -printf "%f\n")
+
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "Expected exactly one ZIP file in repository root."
+            echo "Found: ${#zips[@]}"
+            exit 1
+          fi
+
+          echo "ZIP_FILE=${zips[0]}" >> "$GITHUB_ENV"
+          echo "Selected ZIP: ${zips[0]}"
+
+      - name: Safely extract ZIP
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mirsad-extracted"
+
+          python3 - <<'PY'
+          import os
+          import stat
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive = os.environ["ZIP_FILE"]
+          destination = os.path.join(
+              os.environ["RUNNER_TEMP"],
+              "mirsad-extracted"
+          )
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  name = item.filename.replace("\\", "/")
+                  path = PurePosixPath(name)
+
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+
+                  if path.parts and path.parts[0] == ".git":
+                      raise SystemExit("ZIP must not contain repository .git data.")
+
+                  mode = item.external_attr >> 16
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symbolic links are not allowed: {name}")
+
+                  if stat.S_ISCHR(mode) or stat.S_ISBLK(mode) or stat.S_ISFIFO(mode):
+                      raise SystemExit(f"Special file is not allowed: {name}")
+
+              z.extractall(destination)
+
+          print("ZIP extraction completed successfully.")
+          PY
+
+      - name: Detect Android project root
+        id: project
+        shell: bash
+        run: |
+          ROOT="$RUNNER_TEMP/mirsad-extracted"
+
+          SETTINGS=$(find "$ROOT" -type f \
+            \( -name "settings.gradle.kts" -o -name "settings.gradle" \) \
+            -not -path "*/.git/*" | \
+            awk '{ print length($0), $0 }' | sort -n | head -1 | cut -d' ' -f2-)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "Android/Gradle project settings file was not found."
+            exit 1
+          fi
+
+          PROJECT_ROOT=$(dirname "$SETTINGS")
+          echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+
+          echo "Detected project root: $PROJECT_ROOT"
+
+      - name: Validate project
+        shell: bash
+        run: |
+          test -f "$PROJECT_ROOT/settings.gradle.kts" -o \
+               -f "$PROJECT_ROOT/settings.gradle"
+
+          echo "Project validation passed."
+
+      - name: Replace ALL old project files
+        shell: bash
+        run: |
+          echo "Replacing repository contents..."
+
+          rsync -a --delete \
+            --exclude='/.git/' \
+            "$PROJECT_ROOT"/ ./
+
+          echo "All project files replaced."
+
+      - name: Verify replacement
+        shell: bash
+        run: |
+          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
+            echo "Project settings file missing after replacement."
+            exit 1
+          fi
+
+          echo "Replacement verification passed."
+
+      - name: Commit and push complete replacement
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Replace complete project from uploaded ZIP"
+
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "Complete project replacement pushed successfully."

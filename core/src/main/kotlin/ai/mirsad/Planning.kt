@@ -50,11 +50,6 @@ class TaskQueue {
 }
 
 object ModelLimits {
- fun header(prefix:ByteArray,size:Long):Boolean {
-  if(prefix.size!=32 || size !in MiB..maxBytes || String(prefix,0,8,Charsets.US_ASCII)!="LITERTLM")return false
-  val end=java.nio.ByteBuffer.wrap(prefix).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong(24)
-  return end in 40L until size
- }
  const val MiB=1048576L
  const val maxBytes=1536*MiB
  fun fits(bytes:Long,available:Long,low:Boolean)=bytes in MiB..maxBytes && available>bytes+640*MiB && (!low || bytes<=512*MiB)

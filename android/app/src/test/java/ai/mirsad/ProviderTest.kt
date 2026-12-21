@@ -8,23 +8,6 @@ import org.junit.Test
 import java.io.IOException
 
 class ProviderTest {
- @Test fun nativeMessages(){
-  val client=OkHttpClient.Builder().addInterceptor {chain->
-   val r=chain.request();assertEquals("/v1/messages",r.url.encodedPath)
-   assertEquals("2023-06-01",r.header("anthropic-version"));assertNull(r.header("Authorization"))
-   val payload="""{"content":[{"type":"text","text":"MAPS"}]}"""
-   Response.Builder().code(200).message("OK").protocol(Protocol.HTTP_1_1).request(r).body(payload.toResponseBody()).build()
-  }.build()
-  val p=Provider.Anthropic
-  assertEquals("Open Maps",runBlocking{Suggestions.propose(Mode.CLOUD,true,"Open Maps",p,Profile(p.endpoint,"test",""),client)})
- }
- @Test fun quota(){
-  val client=OkHttpClient.Builder().addInterceptor {chain->
-   calls++;Response.Builder().code(429).message("Quota").protocol(Protocol.HTTP_1_1).request(chain.request()).body("{}".toResponseBody()).build()
-  }.build()
-  val error=assertThrows(retrofit2.HttpException::class.java){runBlocking{Suggestions.propose(Mode.CLOUD,true,"Open Maps",Provider.OpenAI,profile,client)}}
-  assertEquals(429,error.code());assertEquals(1,calls)
- }
  private val profile=Profile(Provider.OpenAI.endpoint,"test-model","")
  private var calls=0
  private fun request(output:String?,mode:Mode=Mode.CLOUD,approved:Boolean=true):String {

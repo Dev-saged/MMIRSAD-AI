@@ -1,11 +1,11 @@
-import Release from "./Release";
+import Dashboard from "./Dashboard";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 export const dynamic = "force-dynamic";
 export default async function Home() {
   const files = await Promise.all(
-    ["MIRSAD-AI-FULL-SOURCE.zip", "MIRSAD-AI-Release.apk", "MIRSAD-AI-ACCEPTANCE-REPORT.md"].map(async name => {
+    ["MIRSAD-AI-FULL-SOURCE.zip", "MIRSAD-AI-Release.apk"].map(async name => {
       const path = `public/${name}`;
       const size = await stat(path).then(f => f.size).catch(() => 0);
       const hash = createHash("sha256");
@@ -13,5 +13,5 @@ export default async function Home() {
       return { name, size, sha:hash.digest('hex') };
     }),
   );
-  return <Release files={files.filter(f => f.size > 0)} />;
+  return <Dashboard files={files.filter(f => f.size > 0)} />;
 }

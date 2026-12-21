@@ -29,17 +29,13 @@ object LocalModel {
    val sha=MessageDigest.getInstance("SHA-256")
    requireNotNull(ctx.contentResolver.openInputStream(uri)).use {input->temp.outputStream().use {output->
     val buffer=ByteArray(64*1024);var size=0L
-    while(true){ensureActive();val n=input.read(buffer);if(n<0)break;require(n>0)
+    while(true){ensureActive();val n=input.read(buffer);if(n<0)break
      size+=n;require(size<=ModelLimits.maxBytes);sha.update(buffer,0,n);output.write(buffer,0,n)
     }
     require(size>=MiB);output.fd.sync()
    }}
    val actual=sha.digest().joinToString(""){"%02x".format(it)}
-   require(actual.equals(expected,true))
-   val prefix=ByteArray(32)
-   java.io.DataInputStream(temp.inputStream()).use {it.readFully(prefix)}
-   require(ModelLimits.header(prefix,temp.length()))
-   ensureActive();check(temp.renameTo(file(ctx)))
+   require(actual.equals(expected,true));ensureActive();check(temp.renameTo(file(ctx)))
   }finally{temp.delete()}
  }}
  suspend fun ask(ctx:Context,text:String,low:Boolean)=withContext(Dispatchers.Default){lock.withLock {

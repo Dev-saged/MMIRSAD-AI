@@ -447,7 +447,7 @@ export default function Dashboard({
             <Smartphone />
             <span>
               {nav[6]}
-              <small>MIRSAD AI v0.2.1</small>
+              <small>MIRSAD AI v0.2.0</small>
             </span>
             <Next size={17} />
           </button>
@@ -656,7 +656,7 @@ export default function Dashboard({
           {page === 6 && (
             <div className="panel">
               <Smartphone />
-              <h3>MIRSAD AI · 0.2.1 · Android 10+</h3>
+              <h3>MIRSAD AI · 0.2.0 · Android 10+</h3>
               <p>
                 {t(
                   "مشروع Kotlin وJetpack Compose مستقل. نسخة Release موقّعة بمفتاح اختبار مؤقت وليست للإنتاج. لا يمكن تحديثها بمفتاح آخر. تم التحقق من بدء النشاط على محاكي Android 10 فقط، وليس على هاتف فعلي.",
@@ -674,7 +674,7 @@ export default function Dashboard({
                 </div>
               ))}
               {files.length===0 && <p>{t("لم تُرفق حزم بهذا الخادم.","No builds attached to this server.")}</p>}
-              <a className="setting" href="/MIRSAD-AI-ACCEPTANCE-REPORT.md" download><FileText size={19}/>{t("تقرير القبول والقيود","Acceptance report and limitations")}</a>
+              <a className="setting" href="/ACCEPTANCE.md" download><FileText size={19}/>{t("تقرير القبول والقيود","Acceptance report and limitations")}</a>
               <a
                 className="setting"
                 href="https://github.com/Dev-saged/MMIRSAD-AI"

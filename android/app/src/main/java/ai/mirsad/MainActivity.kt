@@ -48,21 +48,10 @@ class MainActivity:ComponentActivity(){
   var text by remember {mutableStateOf("")}
   var consent by remember {mutableStateOf(false)}
   val phase by vm.phase.collectAsState()
-  val locales=if(ar)listOf("ar-SA","ar-EG","ar-PS","ar-AE","ar-MA") else listOf("en-US","en-GB","en-IN")
-  val locale=p[dialect]?.takeIf {it in locales}?:locales.first()
-  var grantedMic by remember{mutableStateOf(false)}
-  DisposableEffect(vm){
-   val listener=androidx.lifecycle.LifecycleEventObserver {_,event->
-    if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)grantedMic=checkSelfPermission(Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
-    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP && vm.phase.value==Phase.PLAN){consent=false;vm.stop()}
-   }
-   lifecycle.addObserver(listener);onDispose{lifecycle.removeObserver(listener)}
-  }
   val microphone=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-   grantedMic=granted
    if(!granted)error=t("إذن الميكروفون مرفوض","Microphone denied") else {
     listening=true
-    voice.listen(locale){s->listening=false
+    voice.listen(ar){s->listening=false
      if(s==null) error=t("التعرّف المحلي غير متاح أو لم يُفهم الصوت","Offline speech unavailable or not recognized")
      else if(s.lowercase() in listOf("stop","توقف","إيقاف"))vm.stop()
      else {text=s;consent=false;vm.preview(s)}
@@ -86,7 +75,7 @@ class MainActivity:ComponentActivity(){
       Column(Modifier.fillMaxWidth().background(Color(0xFF17263A),RoundedCornerShape(24.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
        Text(p[assistant].orEmpty(),color=gold,fontSize=26.sp)
        Text(t("مخطط محلي • راجع قبل التنفيذ","Local planner • review before running"),color=Color.White)
-       Button(onClick={error="";speaker.stop();consent=false;vm.stop();microphone.launch(Manifest.permission.RECORD_AUDIO)},enabled=!listening,colors=ButtonDefaults.buttonColors(containerColor=gold,contentColor=Color.Black)){Text(if(listening)t("جارٍ الاستماع…","Listening…") else t("تحدث • ميكروفون محلي","Speak • offline microphone"))}
+       Button(onClick={error="";vm.stop();microphone.launch(Manifest.permission.RECORD_AUDIO)},enabled=!listening,colors=ButtonDefaults.buttonColors(containerColor=gold,contentColor=Color.Black)){Text(if(listening)t("جارٍ الاستماع…","Listening…") else t("تحدث • ميكروفون محلي","Speak • offline microphone"))}
       }
       OutlinedTextField(text,{text=it.take(160);consent=false;vm.stop()},Modifier.fillMaxWidth(),label={Text(t("افتح واتساب أو ابحث عن …","Open WhatsApp or search for …"))},enabled=!listening)
       Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -114,29 +103,15 @@ class MainActivity:ComponentActivity(){
       if(a!=null && phase==Phase.PLAN){
        if(a is Action.FindChat) Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text(t("أوافق على فتح واتساب والنقر على البحث وإدخال «${a.name}» في الحقل الفارغ والتحقق منه. يتطلب إمكانية الوصول. لا إرسال.","Open WhatsApp, click Search, fill the empty box with “${a.name}” and check it. Requires Accessibility. No sending."))} else Text(t("فتح ${a.destination.ar} ثم فحص حزمة النافذة فقط. لا تعديل.","Open ${a.destination.en}, then inspect window package only. No edits."))
        if(a is Action.Search)Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text(t("أوافق على إرسال «${a.query}» إلى Google عبر Chrome. لن يتم التحقق من النتائج.","Send “${a.query}” to Google via Chrome. Results cannot be verified."))}
-       Button(onClick={vm.run(this@MainActivity,consent,ar);consent=false},enabled=a is Action.Open || consent){Text(t("تنفيذ","Run"))}
+       Button(onClick={vm.run(this@MainActivity,consent,ar)},enabled=a is Action.Open || consent){Text(t("تنفيذ","Run"))}
       }
       Text(t("مثال تجريبي: افتح واتساب وابحث عن مثال","Experimental: search WhatsApp for example"))
       Text(Target.entries.joinToString(" • "){if(ar)it.ar else it.en})
       HorizontalDivider()
       Skills(ar,p,text,::save){s->voice.cancel();listening=false;text=s;consent=false;vm.preview(s)}
       HorizontalDivider()
-      Text(t("الصوت والصلاحيات","Speech & permissions"),style=MaterialTheme.typography.titleLarge)
-      Text(t("التعرّف على الجهاز فقط • يتطلب Android 12 وحزمة لغة محلية","On-device recognition only • requires Android 12 and local language data"))
-      var choose by remember {mutableStateOf(false)}
-      Box {
-       OutlinedButton(onClick={choose=true},enabled=!listening){Text(t("لغة الصوت","Speech locale")+" · "+locale)}
-       DropdownMenu(expanded=choose,onDismissRequest={choose=false}){locales.forEach { tag->
-        DropdownMenuItem(text={Text(tag)},onClick={choose=false;save{it[dialect]=tag}})
-       }}
-      }
-      Text(t("الميكروفون: ","Microphone: ")+if(grantedMic)t("مسموح","Allowed") else t("غير مسموح","Not granted"))
-      TextButton(onClick={runCatching{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))}.onFailure{error=t("الإعدادات غير متاحة","Settings unavailable")}}){Text(t("إدارة الصلاحيات","Manage permissions"))}
-      Text(t("خدمة الوصول: ","Accessibility: ")+if(Observer.active!=null)t("متصلة","Connected") else t("غير متصلة","Disconnected"))
       Text(getString(R.string.purpose))
       TextButton(onClick={try{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}catch(_:android.content.ActivityNotFoundException){error=t("الإعدادات غير متاحة","Settings unavailable")}}){Text(t("إعداد إمكانية الوصول","Accessibility settings"))}
-      HorizontalDivider()
-      Text(t("الخصوصية والسجل","Privacy & history"),style=MaterialTheme.typography.titleLarge)
       Row(verticalAlignment=Alignment.CenterVertically){Switch(p[saveLog]==true,{v->save{it[saveLog]=v}});Text(t("  سجل محلي • آخر 20 مهمة","  Local history • last 20 tasks"))}
       p[history]?.lines()?.filter {it.isNotBlank()}?.forEach { Text(it,fontSize=13.sp) }
       TextButton(onClick={save{it.remove(history)}}){Text(t("مسح السجل","Clear history"))}

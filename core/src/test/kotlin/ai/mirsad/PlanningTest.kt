@@ -2,14 +2,6 @@ package ai.mirsad
 import org.junit.Assert.*
 import org.junit.Test
 class PlanningTest {
- @Test fun dialect(){for(s in listOf("لو سمحت شغل الخرائط","افتحلي الخرائط","please launch Maps"))assertEquals(Action.Open(Target.MAPS),Planner.parse(s))}
- @Test fun format(){
-  val buf=java.nio.ByteBuffer.allocate(32).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-  buf.put("LITERTLM".toByteArray());buf.putLong(24,4096)
-  assertTrue(ModelLimits.header(buf.array(),ModelLimits.MiB))
-  for(n in listOf(-1L,32L,ModelLimits.MiB))assertFalse(ModelLimits.header(buf.putLong(24,n).array(),ModelLimits.MiB))
-  assertFalse(ModelLimits.header(buf.putLong(24,4096).put(0,0).array(),ModelLimits.MiB))
- }
  @Test fun lowMemory(){val mb=ModelLimits.MiB;assertFalse(ModelLimits.fits(513*mb,3000*mb,true));assertFalse(ModelLimits.fits(500*mb,1000*mb,false));assertTrue(ModelLimits.fits(400*mb,1500*mb,true))}
  @Test fun digest(){assertFalse(ModelLimits.digest("0".repeat(63)));assertFalse(ModelLimits.digest("G".repeat(64)));assertTrue(ModelLimits.digest("ab".repeat(32)))}
  @Test fun mixed(){assertEquals(Action.FindChat("Ali"),Planner.parse("افتح WhatsApp وابحث عن Ali"))}

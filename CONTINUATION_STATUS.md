@@ -1,3 +1,8 @@
-# 0.2.1 · PARTIAL
+# استئناف مرصاد 0.2.0
 
-Source baseline main at 8a52a75e1e71a7ae6dea18dfacbda600c4e7d6dc, local copy only. Start with ACCEPTANCE.md, docs/repo-map.md and BUILD.md. Next gates: physical device validation across dialects and API levels, licensed CPU model inference, provider-specific live account tests, accessibility disclosure and selector compatibility. No production key, model weights or private credentials included. Old 0.2.0 results are historical only.
+نسخة عمل محلية من e80e83d30ac126a104220d41c709877baef6c0f0. لا commit أو push أو PR. استخدم هذه الشجرة لا أرشيف 0.1.0. راجع ACCEPTANCE.md وdocs/evidence/0.2.0 ثم BUILD.md. يعمل Gradle Wrapper مع JDK 17. لا توجد مفاتيح أو نماذج ضمن المصدر. يبدأ التنفيذ في MainActivity.kt ثم AgentModel داخل Device.kt. لا تمرّر مخرجات النماذج إلى التنفيذ مباشرة.
+
+1. أعد البناء على مضيف KVM أو هاتف اختبار؛ المحاكي البرمجي API 29 بذاكرة 2048 MiB أثبت بدء النشاط فقط. اختبر الأذونات، RTL، PIP، توقف المستخدم، الأهداف المفقودة وتبدّل التطبيقات. أضف اختبارات UI آلية على API 29 و37 وقياسات 4 و6 GB.
+2. اختبر التخزين المشفر والتدوير والحذف وتجديد المفتاح، مزوّدي HTTPS على حسابات مخصصة، ملفات نموذج موثوقة بالإصدارات والبصمات، مهلات التنفيذ وتحرير الذاكرة. الاختبارات المعزولة ليست إثبات توافق المزود. قيّم دعم البث والقدرات ومراقبة الاستهلاك وتنزيل النماذج المرخصة بمهام WorkManager.
+3. أضف مراقبة دلالية محدودة وأذونات منفصلة للرؤية وOCR، ثم صيغ إجراءات مع تحقق مستقل وموافقة للمخاطر، واسترداد يمنع إعادة الأثر. لا تقرأ أسراراً أو ترسل الشاشات. لا تفعل الاستماع الدائم قبل مراجعة الترخيص والطاقة.
+4. ترحيل السجل إلى Room مع سياسة حذف وتشفير، واختبارات استعادة، ثم تعليم اختياري بموافقة. Hilt وMCP غير مدمجين. راجع أمن الاعتماديات ومسار Actions قبل أي توقيع إنتاج.
