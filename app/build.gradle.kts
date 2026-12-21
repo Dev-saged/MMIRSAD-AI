@@ -9,8 +9,8 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 12
-  versionName = "1.1.0"
+  versionCode = 13
+  versionName = "1.2.0"
  }
  buildFeatures { compose = true }
  compileOptions {
@@ -67,6 +67,7 @@ dependencies {
  implementation(project(":feature-models"))
  implementation(project(":feature-voice"))
  implementation(project(":feature-memory"))
+ implementation(project(":feature-mission"))
  implementation(project(":core-voice"))
  implementation(project(":core-mcp"))
  implementation(files("libs/sherpa-onnx-2.0.4.aar"))

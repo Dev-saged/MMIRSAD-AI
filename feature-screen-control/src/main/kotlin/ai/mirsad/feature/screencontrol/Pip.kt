@@ -57,6 +57,7 @@ data class PipState(
  val target: Bounds? = null,
  val approval: ApprovalRequest? = null,
  val approvalText: String = "",
+ val keepAwake: Boolean = false,
 )
 
 data class PipActions(
@@ -114,6 +115,8 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
    setContent {
     val s by state.collectAsState()
+    // المهمات الطويلة تُبقي الشاشة مضاءة عبر نافذة اللوحة نفسها دون إذن إضافي
+    LaunchedEffect(s.keepAwake) { this@apply.keepScreenOn = s.keepAwake }
     MirsadTheme(arabic = arabic(), dark = true) {
      PipCard(s, actions) { dx, dy ->
       params.x = (params.x + dx).coerceAtLeast(0); params.y = (params.y + dy).coerceAtLeast(0)

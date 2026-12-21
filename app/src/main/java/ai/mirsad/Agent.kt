@@ -63,7 +63,13 @@ fun AgentState.mood(listening: Boolean): MascotMood = when {
  * بخدمة الوصول واللوحة العائمة والإشعار وسجل المهام ومركز الأمان.
  */
 class AgentController(private val app: Application, private val graph: AppGraph) {
- val runtime = AgentRuntime(graph.scope, AndroidScreen(app) { st -> graph.vision.read(st) }, AndroidActions(app) { call -> graph.mcp.call(call.server, call.tool, call.args) }, ApprovalCenter)
+ @Volatile var trustAll = false
+ // «الثقة الكاملة»: كل خطوة تمر دون سؤال ما عدا الممنوعات الصلبة (دفع، حذف، خروج، تثبيت، حظر)
+ private val approvals = ai.mirsad.agent.ApprovalPort { step, reason, label ->
+  val hard = ai.mirsad.agent.PermitGate.isHard(label) || ai.mirsad.agent.PermitGate.isHard(Describe.action(step.action, false)) || step.action is ai.mirsad.tools.AgentAction.McpCall
+  if (trustAll && !hard) { graph.security.log("auto-approved", Describe.action(step.action, false)); true } else ApprovalCenter.approve(step, reason, label)
+ }
+ val runtime = AgentRuntime(graph.scope, AndroidScreen(app) { st -> graph.vision.read(st) }, AndroidActions(app) { call -> graph.mcp.call(call.server, call.tool, call.args) }, approvals)
  val state: StateFlow<AgentState> = runtime.state
  private val _command = MutableStateFlow("")
  val command: StateFlow<String> = _command
@@ -75,6 +81,7 @@ class AgentController(private val app: Application, private val graph: AppGraph)
  private var lastPlan: Plan? = null
 
  init {
+  graph.scope.launch { graph.settings.settings.collect { trustAll = it.trustAll } }
   AccessibilityHub.onUserIntervention = { reason -> if (runtime.state.value.busy && runtime.state.value.phase != AgentPhase.WAITING_PERMISSION) runtime.interrupt(reason) }
   graph.scope.launch {
    state.collect { st ->

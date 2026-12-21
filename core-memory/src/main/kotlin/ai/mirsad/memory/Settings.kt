@@ -43,6 +43,7 @@ data class AppSettings(
  val ttsVoice: String = "",
  val wakeSensitivity: Float = 0.72f,
  val onlineVoice: Boolean = false,
+ val trustAll: Boolean = false,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -76,6 +77,7 @@ class SettingsStore(context: Context) {
   val ttsVoice = stringPreferencesKey("tts_voice")
   val wakeSens = floatPreferencesKey("wake_sensitivity")
   val onlineVoice = booleanPreferencesKey("online_voice")
+  val trustAll = booleanPreferencesKey("trust_all")
  }
 
  private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =
@@ -109,6 +111,7 @@ class SettingsStore(context: Context) {
    ttsVoice = p[K.ttsVoice] ?: d.ttsVoice,
    wakeSensitivity = p[K.wakeSens] ?: d.wakeSensitivity,
    onlineVoice = p[K.onlineVoice] ?: d.onlineVoice,
+   trustAll = p[K.trustAll] ?: d.trustAll,
   )
  }
 
@@ -125,7 +128,7 @@ class SettingsStore(context: Context) {
    p[K.wifi] = n.wifiOnlyDownloads; p[K.motion] = n.reduceMotion; p[K.dry] = n.dryRunFirst
    p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
    p[K.localModel] = n.localModel; p[K.shareScreen] = n.shareScreenWithCloud; p[K.migrated] = n.migrated
-   p[K.stt] = n.sttEngine; p[K.ttsVoice] = n.ttsVoice; p[K.wakeSens] = n.wakeSensitivity; p[K.onlineVoice] = n.onlineVoice
+   p[K.stt] = n.sttEngine; p[K.ttsVoice] = n.ttsVoice; p[K.wakeSens] = n.wakeSensitivity; p[K.onlineVoice] = n.onlineVoice; p[K.trustAll] = n.trustAll
   }
  }
 }

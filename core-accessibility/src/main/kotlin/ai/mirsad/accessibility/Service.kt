@@ -38,6 +38,11 @@ object AccessibilityHub {
  fun expectEvents(ms: Long = 1500) { expectUntil = SystemClock.uptimeMillis() + ms }
  internal fun expected() = SystemClock.uptimeMillis() < expectUntil
  internal fun store(s: Snapshot) { lastSnapshot = s }
+
+ /** آخر حدث تغيير في الشاشة (بتوقيت uptime)، لقياس استقرار الواجهة بدل الانتظار الثابت. */
+ @Volatile var lastChangeAt: Long = 0L
+  private set
+ internal fun changed() { lastChangeAt = SystemClock.uptimeMillis() }
 }
 
 class MirsadAccessibilityService : AccessibilityService() {
@@ -53,6 +58,9 @@ class MirsadAccessibilityService : AccessibilityService() {
   val pkg = event.packageName?.toString().orEmpty()
   if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) AccessibilityHub.onWindowChanged?.invoke(pkg)
   if (Recorder.active.value) Recorder.accept(event, ownPackages, pkg == "com.android.systemui")
+  if (pkg !in ownPackages) when (event.eventType) {
+   AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> AccessibilityHub.changed()
+  }
   if (!AccessibilityHub.agentBusy || pkg in ownPackages || AccessibilityHub.expected()) return
   val userLike = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED ||
    event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED

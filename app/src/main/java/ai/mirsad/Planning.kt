@@ -53,7 +53,7 @@ class PlanningService(private val graph: AppGraph) {
   graph.memory.items.first().filter { it.type in useful }.take(8).onEach { graph.memory.markUsed(it.id, "planning: " + text.take(80)) }.map { "${it.label}: ${it.value}" }
  }.getOrDefault(emptyList()) + runCatching { graph.mcp.known().take(24).map { "MCP TOOL server=${it.server} tool=${it.name}: ${it.description}" } }.getOrDefault(emptyList())
 
- private suspend fun <T> withKeys(cfg: ProviderConfig, block: suspend (String?) -> T): T {
+ internal suspend fun <T> withKeys(cfg: ProviderConfig, block: suspend (String?) -> T): T {
   val keys = graph.providers.keys(cfg.id)
   if (keys.isEmpty()) return if (cfg.kind.needsKey) throw ProviderException(ErrorCode.AUTH, beforeResponse = true) else block(null)
   var last: Throwable = ProviderException(ErrorCode.AUTH)

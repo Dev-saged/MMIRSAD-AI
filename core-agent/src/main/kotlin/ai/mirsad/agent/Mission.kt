@@ -1,0 +1,252 @@
+package ai.mirsad.agent
+
+import ai.mirsad.common.TextSafety
+import ai.mirsad.planner.Apps
+import ai.mirsad.tools.AgentAction
+import ai.mirsad.tools.PlanSource
+import ai.mirsad.tools.PlannedStep
+import ai.mirsad.tools.Risk
+import ai.mirsad.tools.ScreenState
+import ai.mirsad.tools.ToolRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+
+/**
+ * تصريح المهمة: يوافق عليه المستخدم مرة واحدة في البداية. داخله لا أسئلة،
+ * وخارجه لا شيء. الممنوعات الصلبة لا يلغيها أي تصريح.
+ */
+@Serializable
+data class MissionPermit(
+ val apps: Set<String>,
+ val allowTyping: Boolean = true,
+ val allowSend: Boolean = false,
+ val maxSends: Int = 25,
+ val maxMinutes: Int = 60,
+ val maxDecisions: Int = 1500,
+) {
+ fun packages(): Set<String> = apps.flatMap { Apps.find(it)?.packages ?: listOf(it) }.toSet()
+}
+
+enum class MissionPhase { IDLE, RUNNING, WAITING, PAUSED_OFFLINE, PAUSED_HOT, PAUSED_BLOCKED, FINISHED, STOPPED, FAILED }
+
+data class MissionCounters(val cycles: Int = 0, val actions: Int = 0, val sends: Int = 0, val decisions: Int = 0, val failures: Int = 0, val blocked: Int = 0)
+
+data class MissionState(
+ val id: String = "",
+ val goal: String = "",
+ val phase: MissionPhase = MissionPhase.IDLE,
+ val counters: MissionCounters = MissionCounters(),
+ val startedAt: Long = 0,
+ val last: String? = null,
+ val log: List<String> = emptyList(),
+ val message: String? = null,
+ val review: List<String> = emptyList(),
+) {
+ val active get() = phase == MissionPhase.RUNNING || phase == MissionPhase.WAITING || phase.name.startsWith("PAUSED")
+}
+
+/** ما يقرره العقل في كل دورة: خطوة واحدة، أو انتظار، أو إنهاء. */
+sealed interface MissionMove {
+ data class Act(val step: PlannedStep, val why: String = "") : MissionMove
+ data class Wait(val ms: Long, val why: String = "") : MissionMove
+ data class Finish(val summary: String) : MissionMove
+ data class Hold(val draft: String, val why: String) : MissionMove
+}
+
+data class MissionContext(val goal: String, val screen: ScreenState, val recent: List<String>, val counters: MissionCounters, val permit: MissionPermit, val elapsedMin: Int)
+
+fun interface MissionBrain { suspend fun next(ctx: MissionContext): MissionMove? }
+
+fun interface Thermal { fun level(): Int }
+
+/** قرار البوابة داخل مهمة: الممنوع يبقى ممنوعاً، والمسموح بالتصريح يمر دون سؤال. */
+object PermitGate {
+ private val hard = listOf(
+  "pay", "payment", "buy now", "purchase", "checkout", "transfer", "delete", "remove account", "log out", "logout", "sign out", "install", "uninstall", "block", "report", "unfollow", "deactivate",
+  "دفع", "ادفع", "شراء", "اشتر", "تحويل", "حذف", "احذف", "تسجيل الخروج", "تثبيت", "الغاء التثبيت", "حظر", "ابلاغ", "الغاء المتابعه", "تعطيل الحساب",
+ ).map { TextSafety.normalizeArabic(it) }
+ private val send = listOf("send", "reply", "post", "comment", "share", "ارسال", "ارسل", "رد", "نشر", "تعليق", "مشاركه").map { TextSafety.normalizeArabic(it) }
+
+ /** أفعال لا يقرّها أي تصريح ولا «الثقة الكاملة»: الدفع والحذف والخروج والتثبيت والحظر. */
+ fun isHard(text: String?): Boolean { val l = TextSafety.normalizeArabic(text.orEmpty()); return l.isNotBlank() && hard.any { l.contains(it) } }
+
+ sealed interface Verdict {
+  data class Go(val isSend: Boolean) : Verdict
+  data class No(val reason: String) : Verdict
+ }
+
+ fun check(step: PlannedStep, screen: ScreenState?, target: ai.mirsad.tools.UiElement?, permit: MissionPermit, counters: MissionCounters, selfPackage: String): Verdict {
+  val a = step.action
+  val pkgs = permit.packages()
+  if (a is AgentAction.McpCall || a is AgentAction.WebSearch) return Verdict.No("outside mission tools")
+  if (a is AgentAction.OpenApp) {
+   val wanted = Apps.find(a.app)?.packages ?: listOf(a.app)
+   return if (wanted.any { it in pkgs }) Verdict.Go(false) else Verdict.No("app not in permit")
+  }
+  val pkg = screen?.pkg
+  if (pkg != null && pkg !in pkgs && pkg != selfPackage && a !is AgentAction.Back && a !is AgentAction.Home && a !is AgentAction.Done && a !is AgentAction.WaitFor && a !is AgentAction.ReadScreen) return Verdict.No("outside permitted apps")
+  val label = TextSafety.normalizeArabic(listOfNotNull(target?.text, target?.desc, target?.resourceId, (a as? AgentAction.Tap)?.target?.text, (a as? AgentAction.Tap)?.target?.desc).joinToString(" "))
+  if (isHard(label)) return Verdict.No("forbidden in missions")
+  val isSend = (a is AgentAction.Tap && send.any { label.contains(it) }) || (a is AgentAction.TypeText && a.submit)
+  if (a is AgentAction.TypeText && !permit.allowTyping) return Verdict.No("typing not permitted")
+  if (isSend && !permit.allowSend) return Verdict.No("sending not permitted")
+  if (isSend && counters.sends >= permit.maxSends) return Verdict.No("send cap reached")
+  return Verdict.Go(isSend)
+ }
+
+ /** رد يحتوي رابطاً أو رقماً طويلاً أو بيانات حساسة يُحجز للمراجعة ولا يُرسل. */
+ fun needsReview(text: String): String? {
+  val t = text.lowercase()
+  return when {
+   Regex("https?://|www\\.|\\.com\\b|\\.net\\b|wa\\.me|t\\.me").containsMatchIn(t) -> "link"
+   Regex("\\d[\\d\\s-]{9,}").containsMatchIn(t) -> "long number"
+   Regex("iban|swift|password|كلمه المرور|كلمة المرور|رقم الحساب|حساب بنكي|بطاقه|بطاقة").containsMatchIn(TextSafety.normalizeArabic(t)) -> "sensitive"
+   else -> null
+  }
+ }
+}
+
+/**
+ * محرك المهمات الطويلة: حلقة ملاحظة ← قرار خطوة واحدة ← فحص ← تنفيذ ← تحقق ← تكرار،
+ * حتى ينتهي الهدف أو المدة أو السقف أو يضغط المستخدم إيقاف.
+ */
+class MissionEngine(
+ private val scope: CoroutineScope,
+ private val screen: ScreenPort,
+ private val actions: ActionPort,
+ private val brain: MissionBrain,
+ private val thermal: Thermal = Thermal { 0 },
+ private val pacer: Pacer = Pacer(),
+ private val clock: () -> Long = System::currentTimeMillis,
+ private val selfPackage: String = "ai.mirsad",
+ private val onCheckpoint: (MissionState) -> Unit = {},
+ private val onAim: (ai.mirsad.tools.Bounds?) -> Unit = {},
+) {
+ private val _state = MutableStateFlow(MissionState())
+ val state: StateFlow<MissionState> = _state
+ private var job: Job? = null
+ @Volatile private var generation = 0L
+
+ private val blockedWords = listOf("try again later", "action blocked", "we restrict certain activity", "حاول مرة اخري لاحقا", "حاول لاحقا", "تم تقييد", "نقيد بعض", "confirm it's you", "تاكيد هويتك", "captcha", "are you a robot").map { TextSafety.normalizeArabic(it) }
+
+ fun start(id: String, goal: String, permit: MissionPermit, resume: MissionState? = null) {
+  stop("restart")
+  val gen = ++generation
+  _state.value = (resume?.copy(phase = MissionPhase.RUNNING, message = "resumed") ?: MissionState(id, goal, MissionPhase.RUNNING, startedAt = clock()))
+  job = scope.launch {
+   val r = runCatching { loop(gen, goal, permit) }
+   if (gen == generation && _state.value.active) {
+    val e = r.exceptionOrNull()
+    set(gen) { it.copy(phase = if (e is kotlinx.coroutines.CancellationException) MissionPhase.STOPPED else MissionPhase.FAILED, message = e?.message ?: e?.javaClass?.simpleName) }
+   }
+   if (gen == generation) onCheckpoint(_state.value)
+  }
+ }
+
+ fun stop(reason: String = "user") {
+  val was = _state.value
+  generation++
+  job?.cancel(); job = null
+  if (was.active) _state.value = was.copy(phase = MissionPhase.STOPPED, message = reason)
+ }
+
+ private inline fun set(gen: Long, change: (MissionState) -> MissionState) { if (gen == generation) _state.value = change(_state.value) }
+
+ private fun note(gen: Long, line: String) = set(gen) { it.copy(last = line, log = (it.log + line).takeLast(60)) }
+
+ private suspend fun alive(gen: Long) {
+  currentCoroutineContext().ensureActive()
+  if (gen != generation) throw kotlinx.coroutines.CancellationException("superseded")
+ }
+
+ private suspend fun loop(gen: Long, goal: String, permit: MissionPermit) {
+  val endAt = _state.value.startedAt + permit.maxMinutes * 60_000L
+  var consecutiveFails = 0
+  while (true) {
+   alive(gen)
+   val st = _state.value
+   if (clock() >= endAt) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "time limit") }; return }
+   if (st.counters.decisions >= permit.maxDecisions) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "decision budget") }; return }
+   if (!screen.unlocked()) { set(gen) { it.copy(phase = MissionPhase.WAITING, message = "device locked") }; delay(5_000); continue }
+   if (!screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
+   when (thermal.level()) {
+    in 4..Int.MAX_VALUE -> { set(gen) { it.copy(phase = MissionPhase.PAUSED_HOT, message = "device hot") }; delay(60_000); continue }
+    3 -> delay(4_000)
+   }
+   set(gen) { it.copy(phase = MissionPhase.RUNNING) }
+   val view = screen.observe()
+   if (view == null) { delay(1_500); continue }
+   val hay = TextSafety.normalizeArabic(view.elements.joinToString(" ") { it.label })
+   if (blockedWords.any { hay.contains(it) }) {
+    // قاطع الدائرة: المنصة تقيّد الحساب، نتوقف عن الإرسال الجديد فوراً
+    set(gen) { it.copy(phase = MissionPhase.PAUSED_BLOCKED, counters = it.counters.copy(blocked = it.counters.blocked + 1), message = "platform limit") }
+    actions.perform(AgentAction.Back, null, null, view)
+    delay(10 * 60_000L); continue
+   }
+   val ctx = MissionContext(goal, view, st.log.takeLast(14), st.counters, permit, ((clock() - st.startedAt) / 60_000).toInt())
+   set(gen) { it.copy(counters = it.counters.copy(decisions = it.counters.decisions + 1, cycles = it.counters.cycles + 1)) }
+   val move = withTimeoutOrNull(60_000) { brain.next(ctx) }
+   alive(gen)
+   when (move) {
+    null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }
+    is MissionMove.Finish -> { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = move.summary.take(300)) }; return }
+    is MissionMove.Wait -> { set(gen) { it.copy(phase = MissionPhase.WAITING) }; note(gen, "wait: ${move.why.take(80)}"); delay(move.ms.coerceIn(1_000, 5 * 60_000)) }
+    is MissionMove.Hold -> { set(gen) { it.copy(review = (it.review + move.draft.take(500)).takeLast(30)) }; note(gen, "held for review: ${move.why}") }
+    is MissionMove.Act -> {
+     val ok = act(gen, move, view, permit)
+     consecutiveFails = if (ok) 0 else consecutiveFails + 1
+     if (consecutiveFails >= 8) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "too many failed steps") }; return }
+    }
+   }
+   if (st.counters.cycles % 10 == 0) onCheckpoint(_state.value)
+  }
+ }
+
+ private suspend fun act(gen: Long, move: MissionMove.Act, view: ScreenState, permit: MissionPermit): Boolean {
+  val step = move.step
+  val a = step.action
+  val target = when (a) {
+   is AgentAction.Tap -> Resolver.resolve(a.target, view)
+   is AgentAction.LongPress -> Resolver.resolve(a.target, view)
+   is AgentAction.DoubleTap -> Resolver.resolve(a.target, view)
+   is AgentAction.TypeText -> Resolver.resolveEditable(a.target, view) ?: view.elements.firstOrNull { it.focused && it.editable }
+   else -> null
+  }
+  if (DecisionEngine.needsTarget(a) && target == null) { note(gen, "target missing: ${Describe.action(a, true).take(80)}"); fail(gen); return false }
+  val base = SecurityGate.evaluate(step, GateContext(screen.unlocked(), PlanSource.CLOUD_MODEL, "", null, view, target, directMode = true))
+  if (base is GateDecision.Deny) { note(gen, "denied: ${base.reason}"); fail(gen); return false }
+  if (a is AgentAction.TypeText) PermitGate.needsReview(a.text)?.let { why ->
+   set(gen) { it.copy(review = (it.review + a.text.take(500)).takeLast(30)) }; note(gen, "held for review ($why)"); return true
+  }
+  val verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage)
+  if (verdict is PermitGate.Verdict.No) { note(gen, "not permitted: ${verdict.reason}"); fail(gen); return false }
+  val isSend = (verdict as PermitGate.Verdict.Go).isSend
+  if (isSend) delay(pacer.humanGap(_state.value.counters.sends))
+  alive(gen)
+  // مؤشر يعاين مكان النقر قبل تنفيذه
+  if (target != null) { onAim(target.bounds); delay(160) }
+  val sent = withTimeoutOrNull(ToolRegistry.of(a).timeoutMs.coerceAtLeast(1000)) { actions.perform(a, target, null, view) } == true
+  onAim(null)
+  val kind = ToolRegistry.of(a).id
+  val settle = screen.settle(pacer.quietWindow(), pacer.deadline(kind, false))
+  pacer.record(kind, settle.elapsedMs, settle.meanGapMs)
+  if (settle.loading) screen.settle(pacer.quietWindow(), pacer.deadline(kind, true))
+  val after = screen.observe()
+  val v = DecisionEngine.verify(step.expect, view, after, actions::packagesFor)
+  val ok = sent && v != Verdict.FAIL
+  set(gen) { s -> s.copy(counters = s.counters.copy(actions = s.counters.actions + 1, sends = s.counters.sends + if (ok && isSend) 1 else 0)) }
+  note(gen, (if (ok) "" else "failed: ") + Describe.action(a, true).take(100) + if (move.why.isNotBlank()) " · " + move.why.take(60) else "")
+  if (!ok) fail(gen)
+  return ok
+ }
+
+ private fun fail(gen: Long) = set(gen) { it.copy(counters = it.counters.copy(failures = it.counters.failures + 1)) }
+}

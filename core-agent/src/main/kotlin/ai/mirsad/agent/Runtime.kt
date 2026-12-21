@@ -43,9 +43,15 @@ data class AgentState(
  val busy get() = !terminal && phase != AgentPhase.IDLE
 }
 
+data class Settle(val elapsedMs: Long, val meanGapMs: Long?, val loading: Boolean, val quiet: Boolean)
+
 interface ScreenPort {
  suspend fun observe(): ScreenState?
  fun unlocked(): Boolean
+ /** ينتظر حتى تهدأ الشاشة (لا أحداث تغيير خلال نافذة السكون) أو ينتهي الحد الأقصى. */
+ suspend fun settle(quietMs: Long, maxMs: Long): Settle { kotlinx.coroutines.delay(quietMs); return Settle(quietMs, null, false, true) }
+ /** هل الشبكة متاحة الآن؛ المهمات الطويلة تتوقف مؤقتاً عند انقطاعها. */
+ fun online(): Boolean = true
 }
 
 interface ActionPort {
@@ -83,6 +89,7 @@ class AgentRuntime(
  private val approvals: ApprovalPort,
  private val clock: () -> Long = System::currentTimeMillis,
  private val config: RuntimeConfig = RuntimeConfig(),
+ val pacer: Pacer = Pacer(),
 ) {
  private val _state = MutableStateFlow(AgentState())
  val state: StateFlow<AgentState> = _state
@@ -163,8 +170,8 @@ class AgentRuntime(
     stepLoop@ while (true) {
      alive(gen, deadline)
      set(gen) { it.copy(phase = AgentPhase.OBSERVING, stepIndex = i, message = spec.id) }
-     val before = screen.observe()
-     val (target, second) = resolveTargets(step.action, before)
+     var before = screen.observe()
+     var (target, second) = resolveTargets(step.action, before)
      val missing = DecisionEngine.needsTarget(step.action) && step.action !is AgentAction.WaitFor && target == null
      val wait = step.action as? AgentAction.WaitFor
      if (wait != null) {
@@ -211,6 +218,10 @@ class AgentRuntime(
        approval = "GRANTED"; set(gen) { it.copy(approvals = it.approvals + 1) }
       }
       is GateDecision.Allow -> Unit
+     }
+     // بعد انتظار الموافقة قد تكون الشاشة تغيّرت؛ نعيد تحديد الهدف من لقطة جديدة قبل النقر
+     if (approval != null && DecisionEngine.needsTarget(step.action)) {
+      screen.observe()?.let { fresh -> val (t2, s2) = resolveTargets(step.action, fresh); if (t2 != null) { before = fresh; target = t2; second = s2 } }
      }
      set(gen) { it.copy(phase = AgentPhase.EXECUTING) }
      attempts++
@@ -302,14 +313,18 @@ class AgentRuntime(
  private suspend fun awaitVerdict(gen: Long, deadline: Long, step: PlannedStep, before: ScreenState?, timeout: Long): Pair<Verdict, ScreenState?> {
   val end = clock() + timeout.coerceIn(1000, 15_000)
   var last: ScreenState? = before
-  delay(config.settleMs)
+  val kind = ToolRegistry.of(step.action).id
+  val st = screen.settle(pacer.quietWindow(), pacer.deadline(kind, false))
+  pacer.record(kind, st.elapsedMs, st.meanGapMs)
+  // مؤشر تحميل ظاهر يعني شبكة بطيئة: نمنح الشاشة وقتاً أطول قبل الحكم
+  val end2 = if (st.loading) maxOf(end, clock() + pacer.deadline(kind, true)) else end
   while (true) {
    alive(gen, deadline)
    last = screen.observe() ?: last
    val v = DecisionEngine.verify(step.expect, before, last, actions::packagesFor)
    if (v == Verdict.PASS) return v to last
-   if (clock() >= end) return (if (v == Verdict.UNKNOWN) Verdict.UNKNOWN else Verdict.FAIL) to last
-   delay(config.pollMs)
+   if (clock() >= end2) return (if (v == Verdict.UNKNOWN) Verdict.UNKNOWN else Verdict.FAIL) to last
+   delay(minOf(config.pollMs, pacer.quietWindow()))
   }
  }
 }

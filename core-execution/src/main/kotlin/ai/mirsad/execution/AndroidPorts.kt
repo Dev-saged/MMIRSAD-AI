@@ -29,6 +29,29 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class AndroidScreen(private val context: Context, private val vision: (suspend (ScreenState) -> List<ai.mirsad.tools.UiElement>)? = null) : ScreenPort {
+ override suspend fun settle(quietMs: Long, maxMs: Long): ai.mirsad.agent.Settle {
+  val start = android.os.SystemClock.uptimeMillis()
+  var last = AccessibilityHub.lastChangeAt
+  var changes = 0; var firstChange = 0L
+  while (true) {
+   kotlinx.coroutines.delay(50)
+   val now = android.os.SystemClock.uptimeMillis()
+   val seen = AccessibilityHub.lastChangeAt
+   if (seen != last) { if (changes == 0) firstChange = seen; changes++; last = seen }
+   val quiet = now - maxOf(seen, start) >= quietMs
+   if (quiet || now - start >= maxMs) {
+    val loading = (runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull() ?: AccessibilityHub.lastSnapshot?.state)?.elements?.any { e -> e.className?.contains("ProgressBar") == true } == true
+    val gap = if (changes > 1) (last - firstChange) / (changes - 1) else null
+    return ai.mirsad.agent.Settle(now - start, gap, loading, quiet)
+   }
+  }
+ }
+
+ override fun online(): Boolean = runCatching {
+  val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+  cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+ }.getOrDefault(true)
+
  override suspend fun observe(): ScreenState? = withContext(Dispatchers.Default) {
   val st = runCatching { AccessibilityHub.service.value?.snapshot()?.state }.getOrNull() ?: return@withContext null
   // حين تكشف شجرة الوصول أقل من ثلاثة عناصر مسماة، نقرأ صورة الشاشة محلياً

@@ -59,7 +59,7 @@ object NodeMapper {
    val rid = n.viewIdResourceName.orEmpty()
    val flags = NodeFlags(n.isEditable, n.isClickable, n.isCheckable, hint, desc, rid)
    val role = roleOf(n.className?.toString().orEmpty(), flags)
-   val useful = text.isNotBlank() || desc.isNotBlank() || hint.isNotBlank() || n.isClickable || n.isEditable || n.isScrollable || n.isCheckable || password
+   val useful = text.isNotBlank() || desc.isNotBlank() || hint.isNotBlank() || n.isClickable || n.isEditable || n.isScrollable || n.isCheckable || password || n.className?.contains("ProgressBar") == true
    var myId: Int? = parent
    if (useful && rect.width() > 0 && rect.height() > 0) {
     val id = elements.size + 1

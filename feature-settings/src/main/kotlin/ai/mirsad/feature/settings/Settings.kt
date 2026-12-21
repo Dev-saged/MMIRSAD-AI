@@ -153,6 +153,8 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
     item {
      SectionCard(t("قبل التنفيذ", "Before running"), MirsadIcons.Hand) {
       ToggleRow(t("المعاينة أولاً", "Preview first"), t("يعرض الخطة ويطلب تأكيدك قبل أي نقرة. أوقفه ليبدأ فوراً، وتبقى الخطوات الحساسة بموافقتك.", "Shows the plan and asks before any tap. Turn off to start immediately; sensitive steps still ask."), s.dryRunFirst) { v -> onChange { it.copy(dryRunFirst = v) } }
+      ToggleRow(t("الثقة الكاملة", "Full trust"), t("ينفّذ كل الخطوات دون أن يسألك، حتى الإرسال والنشر. يبقى ممنوعاً دائماً: الدفع، الحذف، تسجيل الخروج، التثبيت، الحظر، وكلمات المرور. كل خطوة تُسجَّل في مركز الأمان.",
+       "Runs every step without asking, even sending and posting. Always blocked: paying, deleting, logging out, installing, blocking, and passwords. Every step is logged in the security center."), s.trustAll) { v -> onChange { it.copy(trustAll = v) } }
      }
     }
    }

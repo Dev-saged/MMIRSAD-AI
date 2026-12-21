@@ -77,6 +77,8 @@ data class HomeActions(
  val onResume: () -> Unit = {},
  val onSaveSkill: () -> Unit = {},
  val onUpdate: () -> Unit = {},
+ val onMission: () -> Unit = {},
+ val missionLive: String? = null,
 )
 
 @Composable
@@ -102,6 +104,16 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
      Text(msg, Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
      state.updateAction?.let { TextButton(onClick = actions.onUpdate, modifier = Modifier.heightIn(min = 48.dp)) { Text(it) } }
     }
+   }
+  }
+  Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant, onClick = actions.onMission, modifier = Modifier.fillMaxWidth()) {
+   Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Icon(MirsadIcons.Bolt, null, tint = MaterialTheme.colorScheme.primary)
+    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+     Text(actions.missionLive ?: t("مهمة مستمرة", "Ongoing mission"), style = MaterialTheme.typography.titleSmall)
+     Text(if (actions.missionLive != null) t("تعمل الآن · اضغط للمتابعة", "Running now · tap to follow") else t("يعمل لساعات: يرد ويبحث ويتواصل حتى تضغط إيقاف", "Works for hours: replies, searches and reaches out until you stop"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Icon(MirsadIcons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
    }
   }
 
