@@ -1,0 +1,72 @@
+package ai.mirsad.agent
+
+import ai.mirsad.common.TextSafety
+import ai.mirsad.planner.Apps
+import ai.mirsad.planner.RulePlanner
+import ai.mirsad.tools.AgentAction
+import ai.mirsad.tools.PlanSource
+import ai.mirsad.tools.PlannedStep
+import ai.mirsad.tools.Risk
+import ai.mirsad.tools.ScreenState
+import ai.mirsad.tools.ToolRegistry
+import ai.mirsad.tools.UiElement
+
+/** سياق القرار الأمني لخطوة واحدة. */
+data class GateContext(
+ val unlocked: Boolean,
+ val source: PlanSource,
+ val userCommand: String,
+ val scope: String?,
+ val screen: ScreenState?,
+ val target: UiElement?,
+ val directMode: Boolean,
+ val selfPackage: String = "ai.mirsad",
+)
+
+sealed interface GateDecision {
+ data class Allow(val risk: Risk) : GateDecision
+ data class NeedsApproval(val risk: Risk, val reason: String) : GateDecision
+ data class Deny(val reason: String) : GateDecision
+}
+
+/**
+ * بوابة الأمان المركزية: كل خطوة من القواعد أو النموذج المحلي أو السحابي أو المهارات تمر من هنا.
+ * لا يوجد مسار تنفيذ يتجاوزها.
+ */
+object SecurityGate {
+ private val blockedPackages = setOf("com.android.packageinstaller", "com.google.android.packageinstaller", "com.android.vending.billing")
+ private val sensitiveFieldWords = listOf("password", "passcode", "pin", "otp", "cvv", "كلمه السر", "كلمه المرور", "رمز التحقق", "الرمز السري", "رقم البطاقه")
+ private val composerHints = listOf("message", "رساله", "اكتب رساله", "type a message", "reply", "رد", "comment", "تعليق", "tweet", "post", "منشور")
+
+ fun evaluate(step: PlannedStep, ctx: GateContext): GateDecision {
+  val a = step.action
+  if (!ctx.unlocked) return GateDecision.Deny("device locked")
+  val spec = ToolRegistry.of(a)
+  // التنفيذ داخل نطاق تطبيق محدد فقط عند تفعيل وضع النطاق
+  if (ctx.scope != null && ctx.screen != null && a !is AgentAction.OpenApp && a !is AgentAction.Done && a !is AgentAction.ReadScreen) {
+   val pkg = ctx.screen.pkg
+   val scopePkgs = Apps.find(ctx.scope)?.packages ?: listOf(ctx.scope)
+   if (pkg !in scopePkgs && pkg != ctx.selfPackage) return GateDecision.Deny("outside app scope")
+  }
+  if (a is AgentAction.OpenApp && Apps.find(a.app)?.packages.orEmpty().any { it in blockedPackages }) return GateDecision.Deny("blocked app")
+  val target = ctx.target
+  if (target != null) {
+   if (target.password) return GateDecision.Deny("password field")
+   val hay = TextSafety.normalizeArabic(listOf(target.text, target.desc, target.hint, target.resourceId.orEmpty()).joinToString(" "))
+   if (a is AgentAction.TypeText && sensitiveFieldWords.any { hay.contains(TextSafety.normalizeArabic(it)) }) return GateDecision.Deny("sensitive field")
+  }
+  var risk = maxOf(step.risk, spec.baseRisk)
+  val label = target?.label ?: when (a) { is AgentAction.Tap -> a.target.text; is AgentAction.LongPress -> a.target.text; is AgentAction.DoubleTap -> a.target.text; else -> null }
+  if (label != null && (a is AgentAction.Tap || a is AgentAction.LongPress || a is AgentAction.DoubleTap) && RulePlanner.isSensitive(label)) risk = Risk.HIGH
+  if (a is AgentAction.TypeText) {
+   val hay = TextSafety.normalizeArabic(listOfNotNull(target?.hint, target?.desc, target?.resourceId).joinToString(" "))
+   if (a.submit && composerHints.any { hay.contains(TextSafety.normalizeArabic(it)) }) risk = Risk.HIGH
+   if (ctx.source != PlanSource.RULES && !TextSafety.normalizeArabic(ctx.userCommand).contains(TextSafety.normalizeArabic(a.text))) risk = Risk.HIGH
+  }
+  return when {
+   risk == Risk.HIGH -> GateDecision.NeedsApproval(risk, "irreversible or external action")
+   risk == Risk.MEDIUM && !ctx.directMode -> GateDecision.NeedsApproval(risk, "changes content")
+   else -> GateDecision.Allow(risk)
+  }
+ }
+}
