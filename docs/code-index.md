@@ -4,37 +4,37 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 201 ملفاً · 21547 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Home.kt 247 · Agent.kt 244 · AndroidPorts.kt 242
+> 201 ملفاً · 21944 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 316 · Home.kt 247 · AndroidPorts.kt 245 · Agent.kt 244
 
 ### ./
 - ACCEPTANCE.md (22)
-- ACCESSIBILITY.md (4)
-- ACTION_EXECUTOR.md (6)
-- AGENT_ENGINE.md (6)
-- API_PROVIDERS.md (6)
-- ARCHITECTURE.md (8)
-- BUILD.md (23)
-- CHANGELOG.md (12)
+- ACCESSIBILITY.md (7)
+- ACTION_EXECUTOR.md (12)
+- AGENT_ENGINE.md (13)
+- API_PROVIDERS.md (10)
+- ARCHITECTURE.md (33)
+- BUILD.md (9)
+- CHANGELOG.md (39)
 - CLAUDE.md (27)
 - CONTINUATION_STATUS.md (4)
-- FEATURES.md (4)
-- LOCAL_MODELS.md (6)
-- MCP_INTEGRATION.md (6)
-- MEMORY_SYSTEM.md (4)
-- PERFORMANCE.md (4)
-- PERMISSIONS.md (4)
-- PLANNER_ENGINE.md (6)
-- PRIVACY.md (8)
-- README.md (18)
-- ROADMAP.md (6)
-- SCREEN_OBSERVER.md (6)
-- SECURITY.md (8)
-- SECURITY_GATE.md (6)
-- TASK_LEARNING.md (4)
+- FEATURES.md (14)
+- LOCAL_MODELS.md (14)
+- MCP_INTEGRATION.md (9)
+- MEMORY_SYSTEM.md (7)
+- PERFORMANCE.md (9)
+- PERMISSIONS.md (13)
+- PLANNER_ENGINE.md (9)
+- PRIVACY.md (10)
+- README.md (21)
+- ROADMAP.md (12)
+- SCREEN_OBSERVER.md (8)
+- SECURITY.md (16)
+- SECURITY_GATE.md (18)
+- TASK_LEARNING.md (15)
 - TESTING.md (8)
-- VOICE_ENGINE.md (6)
-- WAKE_WORD.md (6)
+- VOICE_ENGINE.md (12)
+- WAKE_WORD.md (15)
 - build.gradle.kts (25)
 - settings.gradle.kts (16)
 - version.json (2)
@@ -48,13 +48,14 @@
 - AndroidManifest.xml (24)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (244): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
-- AiRoute.kt (156): AiRoute
+- AiRoute.kt (189): AiRoute
 - HomeRoute.kt (197): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
 - MainActivity.kt (27): MainActivity
+- McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
-- MirsadApp.kt (62): AppGraph, MirsadApp
+- MirsadApp.kt (63): AppGraph, MirsadApp
 - Planning.kt (107): PlanOutcome, PlanningService
 - Root.kt (144): Tab, MirsadRoot
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
@@ -84,10 +85,7 @@
 ### app/src/main/res/xml/
 - extraction.xml (2)
 ### app/src/test/java/ai/mirsad/
-- BoundaryTest.kt (8): BoundaryTest
 - StopWordsTest.kt (20): StopWordsTest
-### core/
-- build.gradle.kts (3)
 ### core-accessibility/
 - build.gradle.kts (8)
 ### core-accessibility/src/main/
@@ -105,10 +103,10 @@
 - build.gradle.kts (11)
 ### core-agent/src/main/kotlin/ai/mirsad/agent/
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
-- Describe.kt (69): Describe, DryRunReport, DryRun
+- Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
 - Resolver.kt (68): Resolver
-- Runtime.kt (303): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
+- Runtime.kt (316): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - DecisionTest.kt (22): DecisionTest
 - RuntimeTest.kt (162): RuntimeTest
@@ -136,7 +134,13 @@
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (242): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (245): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+### core-mcp/
+- build.gradle.kts (9)
+### core-mcp/src/main/kotlin/ai/mirsad/mcp/
+- Mcp.kt (131): McpServer, McpTool, McpClient
+### core-mcp/src/test/kotlin/ai/mirsad/mcp/
+- McpTest.kt (47): McpTest
 ### core-memory/
 - build.gradle.kts (16)
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
@@ -169,7 +173,7 @@
 ### core-planner/src/main/kotlin/ai/mirsad/planner/
 - Apps.kt (41): AppAlias, Apps
 - Demonstration.kt (79): Demonstration
-- ModelPlans.kt (120): ModelPlan, ParseResult, ActionParser, PromptBuilder
+- ModelPlans.kt (122): ModelPlan, ParseResult, ActionParser, PromptBuilder
 - RulePlanner.kt (211): Goal, Understanding, RulePlanner
 ### core-planner/src/test/kotlin/ai/mirsad/planner/
 - DemonstrationTest.kt (42): DemonstrationTest
@@ -178,19 +182,20 @@
 - build.gradle.kts (7)
 ### core-screen/src/main/kotlin/ai/mirsad/screen/
 - Capture.kt (22): Frames
-- NodeMapper.kt (98): Snapshot, NodeMapper, ChangeGate
+- NodeMapper.kt (116): Snapshot, NodeMapper, labelFields, ChangeGate
 ### core-screen/src/test/kotlin/ai/mirsad/screen/
 - ChangeGateTest.kt (20): ChangeGateTest
+- LabelFieldsTest.kt (20): LabelFieldsTest
 ### core-security/
 - build.gradle.kts (11)
 ### core-security/src/main/kotlin/ai/mirsad/security/
-- SecretBox.kt (75): SecretBox, Keys, TextSealer, SecretBox.asSealer
+- SecretBox.kt (76): SecretBox, Keys, TextSealer, SecretBox.asSealer
 ### core-tools/
 - build.gradle.kts (10)
 ### core-tools/src/main/kotlin/ai/mirsad/tools/
 - Demo.kt (10): DemoEvent
-- Model.kt (136): Role, Bounds, UiElement, ScreenState, Direction, Selector, AgentAction +5
-- Registry.kt (53): Capability, ToolSpec, ToolRegistry
+- Model.kt (137): Role, Bounds, UiElement, ScreenState, Direction, Selector, AgentAction +5
+- Registry.kt (54): Capability, ToolSpec, ToolRegistry
 ### core-tools/src/test/kotlin/ai/mirsad/tools/
 - ModelTest.kt (31): ModelTest
 ### core-ui/
@@ -208,15 +213,9 @@
 - Speech.kt (135): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, Speaker, WakeMatcher
 ### core-voice/src/test/kotlin/ai/mirsad/voice/
 - VoiceTest.kt (21): VoiceTest
-### core/src/main/kotlin/ai/mirsad/
-- Engine.kt (98): Target, Action, Planner, ContextCheck, Step, Evidence, Snapshot +4
-- Planning.kt (63): Mode, Route, ProviderRouter, Risk, Tool, Registry, Sequences +2
-### core/src/test/kotlin/ai/mirsad/
-- EngineTest.kt (29): EngineTest
-- PlanningTest.kt (31): PlanningTest
 ### docs/
 - MASTER_PROMPT.md (922)
-- repo-map.md (20)
+- repo-map.md (39)
 ### docs/evidence/
 - TEST-ai.mirsad.BoundaryTest.xml (9)
 - TEST-ai.mirsad.EngineTest.xml (24)
@@ -276,8 +275,9 @@
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
 - Onboarding.kt (190): OnboardingScreen
 ### feature-providers/
-- build.gradle.kts (14)
+- build.gradle.kts (15)
 ### feature-providers/src/main/kotlin/ai/mirsad/feature/providers/
+- Mcp.kt (88): McpUiState, McpActions, McpScreen
 - Providers.kt (163): statusChip, ProvidersScreen, ProviderEditScreen
 ### feature-screen-control/
 - build.gradle.kts (15)
