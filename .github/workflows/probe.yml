@@ -1,0 +1,51 @@
+name: Probe versions
+on:
+  push:
+    branches: ['probe/**']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          g(){ curl -sf "https://dl.google.com/android/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev' | tail -4 | tr '\n' ' '; echo " <= $1"; }
+          m(){ curl -sf "https://repo1.maven.org/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev|M[0-9]' | tail -5 | tr '\n' ' '; echo " <= $1"; }
+          p(){ curl -sf "https://plugins.gradle.org/m2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev' | tail -6 | tr '\n' ' '; echo " <= $1"; }
+          p com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin
+          m com/google/devtools/ksp/symbol-processing-api
+          g androidx/room/room-runtime
+          g androidx/room/room-compiler
+          m com/google/dagger/hilt-android
+          g androidx/hilt/hilt-navigation-compose
+          g androidx/work/work-runtime-ktx
+          g androidx/core/core-splashscreen
+          g androidx/core/core-ktx
+          g androidx/navigation/navigation-compose
+          g androidx/compose/compose-bom
+          g androidx/activity/activity-compose
+          g androidx/lifecycle/lifecycle-viewmodel-compose
+          g androidx/lifecycle/lifecycle-service
+          g androidx/datastore/datastore-preferences
+          g androidx/sqlite/sqlite-bundled
+          g androidx/test/ext/junit
+          g androidx/test/runner
+          g androidx/test/uiautomator/uiautomator
+          g androidx/compose/material/material-icons-core
+          g com/google/ai/edge/litertlm/litertlm-android
+          g com/android/tools/build/gradle
+          m org/jetbrains/kotlinx/kotlinx-serialization-json
+          m org/jetbrains/kotlinx/kotlinx-coroutines-android
+          m org/jetbrains/kotlin/plugin/serialization/org.jetbrains.kotlin.plugin.serialization.gradle.plugin
+          m com/k2fsa/sherpa/onnx/sherpa-onnx
+          m com/squareup/okhttp3/okhttp
+          m com/squareup/retrofit2/retrofit
+          m org/robolectric/robolectric
+          curl -sf https://jitpack.io/api/builds/com.github.adaptech-cz/Tesseract4Android/latestOk || true; echo
+          curl -sf https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | grep -E '"tag_name"|android.*\.aar"' | head -6
+          curl -sf https://api.github.com/repos/adaptech-cz/Tesseract4Android/releases/latest | grep tag_name
+          curl -sfI https://huggingface.co/api/models/litert-community/Qwen2.5-0.5B-Instruct | head -1
+          curl -sf https://huggingface.co/api/models/litert-community/Qwen2.5-0.5B-Instruct | grep -o '"rfilename":"[^"]*"' | head
+          curl -sf https://huggingface.co/api/models/litert-community/Qwen2.5-1.5B-Instruct | grep -o '"rfilename":"[^"]*"' | head
+          curl -sf "https://huggingface.co/api/models?author=litert-community&search=litertlm&limit=40" | grep -o '"id":"[^"]*"' | head -40
+          curl -sf "https://huggingface.co/api/models?author=csukuangfj&search=sherpa-onnx-whisper&limit=20" | grep -o '"id":"[^"]*"' | head -20
