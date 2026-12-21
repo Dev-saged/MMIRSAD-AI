@@ -36,6 +36,9 @@ data class AppSettings(
  val dryRunFirst: Boolean = true,
  val wakeEnabled: Boolean = false,
  val voiceLog: Boolean = false,
+ val localModel: String = "",
+ val shareScreenWithCloud: Boolean = false,
+ val migrated: Boolean = false,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -62,6 +65,9 @@ class SettingsStore(context: Context) {
   val dry = booleanPreferencesKey("dry_run_first")
   val wakeOn = booleanPreferencesKey("wake_enabled")
   val voiceLog = booleanPreferencesKey("voice_log")
+  val localModel = stringPreferencesKey("local_model")
+  val shareScreen = booleanPreferencesKey("share_screen_cloud")
+  val migrated = booleanPreferencesKey("migrated_v02")
  }
 
  private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =
@@ -88,6 +94,9 @@ class SettingsStore(context: Context) {
    dryRunFirst = p[K.dry] ?: d.dryRunFirst,
    wakeEnabled = p[K.wakeOn] ?: d.wakeEnabled,
    voiceLog = p[K.voiceLog] ?: d.voiceLog,
+   localModel = p[K.localModel] ?: d.localModel,
+   shareScreenWithCloud = p[K.shareScreen] ?: d.shareScreenWithCloud,
+   migrated = p[K.migrated] ?: d.migrated,
   )
  }
 
@@ -102,6 +111,7 @@ class SettingsStore(context: Context) {
     disabledMemory = p[K.disabled] ?: emptySet(), lowMemory = p.enum(K.low, LowMemory.AUTO),
     wifiOnlyDownloads = p[K.wifi] ?: true, reduceMotion = p[K.motion] ?: false,
     dryRunFirst = p[K.dry] ?: true, wakeEnabled = p[K.wakeOn] ?: false, voiceLog = p[K.voiceLog] ?: false,
+    localModel = p[K.localModel] ?: "", shareScreenWithCloud = p[K.shareScreen] ?: false, migrated = p[K.migrated] ?: false,
    )
    val n = SettingsRules.sanitize(change(cur))
    p[K.onboarded] = n.onboarded; p[K.arabic] = n.arabic; p[K.name] = n.assistantName; p[K.wake] = n.wakePhrase
@@ -110,6 +120,7 @@ class SettingsStore(context: Context) {
    p[K.retention] = n.retentionDays; p[K.disabled] = n.disabledMemory; p[K.low] = n.lowMemory.name
    p[K.wifi] = n.wifiOnlyDownloads; p[K.motion] = n.reduceMotion; p[K.dry] = n.dryRunFirst
    p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
+   p[K.localModel] = n.localModel; p[K.shareScreen] = n.shareScreenWithCloud; p[K.migrated] = n.migrated
   }
  }
 }

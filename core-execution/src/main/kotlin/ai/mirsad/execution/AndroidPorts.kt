@@ -105,11 +105,26 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
   }
  }
 
+ /** العقدة الحية للعنصر: من آخر لقطة إن بقيت صالحة، وإلا يُبحث عنها من جديد بالموضع والنوع. */
  private fun node(e: UiElement?): AccessibilityNodeInfo? {
   e ?: return null
-  val n = AccessibilityHub.lastSnapshot?.node(e.id) ?: return null
-  return n.takeIf { runCatching { it.refresh() }.getOrDefault(false) }
+  AccessibilityHub.lastSnapshot?.node(e.id)?.let { n -> if (runCatching { n.refresh() }.getOrDefault(false)) return n }
+  val root = AccessibilityHub.service.value?.rootInActiveWindow ?: return null
+  val rect = android.graphics.Rect()
+  val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+  var seen = 0
+  while (queue.isNotEmpty() && seen++ < 600) {
+   val n = queue.removeFirst()
+   n.getBoundsInScreen(rect)
+   if (rect.left == e.bounds.left && rect.top == e.bounds.top && rect.right == e.bounds.right && rect.bottom == e.bounds.bottom &&
+    n.isEditable == e.editable && n.isClickable == e.clickable) return n
+   for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
+  }
+  return null
  }
+
+ private fun focusedInput(): AccessibilityNodeInfo? =
+  AccessibilityHub.service.value?.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && !it.isPassword }
 
  private fun clickableAncestor(n: AccessibilityNodeInfo, long: Boolean): AccessibilityNodeInfo? {
   var cur: AccessibilityNodeInfo? = n
@@ -137,16 +152,26 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
  }
 
  private suspend fun type(e: UiElement?, text: String, submit: Boolean): Boolean {
-  val n = node(e) ?: return false
-  if (n.isPassword || !n.isEditable) return false
-  AccessibilityHub.expectEvents(2500)
-  if (!n.isFocused) { n.performAction(AccessibilityNodeInfo.ACTION_CLICK); n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); delay(150) }
+  val n = node(e)
+  if (n != null && (n.isPassword || !n.isEditable)) return false
+  if (e == null || e.password) return false
+  AccessibilityHub.expectEvents(3000)
   val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-  if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+  var done = n?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+  if (!done) {
+   // بعض الواجهات تتطلب التركيز أولاً: نقر على الحقل ثم الكتابة في الحقل المركّز
+   if (n?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
+    val s = AccessibilityHub.service.value ?: return false
+    s.gesture(Path().apply { moveTo(e.bounds.centerX.toFloat(), e.bounds.centerY.toFloat()) }, 60)
+   }
+   delay(250)
+   val f = focusedInput() ?: node(e)
+   done = f?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+  }
+  if (!done) return false
   if (submit && android.os.Build.VERSION.SDK_INT >= 30) {
-   delay(120)
-   n.refresh()
-   n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+   delay(150)
+   (focusedInput() ?: node(e))?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
   }
   return true
  }

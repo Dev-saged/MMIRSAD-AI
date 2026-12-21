@@ -24,6 +24,12 @@ class AppGraph(val app: Application) {
  val memory by lazy { MemoryRepository(db.memories(), SecretBox(Keys.MEMORY).asSealer(), disabled = { settings.settings.first().disabledMemory }) }
  val security by lazy { SecurityLog(db.security()) }
  val agent by lazy { AgentController(app, this) }
+ val providers by lazy { ai.mirsad.memory.ProviderStore(db.providers(), SecretBox(Keys.PROVIDERS).asSealer()) }
+ val models by lazy { ai.mirsad.models.ModelStore(app, db.models()) }
+ val engine by lazy { ai.mirsad.models.LocalEngine(app, scope) }
+ val chat by lazy { ai.mirsad.ai.ChatClient() }
+ val tester by lazy { ai.mirsad.ai.ProviderTester(chat) }
+ val planner by lazy { PlanningService(this) }
 
  fun applyRetention() = scope.launch {
   runCatching { history.applyRetention(settings.settings.first().retentionDays) }
@@ -31,6 +37,11 @@ class AppGraph(val app: Application) {
 }
 
 class MirsadApp : Application() {
+ override fun onTrimMemory(level: Int) {
+  super.onTrimMemory(level)
+  if (level >= TRIM_MEMORY_RUNNING_LOW) graph.engine.onMemoryPressure()
+ }
+
  lateinit var graph: AppGraph
   private set
 
@@ -38,5 +49,6 @@ class MirsadApp : Application() {
   super.onCreate()
   graph = AppGraph(this)
   graph.applyRetention()
+  graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
  }
 }

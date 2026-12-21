@@ -53,6 +53,7 @@ interface ProviderDao {
  @Upsert suspend fun upsert(provider: ProviderEntity)
  @Query("UPDATE providers SET lastStatus = :status, lastLatencyMs = :latency, lastCheckedAt = :at, capabilitiesJson = :caps WHERE id = :id")
  suspend fun status(id: String, status: String, latency: Long?, at: Long, caps: String?)
+ @Query("UPDATE providers SET sealedKeys = :keys, keyCount = :count WHERE id = :id") suspend fun keys(id: String, keys: String?, count: Int)
  @Query("DELETE FROM providers WHERE id = :id") suspend fun delete(id: String)
 }
 

@@ -104,7 +104,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
        LegacySkills(activity, s.arabic, command) { text -> graph.agent.preview(text, "skill"); tab = Tab.HOME }
       }
      }
-     Tab.AI -> AiRoute(s, command) { text -> graph.agent.preview(text, "provider"); tab = Tab.HOME }
+     Tab.AI -> AiRoute(graph, s, update)
      Tab.SETTINGS -> when (settingsPage) {
       SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { page = it }, onClearMemory = { scope.launch { graph.memory.clear() } }) {
        runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) }

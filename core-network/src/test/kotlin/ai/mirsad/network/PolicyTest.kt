@@ -1,0 +1,22 @@
+package ai.mirsad.network
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PolicyTest {
+ @Test fun httpsRequired() {
+  assertNotNull(EndpointPolicy.validate("https://api.openai.com/v1", Connection.HTTPS))
+  assertNull(EndpointPolicy.validate("http://api.openai.com/v1", Connection.HTTPS))
+  assertNull(EndpointPolicy.validate("http://example.org", Connection.LAN))
+ }
+ @Test fun lanOnlyPrivate() {
+  for (u in listOf("http://192.168.1.10:11434/v1", "http://10.0.0.5:1234", "http://localhost:1234/v1", "http://pc.local:11434")) assertNotNull(u, EndpointPolicy.validate(u, Connection.LAN))
+  assertNull(EndpointPolicy.validate("http://172.32.0.1", Connection.LAN))
+ }
+ @Test fun noCredentialsOrQuery() {
+  for (u in listOf("https://user:pw@example.org", "https://example.org/?k=1", "https://example.org/#x")) assertNull(u, EndpointPolicy.validate(u, Connection.HTTPS))
+ }
+ @Test fun keysAndModels() {
+  assertTrue(EndpointPolicy.validKey("sk-abc_123")); assertFalse(EndpointPolicy.validKey("a b")); assertFalse(EndpointPolicy.validModel("gpt 4"))
+ }
+}

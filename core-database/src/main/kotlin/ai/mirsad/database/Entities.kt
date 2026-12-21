@@ -86,6 +86,7 @@ data class ProviderEntity(
  val lastLatencyMs: Long? = null,
  val lastCheckedAt: Long? = null,
  val capabilitiesJson: String? = null,
+ val sealedKeys: String? = null,
 )
 
 @Entity(tableName = "local_models")

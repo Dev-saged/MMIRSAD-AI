@@ -1,0 +1,62 @@
+package ai.mirsad.models
+
+/** ملف ضمن حزمة نموذج، بحجم وبصمة SHA-256 معروفين مسبقاً. */
+data class ModelFile(val name: String, val url: String, val size: Long, val sha256: String)
+
+enum class ModelKind { LLM, STT, VAD }
+
+/** نموذج قابل للتنزيل: لا يُضمَّن أي نموذج داخل APK. */
+data class CatalogModel(
+ val id: String,
+ val kind: ModelKind,
+ val name: String,
+ val license: String,
+ val files: List<ModelFile>,
+ val minRamMb: Int,
+ val note: String,
+) {
+ val size get() = files.sumOf { it.size }
+}
+
+object ModelCatalog {
+ private const val HF = "https://huggingface.co"
+ val models = listOf(
+  CatalogModel(
+   "qwen2.5-1.5b-q8", ModelKind.LLM, "Qwen2.5 1.5B Instruct · q8", "Apache-2.0",
+   listOf(ModelFile("model.litertlm", "$HF/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm", 1_597_922_856, "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e")),
+   minRamMb = 5500, note = "Multilingual incl. Arabic; best balance for 6GB+ phones.",
+  ),
+  CatalogModel(
+   "deepseek-r1-qwen-1.5b-q8", ModelKind.LLM, "DeepSeek-R1 Distill Qwen 1.5B · q8", "MIT",
+   listOf(ModelFile("model.litertlm", "$HF/litert-community/DeepSeek-R1-Distill-Qwen-1.5B/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm", 1_833_451_520, "69b35f01759eed765641ab4af589bbe98131fd2825662a086d9037409b8c1295")),
+   minRamMb = 6000, note = "Reasoning model; slower, more careful plans.",
+  ),
+  CatalogModel(
+   "whisper-tiny-int8", ModelKind.STT, "Whisper tiny · int8 (sherpa-onnx)", "MIT",
+   listOf(
+    ModelFile("tiny-encoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-encoder.int8.onnx", 12_937_772, "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434"),
+    ModelFile("tiny-decoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-decoder.int8.onnx", 89_855_401, "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925"),
+   ),
+   minRamMb = 3000, note = "Offline multilingual speech recognition for any Android version.",
+  ),
+  CatalogModel(
+   "whisper-base-int8", ModelKind.STT, "Whisper base · int8 (sherpa-onnx)", "MIT",
+   listOf(
+    ModelFile("base-encoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-encoder.int8.onnx", 29_120_534, "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"),
+    ModelFile("base-decoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-decoder.int8.onnx", 130_672_026, "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"),
+   ),
+   minRamMb = 4000, note = "More accurate Arabic recognition than tiny.",
+  ),
+ )
+ fun byId(id: String) = models.firstOrNull { it.id == id }
+}
+
+/** حدود الذاكرة: لا تحميل إذا لم تكفِ الذاكرة الحرة، وحد أقصى 3GB لأي نموذج محلي. */
+object Limits {
+ const val MiB = 1_048_576L
+ const val MAX_MODEL = 3_072L * MiB
+ const val HEADROOM = 640L * MiB
+ fun fits(bytes: Long, availableRam: Long, lowRamDevice: Boolean): Boolean =
+  bytes in 1..MAX_MODEL && availableRam > bytes + HEADROOM && (!lowRamDevice || bytes <= 700L * MiB)
+ fun sha256Hex(s: String) = s.matches(Regex("[a-fA-F0-9]{64}"))
+}

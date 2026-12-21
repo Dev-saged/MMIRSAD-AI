@@ -58,6 +58,7 @@ fun SettingsScreen(
     AiMode.HYBRID -> t("المحلي أولاً، ثم مزودك عند الحاجة بعد موافقتك.", "Local first, then your provider when needed after you approve.")
     AiMode.CLOUD -> t("كل التخطيط عبر مزودك المفضل.", "All planning goes through your preferred provider.")
    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+   if (s.aiMode != AiMode.LOCAL) ToggleRow(t("مشاركة عناصر الشاشة مع المزود", "Share screen elements with provider"), t("يرسل نصوص الشاشة الظاهرة (بدون كلمات المرور) لتحسين التخطيط. معطّل افتراضياً.", "Sends visible screen text (no passwords) for better planning. Off by default."), s.shareScreenWithCloud) { v -> onChange { it.copy(shareScreenWithCloud = v) } }
    ToggleRow(t("المعاينة قبل التنفيذ", "Preview before running"), t("يعرض الخطة كاملة ويطلب تأكيدك أولاً", "Shows the full plan and asks you first"), s.dryRunFirst) { v -> onChange { it.copy(dryRunFirst = v) } }
    ToggleRow(t("سجل المهام", "Task history"), t("مشفر على الهاتف", "Encrypted on device"), s.historyEnabled) { v -> onChange { it.copy(historyEnabled = v) } }
    Text(t("مدة الاحتفاظ", "Retention") + ": " + ltr("${s.retentionDays}") + t(" يوماً", " days"), style = MaterialTheme.typography.titleSmall)

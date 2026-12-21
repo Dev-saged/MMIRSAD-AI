@@ -9,8 +9,8 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 6
-  versionName = "0.5.0"
+  versionCode = 7
+  versionName = "0.6.0"
  }
  buildFeatures { compose = true }
  compileOptions {
@@ -44,9 +44,11 @@ dependencies {
  implementation(project(":core-agent"))
  implementation(project(":core-execution"))
  implementation(project(":core-accessibility"))
- implementation(libs.litertlm)
- implementation(libs.retrofit)
- implementation(libs.okhttp)
+ implementation(project(":core-network"))
+ implementation(project(":core-ai"))
+ implementation(project(":core-models"))
+ implementation(project(":feature-providers"))
+ implementation(project(":feature-models"))
  implementation(libs.activity.compose)
  implementation(libs.lifecycle.viewmodel.compose)
  implementation(libs.lifecycle.runtime.compose)

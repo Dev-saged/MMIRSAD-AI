@@ -12,3 +12,4 @@ dependencies {
  testImplementation(libs.junit)
  testImplementation(libs.coroutines.test)
 }
+dependencies { api(project(":core-ai")) }

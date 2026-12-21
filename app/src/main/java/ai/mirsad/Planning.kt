@@ -1,0 +1,103 @@
+package ai.mirsad
+
+import ai.mirsad.agent.ReplanPort
+import ai.mirsad.ai.ModelPlanner
+import ai.mirsad.ai.ProviderConfig
+import ai.mirsad.ai.ProviderException
+import ai.mirsad.ai.Router
+import ai.mirsad.ai.Usage
+import ai.mirsad.ai.planOrNull
+import ai.mirsad.common.ErrorCode
+import ai.mirsad.common.ErrorText
+import ai.mirsad.memory.AiMode
+import ai.mirsad.memory.AppSettings
+import ai.mirsad.memory.LowMemory
+import ai.mirsad.memory.MemoryType
+import ai.mirsad.models.ModelFiles
+import ai.mirsad.planner.ParseResult
+import ai.mirsad.planner.RulePlanner
+import ai.mirsad.tools.Plan
+import ai.mirsad.tools.PlanSource
+import ai.mirsad.tools.ScreenState
+import android.app.ActivityManager
+import kotlinx.coroutines.flow.first
+import java.io.File
+
+data class PlanOutcome(val plan: Plan?, val reason: String?)
+
+/**
+ * التخطيط حسب الوضع: القواعد المحلية أولاً دائماً، ثم النموذج المحلي، ثم المزود السحابي فقط إذا سمح الوضع.
+ * في «محلي فقط» لا يغادر أي شيء الهاتف ولا تحويل للسحابة عند الفشل.
+ */
+class PlanningService(private val graph: AppGraph) {
+ fun localPath(s: AppSettings): String? {
+  val ctx = graph.app
+  val f = when {
+   s.localModel.isBlank() -> null
+   s.localModel == "imported" -> File(ctx.noBackupFilesDir, "models/imported/model.litertlm")
+   else -> ModelFiles.file(ctx, s.localModel, "model.litertlm")
+  }
+  return f?.takeIf { it.isFile }?.path
+ }
+
+ private fun prepareEngine(s: AppSettings): Boolean {
+  val path = localPath(s) ?: return false
+  val lowRam = graph.app.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+  graph.engine.activePath = path
+  graph.engine.lowMemory = s.lowMemory == LowMemory.ON || (s.lowMemory == LowMemory.AUTO && lowRam)
+  return true
+ }
+
+ private suspend fun memoryHints(text: String): List<String> = runCatching {
+  val useful = setOf(MemoryType.PREFERENCE, MemoryType.FAVORITE_APP, MemoryType.PROCEDURE, MemoryType.ROUTINE, MemoryType.FACT)
+  graph.memory.items.first().filter { it.type in useful }.take(8).onEach { graph.memory.markUsed(it.id, "planning: " + text.take(80)) }.map { "${it.label}: ${it.value}" }
+ }.getOrDefault(emptyList())
+
+ private suspend fun <T> withKeys(cfg: ProviderConfig, block: suspend (String?) -> T): T {
+  val keys = graph.providers.keys(cfg.id)
+  if (keys.isEmpty()) return if (cfg.kind.needsKey) throw ProviderException(ErrorCode.AUTH, beforeResponse = true) else block(null)
+  var last: Throwable = ProviderException(ErrorCode.AUTH)
+  for (k in keys) {
+   try { return block(k) } catch (e: ProviderException) { last = e; if (e.code != ErrorCode.AUTH) throw e }
+  }
+  throw last
+ }
+
+ suspend fun plan(text: String, screen: ScreenState?, allowRules: Boolean = true): PlanOutcome {
+  if (allowRules) RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
+  val s = graph.settings.settings.first()
+  val memory = memoryHints(text)
+  if (s.aiMode != AiMode.CLOUD && prepareEngine(s)) {
+   val r = runCatching { ModelPlanner(graph.engine, PlanSource.LOCAL_MODEL).plan(text, screen, memory, s.arabic) }
+   if (r.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw r.exceptionOrNull()!!
+   r.getOrNull()?.planOrNull()?.let { return PlanOutcome(it, null) }
+   if (s.aiMode == AiMode.LOCAL) return PlanOutcome(null, if (s.arabic) "النموذج المحلي لم يستطع التخطيط لهذا الأمر." else "The local model could not plan this command.")
+  }
+  if (s.aiMode == AiMode.LOCAL) return PlanOutcome(null, if (s.arabic) "في وضع «محلي فقط» أفهم الأوامر المعروفة. فعّل نموذجاً محلياً من تبويب الذكاء لفهم أوسع." else "In Local-only mode I understand known commands. Activate a local model in the AI tab for broader understanding.")
+  val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
+  if (candidates.isEmpty()) return PlanOutcome(null, if (s.arabic) "لا يوجد مزود مفعّل للتخطيط. أضف مزوداً من تبويب الذكاء." else "No provider is enabled for planning. Add one in the AI tab.")
+  val shared = if (s.shareScreenWithCloud) screen else null
+  return try {
+   val (_, result) = Router.firstSuccess(candidates) { cfg ->
+    withKeys(cfg) { key -> ModelPlanner({ sys, user -> graph.chat.complete(cfg, key, sys, user).text }, PlanSource.CLOUD_MODEL).plan(text, shared, memory, s.arabic) }
+   }
+   result.planOrNull()?.let { PlanOutcome(it, null) } ?: PlanOutcome(null, (if (s.arabic) "رُفض رد المزود لأنه خارج الأفعال المسموحة: " else "Provider reply rejected (outside allowed actions): ") + (result as ParseResult.Rejected).reason)
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (e: ProviderException) {
+   PlanOutcome(null, ErrorText.of(e.code, s.arabic))
+  } catch (e: Exception) {
+   PlanOutcome(null, ErrorText.of(ErrorCode.UNKNOWN, s.arabic))
+  }
+ }
+
+ /** إعادة التخطيط بعد فشل خطوة، بالشاشة الحالية وضمن حدود الوضع. */
+ fun replanner(): ReplanPort = ReplanPort { goal, failed, screen ->
+  plan("$goal", screen, allowRules = false).plan
+ }
+
+ suspend fun modelsAllowed(): Boolean {
+  val s = graph.settings.settings.first()
+  return s.aiMode != AiMode.LOCAL || localPath(s) != null
+ }
+}

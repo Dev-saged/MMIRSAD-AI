@@ -85,14 +85,16 @@ class AgentController(private val app: Application, private val graph: AppGraph)
   }
  }
 
- /** يحوّل الأمر إلى خطة: القواعد المحلية أولاً، ثم المهارات المحفوظة. */
- fun plan(text: String): Plan? = RulePlanner.plan(text)
+ val planning = MutableStateFlow(false)
+ val planNote = MutableStateFlow<String?>(null)
 
- fun preview(text: String, from: String): Plan? {
+ fun preview(text: String, from: String, then: ((Plan?) -> Unit)? = null) {
   source = from
   _command.value = text
-  val p = plan(text)
+  planning.value = true; planNote.value = null
   graph.scope.launch {
+   val out = runCatching { graph.planner.plan(text, null) }.getOrElse { PlanOutcome(null, it.javaClass.simpleName) }
+   val p = out.plan
    runCatching {
     finishOpen(TaskStatus.CANCELLED, "superseded")
     val logged = if (from == "voice" && !graph.settings.settings.first().voiceLog) "[voice]" else text
@@ -101,9 +103,11 @@ class AgentController(private val app: Application, private val graph: AppGraph)
     graph.history.step(taskId, "PLAN", action = p?.steps?.joinToString(" → ") { Describe.action(it.action, arabic) }, verdict = if (p == null) "NOT_UNDERSTOOD" else "PREVIEW")
     if (p == null) { graph.history.finish(taskId, TaskStatus.FAILED, error = "not understood"); taskId = null }
    }
+   if (p != null) { runtime.preview(p); lastPlan = p } else runtime.reset()
+   planNote.value = out.reason
+   planning.value = false
+   kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { then?.invoke(p) }
   }
-  if (p != null) { runtime.preview(p); lastPlan = p } else runtime.reset()
-  return p
  }
 
  fun run(directMode: Boolean) {
@@ -111,7 +115,7 @@ class AgentController(private val app: Application, private val graph: AppGraph)
   lastPlan = p
   graph.scope.launch { runCatching { graph.history.step(taskId, "RUN", action = Describe.action(p.steps.first().action, arabic), risk = p.steps.maxOf { it.risk }.name) } }
   notify(true)
-  runtime.start(p, _command.value, directMode)
+  graph.scope.launch { runtime.start(p, _command.value, directMode, if (graph.planner.modelsAllowed()) graph.planner.replanner() else null) }
  }
 
  /** استئناف بعد إيقاف بسبب تدخل المستخدم: يكمل من الخطوة التي توقف عندها. */

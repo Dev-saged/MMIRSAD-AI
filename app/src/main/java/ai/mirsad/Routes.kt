@@ -35,27 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-/** تبويب الذكاء: مصدر التخطيط والمزودون والنموذج المحلي. */
-@Composable
-fun AiRoute(s: AppSettings, command: String, preview: (String) -> Unit) {
- var providers by remember { mutableStateOf(false) }
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  ScreenHeader(t("الذكاء", "AI"), t("المحلي أولاً، والسحابة بقرارك", "Local first, cloud by your choice"))
-  SectionCard(t("مصدر التخطيط", "Planning source"), MirsadIcons.Layers) {
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    StatusChip(when (s.aiMode) { ai.mirsad.memory.AiMode.LOCAL -> t("محلي فقط", "Local only"); ai.mirsad.memory.AiMode.HYBRID -> t("هجين", "Hybrid"); ai.mirsad.memory.AiMode.CLOUD -> t("سحابي", "Cloud") }, MirsadIcons.Shield, Tone.GOOD)
-   }
-   Text(t("يُغيَّر الوضع من الإعدادات. المزودون يقترحون فقط، والتنفيذ يمر دائماً عبر بوابة الأمان.", "Change the mode in Settings. Providers only suggest; execution always passes the security gate."),
-    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-   NavRow(t("المزودون ومفاتيح API", "Providers & API keys"), t("OpenAI وGemini وAnthropic وغيرها، مشفرة في Keystore", "OpenAI, Gemini, Anthropic and more, encrypted in Keystore"), MirsadIcons.Key) { providers = true }
-  }
-  SectionCard(t("النموذج المحلي", "Local model"), MirsadIcons.Chip) {
-   ModelManager(s.arabic, command) { preview(it) }
-  }
- }
- if (providers) ProvidersPanel(s.arabic, command, { providers = false }) { suggestion -> providers = false; preview(suggestion) }
-}
-
 @Composable
 fun PermissionsRoute(activity: MainActivity, arabic: Boolean, onBack: () -> Unit) {
  var tick by remember { mutableIntStateOf(0) }
@@ -109,7 +88,6 @@ object Diagnostics {
    else -> tx("متصل", "Connected")
   }
   val onDevice = if (Build.VERSION.SDK_INT >= 31) runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) }.getOrDefault(false) else false
-  val model = LocalModel.file(ctx)
   val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
   fun mib(b: Long) = ltr("${b / 1_048_576} MiB")
   return listOf(
@@ -123,7 +101,7 @@ object Diagnostics {
    tx("المعالج", "CPU") to ltr("${Build.SUPPORTED_ABIS.firstOrNull() ?: "?"} · ${rt.availableProcessors()} cores"),
    tx("الشبكة", "Network") to net,
    tx("وضع الذكاء", "AI mode") to s.aiMode.name,
-   tx("النموذج المحلي", "Local model") to if (model.exists()) mib(model.length()) else tx("غير مثبت", "Not installed"),
+   tx("النموذج المحلي", "Local model") to s.localModel.ifBlank { tx("غير مفعّل", "Not active") },
    tx("التعرف على الكلام على الجهاز", "On-device speech") to if (onDevice) tx("متاح", "Available") else tx("غير متاح", "Unavailable"),
    tx("خدمة الوصول", "Accessibility") to if (ai.mirsad.accessibility.AccessibilityHub.connected) tx("متصلة", "Connected") else tx("غير متصلة", "Disconnected"),
   )

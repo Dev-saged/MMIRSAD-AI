@@ -37,6 +37,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
  val command by agent.command.collectAsState()
  var text by rememberSaveable(command) { mutableStateOf(command) }
  val connected by AccessibilityHub.service.collectAsState()
+ val planning by agent.planning.collectAsState()
  val approval by ApprovalCenter.request.collectAsState()
  val recentFlow = remember { graph.history.recent(5) }
  val recent by recentFlow.collectAsState(initial = emptyList())
@@ -47,9 +48,10 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
 
  fun submit(value: String, from: String) {
   error = null
-  val p = agent.preview(value, from)
-  if (p == null) error = if (ar) "لم أفهم الأمر بعد. جرّب صياغة مثل: افتح يوتيوب وابحث عن …، اضغط على …، اقرأ الشاشة. أو فعّل مزوداً في تبويب الذكاء." else "I didn't understand that yet. Try: open YouTube and search for …, tap …, read the screen. Or enable a provider in the AI tab."
-  else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
+  agent.preview(value, from) { p ->
+   if (p == null) error = agent.planNote.value ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet."
+   else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
+  }
  }
 
  val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { agent.run(direct) }
@@ -89,6 +91,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
  val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch }
  val statusText = when {
   listening -> t("أستمع إليك…", "Listening…")
+  planning -> t("أفكر في خطة…", "Thinking of a plan…")
   previewing -> t("هذه خطتي. راجعها ثم اضغط تنفيذ.", "Here is my plan. Review it, then tap Run.")
   st.phase == AgentPhase.IDLE -> t("جاهز. قل أو اكتب ما تريد.", "Ready. Say or type what you need.")
   st.phase == AgentPhase.CANCELLED -> t("توقفت. ما اكتمل من خطوات لا يُعكس.", "Stopped. Completed steps are not undone.")
@@ -105,8 +108,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
 
  HomeScreen(
   HomeUiState(
-   assistantName = s.assistantName, mood = if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
-   busy = busy, listening = listening, command = text, plan = lines, consentText = null,
+   assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
+   busy = busy || planning, listening = listening, command = text, plan = lines, consentText = null,
    canRun = previewing, canNext = false,
    progress = if (plan != null && st.stepIndex >= 0 && busy) "${st.stepIndex + 1}/${plan.steps.size}" else "",
    chips = chips, recent = recent, error = error, suggestions = suggestions,
