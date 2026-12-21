@@ -16,7 +16,7 @@
 | PASS | قواعد عربية/إنجليزية مع توحيد الحروف | `PlannerTest` | — |
 | PASS | المحددات بالاسم والدور والمعرّف لا بالإحداثيات | `Resolver`، `DecisionTest`، `LabelFieldsTest` | — |
 | PASS | التنفيذ عبر الوصول مع إيماءات احتياطية | E2E (نقر، تمرير، متعدد، هدف يختفي) | انظر بند الكتابة |
-| E2E_TYPE | الكتابة وملء النماذج | E2E type_field، fill_form | — |
+| PASS | الكتابة وملء النماذج | E2E type_field، fill_form | — |
 | PASS | PIP عائم للمتابعة والموافقة والإيقاف | `Pip.kt` | — |
 | PASS | سجل مهام بحالات ومشفّر | `HistoryRepository` | — |
 | PASS | الذاكرة: أنواع، بحث، تعديل، حذف، تعطيل، «لماذا» | `MemoryRepository`، `SkillMatchTest` | — |
@@ -36,4 +36,4 @@
 | PASS | 24 ملف توثيق مطابقة للكود | الجذر | — |
 | BLOCKED | اختبارات حية مع مزودين ونماذج وجهاز ARM حقيقي | — | تحتاج مفاتيح وجهازاً |
 
-اختبار E2E: محاكي API 29 و34، 13 سيناريو في `TestArenaActivity` — النتيجة الأخيرة: E2E_RESULT.
+اختبار E2E: محاكي API 29 و34، 13 سيناريو في `TestArenaActivity` — النتيجة: 13/13 على API 29 و13/13 على API 34 (commit 9f0ab58).

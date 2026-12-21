@@ -15,4 +15,4 @@
 - APK size grew with sherpa-onnx + Tesseract native libs; consider ABI splits.
 
 ## Next step
-- Read the latest CI run: `gh api 'repos/Dev-saged/MMIRSAD-AI/actions/runs?per_page=3&branch=main'`. If E2E is 13/13 on both APIs, tag v1.0.0 (`git tag v1.0.0 && git push origin v1.0.0`) to publish the Release. Then ROADMAP.md items.
+- v1.0.0 tagged after E2E 13/13 on API 29 and 34 (commit 9f0ab58). Next: ROADMAP.md items (MediaProjection on API 29, low-power keyword spotter, skill parameters, ABI splits).
