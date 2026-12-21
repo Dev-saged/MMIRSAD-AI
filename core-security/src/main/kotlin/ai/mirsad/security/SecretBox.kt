@@ -59,6 +59,7 @@ object Keys {
  const val PROVIDERS = "mirsad.providers.v2"
  const val HISTORY = "mirsad.history.v1"
  const val MEMORY = "mirsad.memory.v1"
+ const val SKILLS = "mirsad.skills.v1"
 }
 
 /** واجهة مختصرة تسمح باختبار المستودعات دون Keystore. */

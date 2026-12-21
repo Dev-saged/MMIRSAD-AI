@@ -27,8 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.launch
 
 enum class Tab { HOME, TASKS, AI, SETTINGS }
@@ -66,7 +64,6 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
  var taskId by rememberSaveable { mutableStateOf<String?>(null) }
  var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
- val command by graph.agent.command.collectAsState()
  val scope = rememberCoroutineScope()
 
  BackHandler(enabled = taskId != null || page != SettingsPage.MAIN || tab != Tab.HOME) {
@@ -101,7 +98,10 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
         scope.launch { graph.history.delete(id) }; taskId = null
        }
       } else HistoryScreen(tasks, s.historyEnabled, onOpen = { taskId = it }, onClear = { scope.launch { graph.history.clear() } }) {
-       LegacySkills(activity, s.arabic, command) { text -> graph.agent.preview(text, "skill"); tab = Tab.HOME }
+       Spacer(Modifier.height(8.dp))
+       SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
+        ai.mirsad.ui.NavRow(t("مهاراتك والتعليم بالعرض", "Your skills and teach by showing"), t("خطوات تكررها بعبارة واحدة", "Repeated steps behind one phrase"), MirsadIcons.Hand) { tab = Tab.SETTINGS; page = SettingsPage.MEMORY }
+       }
       }
      }
      Tab.AI -> AiRoute(graph, s, update)
@@ -122,6 +122,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
         onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
         onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
       }
+      SettingsPage.MEMORY -> MemoryRoute(activity, graph, s, update, onBack = { page = SettingsPage.MAIN }) { tab = Tab.HOME }
       SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = { page = SettingsPage.MAIN }) { tab = Tab.AI }
       SettingsPage.DIAGNOSTICS -> {
        var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
@@ -139,15 +140,4 @@ private fun RowScope.TabItem(selected: Boolean, icon: ImageVector, label: String
  NavigationBarItem(selected, onClick, icon = { Icon(icon, null) }, label = { Text(label) })
 }
 
-/** اختصارات فتح التطبيقات المحفوظة من الإصدار السابق، بلا تغيير في سلوكها. */
-@Composable
-private fun LegacySkills(activity: MainActivity, arabic: Boolean, command: String, load: (String) -> Unit) {
- val prefs by activity.store.data.collectAsState(initial = null)
- val p = prefs ?: return
- val scope = rememberCoroutineScope()
- Spacer(Modifier.height(8.dp))
- SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
-  Skills(arabic, p, command, { change: (MutablePreferences) -> Unit -> scope.launch { runCatching { activity.store.edit { change(it) } } } }, load)
- }
-}
 

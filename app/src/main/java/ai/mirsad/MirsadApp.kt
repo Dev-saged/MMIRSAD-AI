@@ -31,6 +31,7 @@ class AppGraph(val app: Application) {
  val tester by lazy { ai.mirsad.ai.ProviderTester(chat) }
  val planner by lazy { PlanningService(this) }
  val voice by lazy { VoiceHub(app, scope) }
+ val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  fun applyRetention() = scope.launch {
   runCatching { history.applyRetention(settings.settings.first().retentionDays) }
@@ -50,6 +51,8 @@ class MirsadApp : Application() {
   super.onCreate()
   graph = AppGraph(this)
   graph.applyRetention()
+  TeachSession.install(this)
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
+  graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }
  }
 }

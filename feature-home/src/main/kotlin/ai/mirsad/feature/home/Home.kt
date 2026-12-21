@@ -58,6 +58,7 @@ data class HomeUiState(
  val answer: String? = null,
  val needsAccessibility: Boolean = false,
  val canResume: Boolean = false,
+ val canSaveSkill: Boolean = false,
 )
 
 data class HomeActions(
@@ -72,6 +73,7 @@ data class HomeActions(
  val onMascot: () -> Unit,
  val onEnableAccessibility: () -> Unit = {},
  val onResume: () -> Unit = {},
+ val onSaveSkill: () -> Unit = {},
 )
 
 @Composable
@@ -115,6 +117,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
    }
   }
   if (state.canResume) OutlinedButton(onClick = actions.onResume, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("استئناف المهمة من حيث توقفت", "Resume where it stopped")) }
+  if (state.canSaveSkill) TextButton(onClick = actions.onSaveSkill, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Sparkle, null); Spacer(Modifier.width(6.dp)); Text(t("احفظها كمهارة", "Save as a skill")) }
 
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
    OutlinedTextField(

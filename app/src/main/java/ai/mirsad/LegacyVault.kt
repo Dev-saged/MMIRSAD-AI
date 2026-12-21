@@ -7,7 +7,9 @@ import ai.mirsad.network.Connection
 import android.content.Context
 import android.util.Base64
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -52,5 +54,17 @@ object LegacyMigration {
    val dir = File(ctx.noBackupFilesDir, "models/imported").apply { mkdirs() }
    if (old.renameTo(File(dir, "model.litertlm"))) graph.settings.update { it.copy(localModel = "imported") }
   }
+ }
+
+ /** ينقل اختصارات الإصدار القديم (نصوص أوامر) إلى مهارات حقيقية ثم يحذفها من المخزن القديم. */
+ suspend fun skills(ctx: Context, graph: AppGraph) {
+  val key = stringSetPreferencesKey("launch_skills")
+  val old = ctx.store.data.first()[key].orEmpty()
+  if (old.isEmpty()) return
+  for (text in old) {
+   val plan = ai.mirsad.planner.RulePlanner.plan(text) ?: continue
+   graph.skills.save(text.take(60), text, plan)
+  }
+  ctx.store.edit { it.remove(key); it.remove(androidx.datastore.preferences.core.booleanPreferencesKey("skills_enabled")) }
  }
 }

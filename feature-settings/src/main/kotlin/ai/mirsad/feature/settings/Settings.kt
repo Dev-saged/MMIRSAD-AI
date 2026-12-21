@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN, VOICE }
+enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN, VOICE, MEMORY }
 
 data class PermissionItem(val id: String, val icon: ImageVector, val title: String, val why: String, val granted: Boolean?, val action: String?)
 
@@ -97,6 +97,7 @@ fun SettingsScreen(
    ToggleRow(t("تنزيل النماذج عبر Wi-Fi فقط", "Download models on Wi-Fi only"), null, s.wifiOnlyDownloads) { v -> onChange { it.copy(wifiOnlyDownloads = v) } }
   }
   SectionCard {
+   NavRow(t("الذاكرة والمهارات", "Memory and skills"), t("ما يتذكره مرصاد وما علّمته", "What Mirsad remembers and what you taught it"), MirsadIcons.Memory) { onOpen(SettingsPage.MEMORY) }
    NavRow(t("مركز الأذونات", "Permissions center"), t("ما الذي يحتاجه مرصاد ولماذا", "What Mirsad needs and why"), MirsadIcons.Key) { onOpen(SettingsPage.PERMISSIONS) }
    NavRow(t("مركز الأمان", "Security center"), t("سجل الأحداث الأمنية", "Security event log"), MirsadIcons.Shield, Tone.WARN) { onOpen(SettingsPage.SECURITY) }
    NavRow(t("فهم الشاشة", "Screen understanding"), t("ما يراه الوكيل الآن", "What the agent sees now"), MirsadIcons.Screen) { onOpen(SettingsPage.SCREEN) }

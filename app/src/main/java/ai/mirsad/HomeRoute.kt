@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask: (String) -> Unit) {
@@ -44,6 +45,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
  var listening by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf<String?>(null) }
  var happyTap by remember { mutableStateOf(false) }
+ var savingSkill by remember { mutableStateOf(false) }
  val direct = !s.dryRunFirst
 
  fun submit(value: String, from: String) {
@@ -117,6 +119,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    chips = chips, recent = recent, error = error, suggestions = suggestions,
    report = if (previewing) report else emptyList(), answer = st.answer,
    needsAccessibility = needsA11y, canResume = agent.canResume,
+   canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
    onCommand = { text = it.take(300); if (previewing) agent.runtime.reset() },
@@ -133,6 +136,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    onOpenTask = openTask,
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
+   onSaveSkill = { savingSkill = true },
    onResume = { agent.resume(direct) },
   ),
  )
@@ -145,6 +149,22 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, openTask:
    confirmButton = { TextButton(onClick = { ApprovalCenter.respond(req.id, true) }) { Text(t("موافق", "Approve")) } },
    dismissButton = { TextButton(onClick = { ApprovalCenter.respond(req.id, false) }) { Text(t("رفض", "Decline")) } },
   )
+ }
+
+ if (savingSkill) st.plan?.let { plan ->
+  ai.mirsad.feature.memory.NameDialog(t("حفظ كمهارة", "Save as skill"), command.take(60), command.take(80), onDismiss = { savingSkill = false }) { name, phrase ->
+   savingSkill = false
+   graph.scope.launch {
+    val r = graph.skills.save(name, phrase, plan)
+    val msg = when (r) {
+     is ai.mirsad.memory.SkillSave.Saved -> if (ar) "حُفظت المهارة. قل «$phrase» لتشغيلها." else "Skill saved. Say “$phrase” to run it."
+     ai.mirsad.memory.SkillSave.Sensitive -> if (ar) "لم أحفظها: تحتوي على بيانات حساسة." else "Not saved: it contains sensitive data."
+     ai.mirsad.memory.SkillSave.Duplicate -> if (ar) "هناك مهارة بالعبارة نفسها." else "A skill with that phrase exists."
+     ai.mirsad.memory.SkillSave.Invalid -> if (ar) "لا يمكن حفظ هذه الخطة." else "This plan can't be saved."
+    }
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show() }
+   }
+  }
  }
 }
 

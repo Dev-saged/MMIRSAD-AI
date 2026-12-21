@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
 
  override fun onStop() { graph.voice.stopSpeaking(); graph.voice.cancel(); super.onStop() }
 
- override fun onResume() { super.onResume(); WakeService.syncFromForeground(this) }
+ override fun onResume() { super.onResume(); WakeService.syncFromForeground(this); ai.mirsad.accessibility.Recorder.finishOnReturn() }
 
  override fun onCreate(savedInstanceState: Bundle?) {
   installSplashScreen().setKeepOnScreenCondition { !ready }

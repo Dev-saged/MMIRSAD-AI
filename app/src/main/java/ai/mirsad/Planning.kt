@@ -64,7 +64,10 @@ class PlanningService(private val graph: AppGraph) {
  }
 
  suspend fun plan(text: String, screen: ScreenState?, allowRules: Boolean = true): PlanOutcome {
-  if (allowRules) RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
+  if (allowRules) {
+   runCatching { graph.skills.find(text) }.getOrNull()?.let { sk -> runCatching { graph.skills.markRun(sk.id) }; return PlanOutcome(sk.plan, null) }
+   RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
+  }
   val s = graph.settings.settings.first()
   val memory = memoryHints(text)
   if (s.aiMode != AiMode.CLOUD && prepareEngine(s)) {

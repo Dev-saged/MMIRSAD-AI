@@ -52,6 +52,7 @@ class MirsadAccessibilityService : AccessibilityService() {
   event ?: return
   val pkg = event.packageName?.toString().orEmpty()
   if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) AccessibilityHub.onWindowChanged?.invoke(pkg)
+  if (Recorder.active.value) Recorder.accept(event, ownPackages, pkg == "com.android.systemui")
   if (!AccessibilityHub.agentBusy || pkg in ownPackages || AccessibilityHub.expected()) return
   val userLike = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED ||
    event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
