@@ -13,8 +13,8 @@
 - قراءة الشاشة بالصورة (OCR محلي) حين تكون شجرة الوصول فقيرة، وأدوات MCP خارجية.
 
 ## التشغيل
-نزّل `MIRSAD-AI-Release.apk` من إصدار `latest-build` أو من آخر إصدار `v*`. التطبيق يتحدث ذاتياً بعد التحقق من التوقيع.
+نزّل `MIRSAD-AI-Release.apk` من [آخر إصدار](https://github.com/Dev-saged/MMIRSAD-AI/releases/latest) (نحو 30MB، لهواتف arm64). التطبيق يتحدث ذاتياً بعد التحقق من التوقيع.
 
 ## للمطورين
 - البناء والتوقيع: [BUILD.md](BUILD.md). البنية: [ARCHITECTURE.md](ARCHITECTURE.md). حالة كل بند: [ACCEPTANCE.md](ACCEPTANCE.md).
-- CI هو المترجم: كل push إلى main يبني ويختبر ويشغّل E2E على Android 10 و14 وينشر `latest-build` إن كان موقّعاً بمفتاح المالك.
+- CI هو المترجم: كل push إلى main يبني ويختبر ويشغّل E2E على Android 10 و14 وينشر إصداراً جديداً `vX.Y.Z` تلقائياً عند تغيّر رقم الإصدار، بعد نجاح E2E وبتوقيع المالك فقط.

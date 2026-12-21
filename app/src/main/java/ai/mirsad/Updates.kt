@@ -33,7 +33,7 @@ sealed interface UpdateState {
 }
 
 /**
- * محدّث آمن: يقرأ version.json من إصدار latest-build، ينزّل الحزمة إلى مجلد updates في الذاكرة المؤقتة،
+ * محدّث آمن: يقرأ version.json من آخر إصدار مستقر، ينزّل الحزمة إلى مجلد updates في الذاكرة المؤقتة،
  * يتحقق أن موقّعها هو مفتاح المالك نفسه ثم يثبّتها عبر PackageInstaller، ويحذف الملف بعد التثبيت.
  */
 class Updater(private val ctx: Context) {

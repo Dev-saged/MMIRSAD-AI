@@ -1,0 +1,24 @@
+name: Housekeeping
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/housekeeping.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+permissions:
+  contents: write
+jobs:
+  branches:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete temporary branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # فروع الفحص المؤقتة وفروع dependabot المغلقة لا مكان لها في المستودع
+          gh api "repos/$REPO/branches?per_page=100" --jq '.[].name' | grep -E '^(probe/|dependabot/)' | while read -r b; do
+            open=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$b" --jq 'length')
+            if [ "$open" = "0" ]; then gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "deleted $b"; fi
+          done

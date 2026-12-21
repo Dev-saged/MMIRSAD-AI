@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** قواعد التحديث الآمن: مصدر واحد معروف، HTTPS فقط، ونسخة أحدث بتوقيع المالك نفسه. */
 object UpdatePolicy {
  const val REPO = "Dev-saged/MMIRSAD-AI"
- const val BASE = "https://github.com/$REPO/releases/download/latest-build"
+ const val BASE = "https://github.com/$REPO/releases/latest/download"
  const val CERT_SHA256 = "0459747c235c5f14e2b077059c28e09e8a993ac7c82e8c9b7fe73588ce79ec2c"
  const val MAX_BYTES = 250L * 1024 * 1024
 

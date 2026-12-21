@@ -2,8 +2,9 @@
 # يوقّع APK الإصدار: بمفتاح المالك من الأسرار، أو بمفتاح تقييم مؤقت معلَن عند غيابها
 set -euo pipefail
 sdk="${ANDROID_HOME:?}/build-tools/36.0.0"
-apk=app/build/outputs/apk/release/app-release-unsigned.apk
 out=${1:-MIRSAD-AI-Release.apk}
+apk=${2:-app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk}
+sigfile=${3:-SIGNATURE.txt}
 test -s "$apk"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -26,6 +27,6 @@ unzip -tq "$out"
 "$sdk/aapt" dump badging "$out" > "$work/badging"
 grep -E "^package: name='ai.mirsad'" "$work/badging"
 grep -E "^sdkVersion:'29'" "$work/badging"
-{ echo "signature: $kind"; head -1 "$work/badging"; grep -E 'SHA-256' "$work/certs"; sha256sum "$out"; } > SIGNATURE.txt
-cat SIGNATURE.txt
+{ echo "signature: $kind"; head -1 "$work/badging"; grep -E 'SHA-256' "$work/certs"; sha256sum "$out"; } > "$sigfile"
+cat "$sigfile"
 echo "signed=$kind" >> "${GITHUB_OUTPUT:-/dev/null}"

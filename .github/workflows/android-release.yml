@@ -45,7 +45,9 @@ jobs:
       - name: Release build
         run: |
           ./gradlew --no-daemon :app:assembleRelease
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          ls -la app/build/outputs/apk/release/
+          test -s app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
+          test -s app/build/outputs/apk/release/app-x86_64-release-unsigned.apk
       - name: Sign and verify
         id: sign
         env:
@@ -53,13 +55,21 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: bash tools/sign-release.sh
+        run: |
+          bash tools/sign-release.sh MIRSAD-AI-Release.apk app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk SIGNATURE.txt
+          bash tools/sign-release.sh MIRSAD-AI-x86_64.apk app/build/outputs/apk/release/app-x86_64-release-unsigned.apk SIGNATURE-x86_64.txt
+          ls -la MIRSAD-AI-*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: MIRSAD-AI-Release
           path: |
             MIRSAD-AI-Release.apk
             SIGNATURE.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MIRSAD-AI-x86_64
+          path: MIRSAD-AI-x86_64.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -83,7 +93,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: MIRSAD-AI-Release
+          name: MIRSAD-AI-x86_64
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -104,7 +114,7 @@ jobs:
           name: e2e-api${{ matrix.api }}
           path: e2e-api${{ matrix.api }}/
   publish:
-    needs: build
+    needs: [build, e2e]
     if: github.event_name == 'push' && needs.build.outputs.signed == 'production'
     runs-on: ubuntu-latest
     permissions:
@@ -129,8 +139,15 @@ jobs:
               gh release create "$tag" MIRSAD-AI-Release.apk SIGNATURE.txt --title "MIRSAD AI $tag" --notes-file "docs/releases/v${version}.md" --verify-tag
             fi
           else
+            # كل رقم إصدار جديد على main يصبح إصداراً مستقراً تلقائياً
+            if ! gh release view "v${version}" > /dev/null 2>&1; then
+              gh release create "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json --target "$GITHUB_SHA" --title "MIRSAD AI v${version}" --notes-file "docs/releases/v${version}.md" --latest
+            else
+              gh release upload "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json --clobber
+            fi
+            # قناة latest-build القديمة تبقى للنسخ 1.0.0 المثبتة فقط حتى تنتقل إلى releases/latest
             gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
-            gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --target "$GITHUB_SHA" --title "MIRSAD AI ${version} (latest build)" --notes "Automatic build of ${GITHUB_SHA::7}. See docs/releases/v${version}.md"
+            gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --latest=false --target "$GITHUB_SHA" --title "قناة انتقالية للنسخة 1.0.0" --notes "للنسخ 1.0.0 المثبتة فقط. الإصدار الحالي: v${version}. سيُحذف بعد الانتقال."
           fi
   dependencies:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

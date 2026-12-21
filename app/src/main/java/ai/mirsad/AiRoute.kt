@@ -1,5 +1,10 @@
 package ai.mirsad
 
+import ai.mirsad.ui.NavHost
+import ai.mirsad.ui.NavStack
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import ai.mirsad.ai.ProviderConfig
 import ai.mirsad.ai.TestReport
 import ai.mirsad.feature.models.DeviceMemory
@@ -16,14 +21,10 @@ import ai.mirsad.models.ModelStatus
 import ai.mirsad.ui.*
 import android.app.ActivityManager
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -35,35 +36,54 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
-private enum class AiPage { MAIN, PROVIDERS, EDIT, MODELS, MCP }
-
-/** تبويب الذكاء: وضع التخطيط، المزودون ومفاتيحهم واختبارهم، والنماذج المحلية. */
+/** تبويب الذكاء: من أين يأتي عقل مرصاد، المزودون، النماذج المحلية، وأدوات MCP. */
 @Composable
-fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
- var page by remember { mutableStateOf(AiPage.MAIN) }
- var editing by remember { mutableStateOf<String?>(null) }
+fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, stack: NavStack) {
+ var editing by rememberSaveable { mutableStateOf<String?>(null) }
  val scope = rememberCoroutineScope()
- BackHandler(page != AiPage.MAIN) { page = if (page == AiPage.EDIT) AiPage.PROVIDERS else AiPage.MAIN }
  val providersFlow = remember { graph.providers.all }
  val providers by providersFlow.collectAsState(initial = emptyList())
- when (page) {
-  AiPage.MAIN -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-   ScreenHeader(t("الذكاء", "AI"), t("المحلي أولاً، والسحابة بقرارك", "Local first, cloud by your choice"))
+ NavHost(stack) { key ->
+  when (key) {
+   "PROVIDERS" -> ProvidersScreen(providers, onBack = { stack.pop() }, onOpen = { editing = it; stack.push("EDIT") }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
+   "EDIT" -> ProviderEdit(graph, providers.firstOrNull { it.id == editing }, s.arabic, onBack = { stack.pop() }) { editing = it }
+   "MODELS" -> ModelsRoute(graph, s, update) { stack.pop() }
+   "MCP" -> McpRoute(graph, s.arabic) { stack.pop() }
+   else -> AiHome(s, update, providers.size, providers.count { it.enabled }) { stack.push(it) }
+  }
+ }
+}
+
+@Composable
+private fun AiHome(s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, total: Int, enabled: Int, open: (String) -> Unit) {
+ LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  item { ScreenHeader(t("الذكاء", "AI"), t("من أين يأتي عقل مرصاد", "Where Mirsad's brain comes from")) }
+  item {
    SectionCard(t("مصدر التخطيط", "Planning source"), MirsadIcons.Layers) {
     ai.mirsad.feature.settings.Segmented(listOf(t("محلي فقط", "Local only") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> update { it.copy(aiMode = v) } }
-    Text(t("القواعد المحلية تعمل دائماً أولاً. النماذج تقترح خطة فقط، والتنفيذ يمر عبر بوابة الأمان.", "Local rules always run first. Models only propose a plan; execution always passes the security gate."),
+    Text(t("القواعد المحلية تعمل أولاً دائماً. أي خطة من نموذج تمر عبر بوابة الأمان قبل التنفيذ.", "Local rules always run first. Any model plan passes the security gate before running."),
      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
    }
-   SectionCard {
-    NavRow(t("المزودون ومفاتيح API", "Providers & API keys"), t("${providers.size} مزود · ${providers.count { it.enabled }} مفعّل", "${providers.size} providers · ${providers.count { it.enabled }} enabled"), MirsadIcons.Key) { page = AiPage.PROVIDERS }
-    NavRow(t("النماذج المحلية", "Local models"), s.localModel.ifBlank { t("لا نموذج مفعّل", "No active model") }, MirsadIcons.Chip, Tone.GOOD) { page = AiPage.MODELS }
-    NavRow(t("أدوات MCP", "MCP tools"), t("خوادم أدوات خارجية بموافقتك", "External tool servers, with your approval"), MirsadIcons.Layers, Tone.NEUTRAL) { page = AiPage.MCP }
+  }
+  if (enabled == 0 && s.aiMode != AiMode.LOCAL) item {
+   Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+     Text(t("خطوتك الأولى: أضف مزوداً", "First step: add a provider"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+     Text(t("المهام الطويلة والمعقدة تحتاج عقلاً سحابياً. أضف مفتاح Gemini أو OpenAI أو OpenRouter، وجرّبه بزر واحد.", "Long, complex tasks need a cloud brain. Add a Gemini, OpenAI or OpenRouter key and test it with one tap."),
+      style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+     Button(onClick = { open("PROVIDERS") }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة مزود", "Add provider")) }
+    }
    }
   }
-  AiPage.PROVIDERS -> ProvidersScreen(providers, onBack = { page = AiPage.MAIN }, onOpen = { editing = it; page = AiPage.EDIT }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
-  AiPage.EDIT -> ProviderEdit(graph, providers.firstOrNull { it.id == editing }, s.arabic, onBack = { page = AiPage.PROVIDERS }) { editing = it }
-  AiPage.MODELS -> ModelsRoute(graph, s, update) { page = AiPage.MAIN }
-  AiPage.MCP -> McpRoute(graph, s.arabic) { page = AiPage.MAIN }
+  item {
+   Text(t("المصادر", "Sources"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
+   Spacer(Modifier.height(6.dp))
+   SectionCard {
+    NavRow(t("المزودون السحابيون", "Cloud providers"), if (total == 0) t("لا مزود بعد · للمهام الكبيرة", "None yet · for big tasks") else t("$total مزود · $enabled مفعّل", "$total providers · $enabled enabled"), MirsadIcons.Cloud) { open("PROVIDERS") }
+    NavRow(t("النماذج المحلية", "Local models"), if (s.localModel.isBlank()) t("ماذا أنزّل؟ نوصي لك حسب جهازك", "What to download? We recommend for your phone") else t("مفعّل: ", "Active: ") + s.localModel, MirsadIcons.Chip, Tone.GOOD) { open("MODELS") }
+    NavRow(t("أدوات MCP", "MCP tools"), t("خوادم أدوات خارجية، كل استدعاء بموافقتك", "External tool servers, each call with your approval"), MirsadIcons.Layers, Tone.NEUTRAL) { open("MCP") }
+   }
+  }
  }
 }
 

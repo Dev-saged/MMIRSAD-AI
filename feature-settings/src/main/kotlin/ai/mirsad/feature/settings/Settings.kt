@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -24,10 +25,16 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN, VOICE, MEMORY }
+enum class SettingsPage { MAIN, PERMISSIONS, SECURITY, DIAGNOSTICS, SCREEN, VOICE, MEMORY, ASSISTANT, AI_PRIVACY, PRIVACY, SYSTEM }
 
 data class PermissionItem(val id: String, val icon: ImageVector, val title: String, val why: String, val granted: Boolean?, val action: String?)
 
+private data class Entry(val page: SettingsPage?, val title: String, val subtitle: String, val icon: ImageVector, val tone: Tone, val keywords: String, val open: () -> Unit)
+
+/**
+ * مركز الإعدادات: ست مجموعات بحسب ما يريده المستخدم، مع بحث فوري.
+ * كل خيار يعيش في صفحة واحدة فقط حتى لا يتكرر.
+ */
 @Composable
 fun SettingsScreen(
  s: AppSettings,
@@ -35,76 +42,163 @@ fun SettingsScreen(
  onOpen: (SettingsPage) -> Unit,
  onClearMemory: () -> Unit,
  onArena: () -> Unit = {},
+ onOpenAi: () -> Unit = {},
+ version: String = "",
 ) {
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  ScreenHeader(t("الإعدادات", "Settings"))
-  SectionCard(t("المساعد", "Assistant"), MirsadIcons.Sparkle) {
-   var name by remember(s.assistantName) { mutableStateOf(s.assistantName) }
-   var wake by remember(s.wakePhrase) { mutableStateOf(s.wakePhrase) }
-   OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), label = { Text(t("اسم المساعد", "Assistant name")) }, singleLine = true)
-   OutlinedTextField(wake, { wake = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(t("عبارة التنبيه", "Wake phrase")) }, singleLine = true)
-   Button(onClick = { onChange { it.copy(assistantName = name, wakePhrase = wake) } },
-    enabled = name.isNotBlank() && wake.isNotBlank() && (name != s.assistantName || wake != s.wakePhrase), modifier = Modifier.heightIn(min = 48.dp)) { Text(t("حفظ", "Save")) }
-  }
-  SectionCard(t("المظهر واللغة", "Appearance & language"), MirsadIcons.Globe) {
-   Segmented(listOf(t("العربية", "Arabic") to true, ("English" to false)), s.arabic) { v -> onChange { it.copy(arabic = v) } }
-   Segmented(listOf(t("النظام", "System") to ThemeMode.SYSTEM, t("فاتح", "Light") to ThemeMode.LIGHT, t("داكن", "Dark") to ThemeMode.DARK), s.theme) { v -> onChange { it.copy(theme = v) } }
-   ToggleRow(t("تقليل الحركة", "Reduce motion"), t("يوقف الحركة والاهتزاز", "Stops animation and haptics"), s.reduceMotion) { v -> onChange { it.copy(reduceMotion = v) } }
-  }
-  SectionCard(t("الذكاء والخصوصية", "AI & privacy"), MirsadIcons.Shield) {
-   Segmented(listOf(t("محلي فقط", "Local") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> onChange { it.copy(aiMode = v) } }
-   Text(when (s.aiMode) {
-    AiMode.LOCAL -> t("لا يُرسل أي شيء خارج الهاتف، ولا يوجد تحويل تلقائي للسحابة.", "Nothing leaves the phone and there is no automatic cloud fallback.")
-    AiMode.HYBRID -> t("المحلي أولاً، ثم مزودك عند الحاجة بعد موافقتك.", "Local first, then your provider when needed after you approve.")
-    AiMode.CLOUD -> t("كل التخطيط عبر مزودك المفضل.", "All planning goes through your preferred provider.")
-   }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-   if (s.aiMode != AiMode.LOCAL) ToggleRow(t("مشاركة عناصر الشاشة مع المزود", "Share screen elements with provider"), t("يرسل نصوص الشاشة الظاهرة (بدون كلمات المرور) لتحسين التخطيط. معطّل افتراضياً.", "Sends visible screen text (no passwords) for better planning. Off by default."), s.shareScreenWithCloud) { v -> onChange { it.copy(shareScreenWithCloud = v) } }
-   ToggleRow(t("المعاينة قبل التنفيذ", "Preview before running"), t("يعرض الخطة كاملة ويطلب تأكيدك أولاً", "Shows the full plan and asks you first"), s.dryRunFirst) { v -> onChange { it.copy(dryRunFirst = v) } }
-   ToggleRow(t("سجل المهام", "Task history"), t("مشفر على الهاتف", "Encrypted on device"), s.historyEnabled) { v -> onChange { it.copy(historyEnabled = v) } }
-   Text(t("مدة الاحتفاظ", "Retention") + ": " + ltr("${s.retentionDays}") + t(" يوماً", " days"), style = MaterialTheme.typography.titleSmall)
-   Slider(s.retentionDays.toFloat(), { v -> onChange { it.copy(retentionDays = v.toInt()) } }, valueRange = 1f..365f)
-   ToggleRow(t("سجل الأوامر الصوتية", "Voice command log"), t("يحفظ نص الأمر المسموع ضمن السجل", "Keeps the recognized text in history"), s.voiceLog) { v -> onChange { it.copy(voiceLog = v) } }
-  }
-  SectionCard(t("الذاكرة", "Memory"), MirsadIcons.Memory) {
-   Text(t("الأنواع المسموح بحفظها", "Types allowed to be saved"), style = MaterialTheme.typography.titleSmall)
-   MemoryType.entries.forEach { type ->
-    ToggleRow(memoryLabel(type), null, type.name !in s.disabledMemory) { on ->
-     onChange { it.copy(disabledMemory = if (on) it.disabledMemory - type.name else it.disabledMemory + type.name) }
+ var query by rememberSaveable { mutableStateOf("") }
+ val mode = when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") }
+ val groups: List<Pair<String, List<Entry>>> = listOf(
+  t("أنت ومرصاد", "You and Mirsad") to listOf(
+   Entry(SettingsPage.ASSISTANT, t("المساعد والمظهر", "Assistant and look"), t("الاسم، عبارة التنبيه، اللغة، الوضع الداكن، الحركة", "Name, wake phrase, language, dark mode, motion"), MirsadIcons.Sparkle, Tone.INFO, "name wake language theme dark motion اسم لغة داكن حركة مظهر") { onOpen(SettingsPage.ASSISTANT) },
+   Entry(SettingsPage.VOICE, t("الصوت", "Voice"), t("محرك السماع، صوت مرصاد وسرعته، التنبيه بالصوت", "Listening engine, Mirsad's voice and speed, wake"), MirsadIcons.Mic, Tone.INFO, "voice mic whisper tts speech صوت ميكروفون نطق سماع تنبيه") { onOpen(SettingsPage.VOICE) },
+  ),
+  t("العقل", "The brain") to listOf(
+   Entry(SettingsPage.AI_PRIVACY, t("طريقة التفكير", "How it thinks"), mode + " · " + t("المعاينة قبل التنفيذ، مشاركة الشاشة", "preview first, screen sharing"), MirsadIcons.Chip, Tone.GOOD, "ai mode local cloud hybrid preview ذكاء محلي سحابي هجين معاينة") { onOpen(SettingsPage.AI_PRIVACY) },
+   Entry(null, t("المزودون والنماذج وأدوات MCP", "Providers, models and MCP"), t("مفاتيح السحابة، النماذج المحلية، الأدوات الخارجية", "Cloud keys, local models, external tools"), MirsadIcons.Layers, Tone.INFO, "provider model key mcp openai gemini مزود نموذج مفتاح") { onOpenAi() },
+   Entry(SettingsPage.MEMORY, t("الذاكرة والمهارات", "Memory and skills"), t("ما يتذكره مرصاد وما علّمته", "What Mirsad remembers and what you taught it"), MirsadIcons.Memory, Tone.INFO, "memory skill teach ذاكرة مهارة تعليم") { onOpen(SettingsPage.MEMORY) },
+  ),
+  t("الأمان والخصوصية", "Safety and privacy") to listOf(
+   Entry(SettingsPage.PERMISSIONS, t("الأذونات", "Permissions"), t("ما يحتاجه مرصاد ولماذا، وكيف تسحبه", "What Mirsad needs, why, and how to revoke"), MirsadIcons.Key, Tone.INFO, "permission accessibility notification إذن وصول إشعار") { onOpen(SettingsPage.PERMISSIONS) },
+   Entry(SettingsPage.PRIVACY, t("السجل والخصوصية", "History and privacy"), t("حفظ المهام، مدة الاحتفاظ، سجل الصوت، مسح الذاكرة", "Task history, retention, voice log, erase memory"), MirsadIcons.Lock, Tone.INFO, "history retention privacy erase سجل خصوصية مسح احتفاظ") { onOpen(SettingsPage.PRIVACY) },
+   Entry(SettingsPage.SECURITY, t("مركز الأمان", "Security center"), t("كل ما رفضته البوابة أو أوقفته", "Everything the gate refused or stopped"), MirsadIcons.Shield, Tone.WARN, "security gate log أمان بوابة") { onOpen(SettingsPage.SECURITY) },
+  ),
+  t("النظام", "System") to listOf(
+   Entry(SettingsPage.SYSTEM, t("الأداء والتنزيل", "Performance and downloads"), t("وضع الذاكرة، التنزيل عبر Wi-Fi", "Memory mode, Wi-Fi downloads"), MirsadIcons.Bolt, Tone.INFO, "performance memory wifi أداء ذاكرة تنزيل") { onOpen(SettingsPage.SYSTEM) },
+   Entry(SettingsPage.SCREEN, t("فهم الشاشة", "Screen understanding"), t("ما يراه الوكيل الآن", "What the agent sees now"), MirsadIcons.Screen, Tone.INFO, "screen tree شاشة") { onOpen(SettingsPage.SCREEN) },
+   Entry(null, t("ميدان الاختبار", "Test arena"), t("جرّب الوكيل على شاشة اصطناعية", "Try the agent on a synthetic screen"), MirsadIcons.Play, Tone.GOOD, "arena test ميدان اختبار", onArena),
+   Entry(SettingsPage.DIAGNOSTICS, t("التشخيص", "Diagnostics"), t("الذاكرة والخدمات والشبكة", "Memory, services and network"), MirsadIcons.Phone, Tone.NEUTRAL, "diagnostics network تشخيص شبكة") { onOpen(SettingsPage.DIAGNOSTICS) },
+  ),
+ )
+ LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  item { ScreenHeader(t("الإعدادات", "Settings")) }
+  item {
+   Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+     IconBadge(MirsadIcons.Sparkle, Tone.GOOD, 48)
+     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+      Text(s.assistantName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+      Text(t("قل «${s.wakePhrase}»", "Say “${s.wakePhrase}”") + " · " + mode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+     }
+     if (version.isNotBlank()) Text(ltr("v$version"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
     }
    }
-   var confirm by remember { mutableStateOf(false) }
-   OutlinedButton(onClick = { confirm = true }) { Text(t("مسح كل الذاكرة", "Erase all memory")) }
-   if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(t("مسح كل الذاكرة؟", "Erase all memory?")) },
-    confirmButton = { TextButton(onClick = { confirm = false; onClearMemory() }) { Text(t("مسح", "Erase")) } },
-    dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("إلغاء", "Cancel")) } })
   }
-  SectionCard(t("الصوت", "Voice"), MirsadIcons.Speaker) {
-   NavRow(t("المحركات والتنبيه", "Engines and wake"), t("Whisper المحلي، صوت النطق، عبارة التنبيه", "Local Whisper, speaking voice, wake phrase"), MirsadIcons.Mic) { onOpen(SettingsPage.VOICE) }
-   Text(t("لغة التعرف", "Recognition language") + ": " + ltr(s.speechLocale), style = MaterialTheme.typography.titleSmall)
-   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    SettingsRules.speechLocales.take(4).forEach { tag -> FilterChip(s.speechLocale == tag, { onChange { it.copy(speechLocale = tag) } }, { Text(tag) }) }
+  item {
+   OutlinedTextField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) },
+    placeholder = { Text(t("ابحث في الإعدادات", "Search settings")) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge)
+  }
+  val q = query.trim().lowercase()
+  if (q.isNotEmpty()) {
+   val hits = groups.flatMap { it.second }.filter { e -> listOf(e.title, e.subtitle, e.keywords).any { it.lowercase().contains(q) } }
+   if (hits.isEmpty()) item { EmptyState(MirsadIcons.Search, t("لا نتائج", "No results"), t("جرّب كلمة أخرى مثل: صوت، مفتاح، سجل.", "Try another word like: voice, key, history.")) }
+   else item { SectionCard { hits.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } } }
+  } else groups.forEach { (title, entries) ->
+   item(key = title) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+     Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
+     SectionCard { entries.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } }
+    }
    }
-   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    SettingsRules.speechLocales.drop(4).forEach { tag -> FilterChip(s.speechLocale == tag, { onChange { it.copy(speechLocale = tag) } }, { Text(tag) }) }
+  }
+  item { Text("${BrandConfig.NAME_EN} · ${BrandConfig.NAME_AR}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp)) }
+ }
+}
+
+/** صفحات الإعدادات الفرعية؛ كل خيار مع سطر يشرح أثره. */
+@Composable
+fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, onClearMemory: () -> Unit) {
+ LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  when (page) {
+   SettingsPage.ASSISTANT -> {
+    item { ScreenHeader(t("المساعد والمظهر", "Assistant and look"), t("كيف تناديه وكيف يبدو", "How you call it and how it looks"), onBack) }
+    item {
+     SectionCard(t("الهوية", "Identity"), MirsadIcons.Sparkle) {
+      var name by remember(s.assistantName) { mutableStateOf(s.assistantName) }
+      var wake by remember(s.wakePhrase) { mutableStateOf(s.wakePhrase) }
+      OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), label = { Text(t("اسم المساعد", "Assistant name")) }, singleLine = true)
+      OutlinedTextField(wake, { wake = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(t("عبارة التنبيه", "Wake phrase")) }, supportingText = { Text(t("تقولها قبل الأمر، مثل «يا مرصاد افتح الخرائط».", "Say it before a command, like “Hey Mirsad open Maps”.")) }, singleLine = true)
+      Button(onClick = { onChange { it.copy(assistantName = name, wakePhrase = wake) } },
+       enabled = name.isNotBlank() && wake.isNotBlank() && (name != s.assistantName || wake != s.wakePhrase), modifier = Modifier.heightIn(min = 48.dp)) { Text(t("حفظ", "Save")) }
+     }
+    }
+    item {
+     SectionCard(t("اللغة والمظهر", "Language and look"), MirsadIcons.Globe) {
+      Text(t("لغة الواجهة", "Interface language"), style = MaterialTheme.typography.titleSmall)
+      Segmented(listOf(t("العربية", "Arabic") to true, ("English" to false)), s.arabic) { v -> onChange { it.copy(arabic = v) } }
+      Text(t("المظهر", "Theme"), style = MaterialTheme.typography.titleSmall)
+      Segmented(listOf(t("النظام", "System") to ThemeMode.SYSTEM, t("فاتح", "Light") to ThemeMode.LIGHT, t("داكن", "Dark") to ThemeMode.DARK), s.theme) { v -> onChange { it.copy(theme = v) } }
+      ToggleRow(t("تقليل الحركة", "Reduce motion"), t("يوقف الانتقالات والاهتزاز لراحة العين والبطارية", "Stops transitions and haptics for comfort and battery"), s.reduceMotion) { v -> onChange { it.copy(reduceMotion = v) } }
+     }
+    }
    }
-   Text(t("سرعة النطق", "Speech rate") + " " + ltr("%.1f×".format(s.ttsRate)), style = MaterialTheme.typography.titleSmall)
-   Slider(s.ttsRate, { v -> onChange { it.copy(ttsRate = v) } }, valueRange = 0.5f..2f, steps = 5)
-   Text(t("طبقة الصوت", "Pitch") + " " + ltr("%.1f×".format(s.ttsPitch)), style = MaterialTheme.typography.titleSmall)
-   Slider(s.ttsPitch, { v -> onChange { it.copy(ttsPitch = v) } }, valueRange = 0.5f..2f, steps = 5)
+   SettingsPage.AI_PRIVACY -> {
+    item { ScreenHeader(t("طريقة التفكير", "How it thinks"), t("أين يخطط مرصاد وماذا يرى", "Where Mirsad plans and what it sees"), onBack) }
+    item {
+     SectionCard(t("مكان التخطيط", "Where planning happens"), MirsadIcons.Chip) {
+      Segmented(listOf(t("محلي فقط", "Local") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> onChange { it.copy(aiMode = v) } }
+      Text(when (s.aiMode) {
+       AiMode.LOCAL -> t("لا يغادر أي شيء هاتفك، ولا تحويل تلقائي للسحابة. مناسب للأوامر البسيطة.", "Nothing leaves your phone and there is no cloud fallback. Good for simple commands.")
+       AiMode.HYBRID -> t("القواعد والنموذج المحلي أولاً، ثم مزودك حين تحتاج المهمة عقلاً أكبر. الأنسب لأغلب الناس.", "Rules and the local model first, then your provider when a task needs more. Best for most people.")
+       AiMode.CLOUD -> t("كل التخطيط عبر مزودك. الأقوى للمهام الطويلة والمعقدة.", "All planning goes through your provider. Strongest for long, complex tasks.")
+      }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    item {
+     SectionCard(t("ماذا يرى المزود", "What the provider sees"), MirsadIcons.Screen) {
+      ToggleRow(t("مشاركة عناصر الشاشة مع المزود", "Share screen elements with provider"),
+       if (s.aiMode == AiMode.LOCAL) t("غير متاح في «محلي فقط»", "Not available in Local only") else t("يرسل نصوص الشاشة الظاهرة (بلا كلمات مرور) ليخطط بدقة أكبر", "Sends visible screen text (no passwords) for better plans"),
+       s.shareScreenWithCloud && s.aiMode != AiMode.LOCAL, enabled = s.aiMode != AiMode.LOCAL) { v -> onChange { it.copy(shareScreenWithCloud = v) } }
+     }
+    }
+    item {
+     SectionCard(t("قبل التنفيذ", "Before running"), MirsadIcons.Hand) {
+      ToggleRow(t("المعاينة أولاً", "Preview first"), t("يعرض الخطة ويطلب تأكيدك قبل أي نقرة. أوقفه ليبدأ فوراً، وتبقى الخطوات الحساسة بموافقتك.", "Shows the plan and asks before any tap. Turn off to start immediately; sensitive steps still ask."), s.dryRunFirst) { v -> onChange { it.copy(dryRunFirst = v) } }
+     }
+    }
+   }
+   SettingsPage.PRIVACY -> {
+    item { ScreenHeader(t("السجل والخصوصية", "History and privacy"), t("ما يُحفظ على هاتفك ولمدة كم", "What is kept on your phone and for how long"), onBack) }
+    item {
+     SectionCard(t("سجل المهام", "Task history"), MirsadIcons.History) {
+      ToggleRow(t("حفظ المهام", "Keep task history"), t("مشفّر على الهاتف فقط، يفيد في الاستئناف والمراجعة", "Encrypted on the phone only, useful to resume and review"), s.historyEnabled) { v -> onChange { it.copy(historyEnabled = v) } }
+      Text(t("مدة الاحتفاظ", "Keep for") + ": " + ltr("${s.retentionDays}") + t(" يوماً", " days"), style = MaterialTheme.typography.titleSmall)
+      Slider(s.retentionDays.toFloat(), { v -> onChange { it.copy(retentionDays = v.toInt()) } }, valueRange = 1f..365f)
+      ToggleRow(t("سجل الأوامر الصوتية", "Voice command log"), t("يحفظ نص ما سمعه مرصاد ضمن السجل. الصوت نفسه لا يُحفظ أبداً.", "Keeps the recognized text in history. Audio itself is never stored."), s.voiceLog) { v -> onChange { it.copy(voiceLog = v) } }
+     }
+    }
+    item {
+     SectionCard(t("الذاكرة", "Memory"), MirsadIcons.Memory) {
+      Text(t("الأنواع المسموح بحفظها", "Types allowed to be saved"), style = MaterialTheme.typography.titleSmall)
+      MemoryType.entries.forEach { type ->
+       ToggleRow(memoryLabel(type), null, type.name !in s.disabledMemory) { on ->
+        onChange { it.copy(disabledMemory = if (on) it.disabledMemory - type.name else it.disabledMemory + type.name) }
+       }
+      }
+      var confirm by remember { mutableStateOf(false) }
+      OutlinedButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(6.dp)); Text(t("مسح كل الذاكرة", "Erase all memory")) }
+      if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(t("مسح كل الذاكرة؟", "Erase all memory?")) },
+       text = { Text(t("لا يمكن التراجع. المهارات تبقى.", "This can't be undone. Skills are kept.")) },
+       confirmButton = { TextButton(onClick = { confirm = false; onClearMemory() }) { Text(t("مسح", "Erase")) } },
+       dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("إلغاء", "Cancel")) } })
+     }
+    }
+   }
+   SettingsPage.SYSTEM -> {
+    item { ScreenHeader(t("الأداء والتنزيل", "Performance and downloads"), t("كيف يستهلك مرصاد ذاكرة هاتفك وبياناتك", "How Mirsad uses your phone's memory and data"), onBack) }
+    item {
+     SectionCard(t("الذاكرة", "Memory"), MirsadIcons.Bolt) {
+      Segmented(listOf(t("تلقائي", "Auto") to LowMemory.AUTO, t("موفّر", "Saver") to LowMemory.ON, t("كامل", "Full") to LowMemory.OFF), s.lowMemory) { v -> onChange { it.copy(lowMemory = v) } }
+      Text(t("«موفّر» يفرّغ النماذج من الذاكرة بعد ثوانٍ من الخمول، مناسب لهواتف 4GB.", "“Saver” unloads models seconds after idle, good for 4GB phones."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    item {
+     SectionCard(t("التنزيل", "Downloads"), MirsadIcons.Download) {
+      ToggleRow(t("النماذج عبر Wi-Fi فقط", "Models on Wi-Fi only"), t("يمنع استهلاك باقة البيانات بملفات كبيرة", "Avoids using mobile data for large files"), s.wifiOnlyDownloads) { v -> onChange { it.copy(wifiOnlyDownloads = v) } }
+     }
+    }
+   }
+   else -> item { ScreenHeader(t("الإعدادات", "Settings"), null, onBack) }
   }
-  SectionCard(t("الأداء", "Performance"), MirsadIcons.Bolt) {
-   Segmented(listOf(t("تلقائي", "Auto") to LowMemory.AUTO, t("ذاكرة منخفضة", "Low memory") to LowMemory.ON, t("كامل", "Full") to LowMemory.OFF), s.lowMemory) { v -> onChange { it.copy(lowMemory = v) } }
-   ToggleRow(t("تنزيل النماذج عبر Wi-Fi فقط", "Download models on Wi-Fi only"), null, s.wifiOnlyDownloads) { v -> onChange { it.copy(wifiOnlyDownloads = v) } }
-  }
-  SectionCard {
-   NavRow(t("الذاكرة والمهارات", "Memory and skills"), t("ما يتذكره مرصاد وما علّمته", "What Mirsad remembers and what you taught it"), MirsadIcons.Memory) { onOpen(SettingsPage.MEMORY) }
-   NavRow(t("مركز الأذونات", "Permissions center"), t("ما الذي يحتاجه مرصاد ولماذا", "What Mirsad needs and why"), MirsadIcons.Key) { onOpen(SettingsPage.PERMISSIONS) }
-   NavRow(t("مركز الأمان", "Security center"), t("سجل الأحداث الأمنية", "Security event log"), MirsadIcons.Shield, Tone.WARN) { onOpen(SettingsPage.SECURITY) }
-   NavRow(t("فهم الشاشة", "Screen understanding"), t("ما يراه الوكيل الآن", "What the agent sees now"), MirsadIcons.Screen) { onOpen(SettingsPage.SCREEN) }
-   NavRow(t("ميدان الاختبار", "Test arena"), t("جرّب الوكيل على شاشة اصطناعية", "Try the agent on a synthetic screen"), MirsadIcons.Bolt, Tone.GOOD, onArena)
-   NavRow(t("التشخيص", "Diagnostics"), t("الذاكرة والخدمات والشبكة", "Memory, services and network"), MirsadIcons.Phone, Tone.NEUTRAL) { onOpen(SettingsPage.DIAGNOSTICS) }
-  }
-  Text("${BrandConfig.NAME_EN} · ${BrandConfig.NAME_AR}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
  }
 }
 

@@ -9,7 +9,7 @@ Output: no greetings or filler. One-line summary before code.
 
 ## Build (CI is the compiler)
 - Toolchain is pinned and proven: Gradle 9.3.1 (wrapper jar SHA-256 b3a875dd…), AGP 9.1.1 with built-in Kotlin 2.2.10, compileSdk/targetSdk 37, minSdk 29, JDK 17.
-- `.github/workflows/android-release.yml` runs `test`, `lintRelease`, `:app:assembleRelease`, signs with `tools/sign-release.sh`, uploads `MIRSAD-AI-Release.apk`, publishes `latest-build` on main and a Release on tags `v*` only when signed with the owner key.
+- `.github/workflows/android-release.yml` runs `test`, `lintRelease`, `:app:assembleRelease`, signs with `tools/sign-release.sh`, builds per-ABI APKs (arm64 `MIRSAD-AI-Release.apk` for phones, x86_64 for E2E only), and after E2E passes publishes `v<version>` from `version.json` automatically, only when signed with the owner key. `latest-build` is a transitional channel for 1.0.0 installs.
 - Signing secrets: KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD. Never commit keystores.
 - Read CI failures with `gh run view <id> --log-failed -R Dev-saged/MMIRSAD-AI`.
 

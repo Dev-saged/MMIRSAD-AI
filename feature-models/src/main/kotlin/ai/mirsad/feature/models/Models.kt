@@ -16,6 +16,95 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 private fun gb(b: Long) = "%.2f GB".format(b / 1_073_741_824.0)
+private fun size(b: Long) = if (b >= 1_000_000_000) gb(b) else "%.0f MB".format(b / 1_048_576.0)
+
+enum class ModelGroup { LISTEN, SCREEN, PLAN }
+
+private fun groupOf(k: ModelKind) = when (k) { ModelKind.LLM -> ModelGroup.PLAN; ModelKind.OCR -> ModelGroup.SCREEN; else -> ModelGroup.LISTEN }
+
+/** اختيار تلقائي حسب ذاكرة الجهاز: سماع وقراءة شاشة دائماً، ومخطط محلي فقط حين تتسع الذاكرة. */
+fun recommendedFor(totalMb: Long): Set<String> = buildSet {
+ add(if (totalMb >= 5500) "whisper-base-int8" else "whisper-tiny-int8")
+ add("tessdata")
+ if (totalMb >= 5500) add("qwen2.5-1.5b-q8")
+}
+
+@Composable
+private fun ModelGroup.title() = when (this) {
+ ModelGroup.LISTEN -> t("السماع", "Listening")
+ ModelGroup.SCREEN -> t("قراءة الشاشة بالصورة", "Reading the screen image")
+ ModelGroup.PLAN -> t("التخطيط المحلي (اختياري)", "On-device planning (optional)")
+}
+
+@Composable
+private fun ModelGroup.why() = when (this) {
+ ModelGroup.LISTEN -> t("يحوّل صوتك إلى أمر دون إنترنت، ويشغّل عبارة التنبيه. تحتاج واحداً فقط.", "Turns your voice into a command offline and powers the wake phrase. You need only one.")
+ ModelGroup.SCREEN -> t("يقرأ النص من صورة الشاشة حين لا تكشف التطبيقات عناصرها.", "Reads text from the screen image when apps hide their elements.")
+ ModelGroup.PLAN -> t("يفهم الأوامر البسيطة بلا إنترنت. المهام الطويلة تحتاج مزوداً سحابياً.", "Understands simple commands offline. Long tasks need a cloud provider.")
+}
+
+@Composable
+private fun arabicTitle(id: String, fallback: String) = when (id) {
+ "qwen2.5-1.5b-q8" -> t("مخطِّط سريع · Qwen 2.5", "Fast planner · Qwen 2.5")
+ "deepseek-r1-qwen-1.5b-q8" -> t("مخطِّط متأنٍّ · DeepSeek R1", "Careful planner · DeepSeek R1")
+ "whisper-tiny-int8" -> t("سماع خفيف · Whisper Tiny", "Light listening · Whisper Tiny")
+ "whisper-base-int8" -> t("سماع أدق · Whisper Base", "Accurate listening · Whisper Base")
+ "tessdata" -> t("قارئ نصوص الشاشة · Tesseract", "Screen text reader · Tesseract")
+ else -> fallback
+}
+
+@Composable
+private fun arabicNote(id: String, note: String) = when (id) {
+ "qwen2.5-1.5b-q8" -> t("الأفضل للأوامر اليومية بلا إنترنت: افتح، ابحث، اكتب. يحتاج هاتفاً بذاكرة 6GB.", "Best for everyday offline commands: open, search, type. Needs a 6GB phone.")
+ "deepseek-r1-qwen-1.5b-q8" -> t("يفكّر قبل الإجابة فيكون أدق لكنه أبطأ. نزّله فقط إن لم يكفك الأول.", "Thinks before answering: more accurate but slower. Get it only if the first isn't enough.")
+ "whisper-tiny-int8" -> t("سريع وخفيف، مناسب للأجهزة ذات الذاكرة المحدودة.", "Fast and light, for phones with limited memory.")
+ "whisper-base-int8" -> t("يفهم العربية واللهجات أفضل، ويحتاج ذاكرة أكبر قليلاً.", "Understands Arabic and dialects better, needs a little more memory.")
+ "tessdata" -> t("صغير جداً (5MB) للعربية والإنجليزية. يعمل على Android 11 فما فوق.", "Tiny (5MB), Arabic and English. Works on Android 11 and later.")
+ else -> note
+}
+
+@Composable
+private fun ModelCard(
+ st: ModelStatus, active: String?, memory: DeviceMemory, recommended: Boolean,
+ onDownload: (String) -> Unit, onPause: (String) -> Unit, onDelete: (String) -> Unit, onActivate: (String?) -> Unit,
+) {
+ val m = st.model
+ val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
+ SectionCard(arabicTitle(m.id, m.name), when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; else -> MirsadIcons.Wave }) {
+  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+   if (recommended) StatusChip(t("موصى به لجهازك", "Recommended"), MirsadIcons.Sparkle, Tone.GOOD)
+   if (!fits && m.kind == ModelKind.LLM) StatusChip(t("أكبر من ذاكرة جهازك", "Too big for this phone"), tone = Tone.WARN)
+  }
+  Text(arabicNote(m.id, m.note), style = MaterialTheme.typography.bodyMedium)
+  Text(ltr(size(m.size)) + " · " + t("ذاكرة ", "RAM ") + ltr("%.1f GB".format(m.minRamMb / 1024.0)) + " · " + ltr(m.license), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val pct = if (m.size > 0) (st.done * 100 / m.size).toInt() else 0
+  when (st.state) {
+   ModelState.DOWNLOADING, ModelState.QUEUED, ModelState.VERIFYING -> {
+    LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth())
+    Text(when (st.state) { ModelState.VERIFYING -> t("يتحقق من سلامة الملف…", "Verifying file…"); ModelState.QUEUED -> t("بانتظار الشبكة…", "Waiting for network…"); else -> ltr("$pct%") + " · " + ltr(size(st.done)) }, style = MaterialTheme.typography.labelMedium)
+    OutlinedButton(onClick = { onPause(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف مؤقت", "Pause")) }
+   }
+   ModelState.READY -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (m.kind == ModelKind.LLM) {
+     if (active == m.id) StatusChip(t("مفعّل", "Active"), MirsadIcons.Check, Tone.GOOD)
+     else Button(onClick = { onActivate(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تفعيل", "Activate")) }
+    } else StatusChip(t("جاهز ويعمل", "Ready"), MirsadIcons.Check, Tone.GOOD)
+    TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف", "Delete")) }
+   }
+   ModelState.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(ltr("$pct%"), style = MaterialTheme.typography.labelMedium)
+    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("استكمال", "Resume")) }
+    TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف الجزء", "Delete part")) }
+   }
+   ModelState.FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    StatusChip(t("فشل: ", "Failed: ") + (st.error ?: "?"), tone = Tone.BAD)
+    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إعادة", "Retry")) }
+   }
+   ModelState.NOT_DOWNLOADED -> if (recommended) Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Download, null); Spacer(Modifier.width(6.dp)); Text(t("تنزيل", "Download")) }
+    else OutlinedButton(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Download, null); Spacer(Modifier.width(6.dp)); Text(t("تنزيل", "Download")) }
+  }
+ }
+}
 
 data class DeviceMemory(val totalMb: Long, val availMb: Long, val lowRam: Boolean)
 
@@ -28,10 +117,32 @@ fun ModelsScreen(
  statuses: List<ModelStatus>, active: String?, engine: EngineStatus, memory: DeviceMemory, wifiOnly: Boolean, testResult: String?,
  onBack: () -> Unit, onDownload: (String) -> Unit, onPause: (String) -> Unit, onDelete: (String) -> Unit,
  onActivate: (String?) -> Unit, onUnload: () -> Unit, onTest: () -> Unit, onImport: (sha: String) -> Unit,
+ onDownloadMany: (List<String>) -> Unit = { ids -> ids.forEach(onDownload) },
 ) {
  var sha by remember { mutableStateOf("") }
+ val recommended = remember(memory.totalMb) { recommendedFor(memory.totalMb) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item { ScreenHeader(t("النماذج المحلية", "Local models"), t("تعمل دون إنترنت بعد التنزيل", "Work offline once downloaded"), onBack) }
+  item {
+   val missing = statuses.filter { it.model.id in recommended && it.state != ModelState.READY }
+   val bytes = missing.sumOf { it.model.size - it.done }
+   SectionCard(t("الموصى به لجهازك", "Recommended for your phone"), MirsadIcons.Sparkle) {
+    Text(t("ذاكرة جهازك ", "Your phone has ") + ltr("%.1f GB".format(memory.totalMb / 1024.0)) + t(". هذا ما تحتاجه فعلاً:", ". This is what you actually need:"), style = MaterialTheme.typography.bodyMedium)
+    statuses.filter { it.model.id in recommended }.forEach { st ->
+     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Icon(if (st.state == ModelState.READY) MirsadIcons.Check else MirsadIcons.Download, null, tint = if (st.state == ModelState.READY) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(arabicTitle(st.model.id, st.model.name) + " · " + ltr(size(st.model.size)), style = MaterialTheme.typography.bodyMedium)
+     }
+    }
+    Text(t("المهام الطويلة والمعقدة (مثل متابعة الرسائل لساعات) تحتاج مزوداً سحابياً من «الذكاء ← المزودون». النموذج المحلي للأوامر البسيطة بلا إنترنت.",
+     "Long, complex tasks (like handling messages for hours) need a cloud provider under AI → Providers. The local model is for simple offline commands."),
+     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (missing.isEmpty()) StatusChip(t("كل الموصى به جاهز", "Everything recommended is ready"), MirsadIcons.Check, Tone.GOOD)
+    else Button(onClick = { onDownloadMany(missing.map { it.model.id }) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+     Icon(MirsadIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(t("نزّل الموصى به", "Download recommended") + " · " + ltr(size(bytes)))
+    }
+   }
+  }
   item {
    SectionCard(t("الجهاز والمحرك", "Device & engine"), MirsadIcons.Chip) {
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
@@ -46,39 +157,16 @@ fun ModelsScreen(
     if (wifiOnly) StatusChip(t("التنزيل عبر Wi-Fi فقط", "Downloads on Wi-Fi only"), MirsadIcons.Download, Tone.INFO)
    }
   }
-  items(statuses, key = { it.model.id }) { st ->
-   val m = st.model
-   val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
-   SectionCard(m.name, when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; else -> MirsadIcons.Wave }) {
-    Text(ltr(gb(m.size)) + " · " + m.license + " · " + t("يتطلب ذاكرة ", "needs RAM ") + ltr("${m.minRamMb} MiB"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(m.note, style = MaterialTheme.typography.bodySmall)
-    if (!fits && m.kind == ModelKind.LLM) StatusChip(t("قد لا يكفي هذا الجهاز", "May not fit this device"), tone = Tone.WARN)
-    val pct = if (m.size > 0) (st.done * 100 / m.size).toInt() else 0
-    when (st.state) {
-     ModelState.DOWNLOADING, ModelState.QUEUED, ModelState.VERIFYING -> {
-      LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth())
-      Text(when (st.state) { ModelState.VERIFYING -> t("يتحقق من البصمة…", "Verifying checksum…"); ModelState.QUEUED -> t("بانتظار الشبكة…", "Waiting for network…"); else -> ltr("$pct%") }, style = MaterialTheme.typography.labelMedium)
-      OutlinedButton(onClick = { onPause(m.id) }) { Text(t("إيقاف مؤقت", "Pause")) }
-     }
-     ModelState.READY -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      if (m.kind == ModelKind.LLM) {
-       if (active == m.id) StatusChip(t("مفعّل", "Active"), MirsadIcons.Check, Tone.GOOD)
-       else Button(onClick = { onActivate(m.id) }) { Text(t("تفعيل", "Activate")) }
-      } else StatusChip(t("جاهز", "Ready"), MirsadIcons.Check, Tone.GOOD)
-      TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف", "Delete")) }
-     }
-     ModelState.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(ltr("$pct%"), style = MaterialTheme.typography.labelMedium)
-      Button(onClick = { onDownload(m.id) }) { Text(t("استكمال", "Resume")) }
-      TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف الجزء", "Delete part")) }
-     }
-     ModelState.FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      StatusChip(t("فشل: ", "Failed: ") + (st.error ?: "?"), tone = Tone.BAD)
-      Button(onClick = { onDownload(m.id) }) { Text(t("إعادة", "Retry")) }
-     }
-     ModelState.NOT_DOWNLOADED -> Button(onClick = { onDownload(m.id) }) { Icon(MirsadIcons.Download, null); Spacer(Modifier.width(6.dp)); Text(t("تنزيل", "Download")) }
+  ModelGroup.entries.forEach { g ->
+   val inGroup = statuses.filter { groupOf(it.model.kind) == g }
+   if (inGroup.isEmpty()) return@forEach
+   item(key = "g-" + g.name) {
+    Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
+     Text(g.title(), style = MaterialTheme.typography.titleMedium)
+     Text(g.why(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
    }
+   items(inGroup, key = { it.model.id }) { st -> ModelCard(st, active, memory, st.model.id in recommended, onDownload, onPause, onDelete, onActivate) }
   }
   item {
    SectionCard(t("استيراد نموذج موثوق", "Import a trusted model"), MirsadIcons.Lock) {

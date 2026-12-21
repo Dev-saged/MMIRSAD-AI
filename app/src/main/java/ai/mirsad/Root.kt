@@ -8,6 +8,14 @@ import ai.mirsad.feature.settings.PermissionsScreen
 import ai.mirsad.feature.settings.SecurityCenterScreen
 import ai.mirsad.feature.settings.SettingsPage
 import ai.mirsad.feature.settings.SettingsScreen
+import ai.mirsad.feature.settings.SettingsSubPage
+import ai.mirsad.ui.LocalMirsad
+import ai.mirsad.ui.NavHost
+import ai.mirsad.ui.NavStack
+import ai.mirsad.ui.rememberNavStack
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import ai.mirsad.memory.AppSettings
 import ai.mirsad.memory.MemoryType
 import ai.mirsad.memory.ThemeMode
@@ -62,77 +70,105 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
 @Composable
 private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
- var taskId by rememberSaveable { mutableStateOf<String?>(null) }
- var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
- val scope = rememberCoroutineScope()
+ val tasks = rememberNavStack("tasks")
+ val ai = rememberNavStack("MAIN")
+ val settings = rememberNavStack(SettingsPage.MAIN.name)
+ val stackOf = { t: Tab -> when (t) { Tab.TASKS -> tasks; Tab.AI -> ai; Tab.SETTINGS -> settings; Tab.HOME -> null } }
+ val tabs = rememberSaveableStateHolder()
+ val reduce = LocalMirsad.current.reduceMotion
 
- BackHandler(enabled = taskId != null || page != SettingsPage.MAIN || tab != Tab.HOME) {
-  when {
-   taskId != null -> taskId = null
-   page != SettingsPage.MAIN -> page = SettingsPage.MAIN
-   else -> tab = Tab.HOME
-  }
+ // الرجوع يغلق الصفحة الحالية فقط ويعيدك لموضعك السابق، ثم يعود للرئيسية
+ BackHandler(enabled = stackOf(tab)?.canPop == true || tab != Tab.HOME) {
+  if (stackOf(tab)?.pop() != true) tab = Tab.HOME
  }
+ val select: (Tab) -> Unit = { t -> if (tab == t) stackOf(t)?.popToRoot() else tab = t }
+ val openSettings: (SettingsPage) -> Unit = { p -> tab = Tab.SETTINGS; settings.popToRoot(); settings.push(p.name) }
+ val openModels: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("MODELS") }
 
  Scaffold(
   bottomBar = {
    NavigationBar {
-    TabItem(tab == Tab.HOME, MirsadIcons.Home, t("الرئيسية", "Home")) { tab = Tab.HOME; taskId = null }
-    TabItem(tab == Tab.TASKS, MirsadIcons.Tasks, t("المهام", "Tasks")) { tab = Tab.TASKS }
-    TabItem(tab == Tab.AI, MirsadIcons.Chip, t("الذكاء", "AI")) { tab = Tab.AI }
-    TabItem(tab == Tab.SETTINGS, MirsadIcons.Settings, t("الإعدادات", "Settings")) { tab = Tab.SETTINGS; page = SettingsPage.MAIN }
+    TabItem(tab == Tab.HOME, MirsadIcons.Home, t("الرئيسية", "Home")) { select(Tab.HOME) }
+    TabItem(tab == Tab.TASKS, MirsadIcons.Tasks, t("المهام", "Tasks")) { select(Tab.TASKS) }
+    TabItem(tab == Tab.AI, MirsadIcons.Chip, t("الذكاء", "AI")) { select(Tab.AI) }
+    TabItem(tab == Tab.SETTINGS, MirsadIcons.Settings, t("الإعدادات", "Settings")) { select(Tab.SETTINGS) }
    }
   },
  ) { pad ->
   Box(Modifier.padding(pad)) {
-   AnimatedContent(Triple(tab, taskId, page), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tabs") { (current, openTask, settingsPage) ->
-    when (current) {
-     Tab.HOME -> HomeRoute(activity, graph, s) { id -> taskId = id; tab = Tab.TASKS }
-     Tab.TASKS -> {
-      val tasksFlow = remember { graph.history.recent() }
-      val tasks by tasksFlow.collectAsState(initial = emptyList())
-      if (openTask != null) {
-       val stepsFlow = remember(openTask) { graph.history.steps(openTask) }
-       val steps by stepsFlow.collectAsState(initial = emptyList())
-       TaskDetailScreen(tasks.firstOrNull { it.id == openTask }, steps, onBack = { taskId = null }) { id ->
-        scope.launch { graph.history.delete(id) }; taskId = null
-       }
-      } else HistoryScreen(tasks, s.historyEnabled, onOpen = { taskId = it }, onClear = { scope.launch { graph.history.clear() } }) {
-       Spacer(Modifier.height(8.dp))
-       SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
-        ai.mirsad.ui.NavRow(t("مهاراتك والتعليم بالعرض", "Your skills and teach by showing"), t("خطوات تكررها بعبارة واحدة", "Repeated steps behind one phrase"), MirsadIcons.Hand) { tab = Tab.SETTINGS; page = SettingsPage.MEMORY }
-       }
-      }
-     }
-     Tab.AI -> AiRoute(graph, s, update)
-     Tab.SETTINGS -> when (settingsPage) {
-      SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { page = it }, onClearMemory = { scope.launch { graph.memory.clear() } }) {
-       runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) }
-      }
-      SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic) { page = SettingsPage.MAIN }
-      SettingsPage.SECURITY -> {
-       val eventsFlow = remember { graph.security.recent() }
-       val events by eventsFlow.collectAsState(initial = emptyList())
-       SecurityCenterScreen(events, onBack = { page = SettingsPage.MAIN }) { scope.launch { graph.security.clear() } }
-      }
-      SettingsPage.SCREEN -> {
-       var snap by remember { mutableStateOf(ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state) }
-       val svc by ai.mirsad.accessibility.AccessibilityHub.service.collectAsState()
-       ai.mirsad.feature.screencontrol.ScreenUnderstandingScreen(snap, svc != null, onBack = { page = SettingsPage.MAIN },
-        onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
-        onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
-      }
-      SettingsPage.MEMORY -> MemoryRoute(activity, graph, s, update, onBack = { page = SettingsPage.MAIN }) { tab = Tab.HOME }
-      SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = { page = SettingsPage.MAIN }) { tab = Tab.AI }
-      SettingsPage.DIAGNOSTICS -> {
-       var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
-       DiagnosticsScreen(rows, onBack = { page = SettingsPage.MAIN }) { rows = Diagnostics.read(activity, s) }
-      }
+   AnimatedContent(tab, transitionSpec = {
+    if (reduce) fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+    else (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(120))
+   }, label = "tabs") { current ->
+    tabs.SaveableStateProvider(current.name) {
+     when (current) {
+      Tab.HOME -> HomeRoute(activity, graph, s) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
+      Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
+      Tab.AI -> AiRoute(graph, s, update, ai)
+      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onHome = { tab = Tab.HOME }) }
      }
     }
    }
   }
  }
+}
+
+@Composable
+private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills: () -> Unit) {
+ val scope = rememberCoroutineScope()
+ val tasksFlow = remember { graph.history.recent() }
+ val tasks by tasksFlow.collectAsState(initial = emptyList())
+ NavHost(stack) { key ->
+  val openTask = key.removePrefix("task:").takeIf { key.startsWith("task:") }
+  if (openTask != null) {
+   val stepsFlow = remember(openTask) { graph.history.steps(openTask) }
+   val steps by stepsFlow.collectAsState(initial = emptyList())
+   TaskDetailScreen(tasks.firstOrNull { it.id == openTask }, steps, onBack = { stack.pop() }) { id ->
+    scope.launch { graph.history.delete(id) }; stack.pop()
+   }
+  } else HistoryScreen(tasks, s.historyEnabled, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() } }) {
+   Spacer(Modifier.height(8.dp))
+   SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
+    ai.mirsad.ui.NavRow(t("مهاراتك والتعليم بالعرض", "Your skills and teach by showing"), t("خطوات تكررها بعبارة واحدة", "Repeated steps behind one phrase"), MirsadIcons.Hand, onClick = onSkills)
+   }
+  }
+ }
+}
+
+@Composable
+private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, page: SettingsPage, stack: NavStack, onAi: () -> Unit, onModels: () -> Unit, onHome: () -> Unit) {
+ val scope = rememberCoroutineScope()
+ val back: () -> Unit = { stack.pop() }
+ when (page) {
+  SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },
+   onArena = { runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) } },
+   onOpenAi = onAi, version = BuildConfigVersion.name(activity))
+  SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM ->
+   SettingsSubPage(page, s, update, back) { scope.launch { graph.memory.clear() } }
+  SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic, back)
+  SettingsPage.SECURITY -> {
+   val eventsFlow = remember { graph.security.recent() }
+   val events by eventsFlow.collectAsState(initial = emptyList())
+   SecurityCenterScreen(events, onBack = back) { scope.launch { graph.security.clear() } }
+  }
+  SettingsPage.SCREEN -> {
+   var snap by remember { mutableStateOf(ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state) }
+   val svc by ai.mirsad.accessibility.AccessibilityHub.service.collectAsState()
+   ai.mirsad.feature.screencontrol.ScreenUnderstandingScreen(snap, svc != null, onBack = back,
+    onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
+    onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
+  }
+  SettingsPage.MEMORY -> MemoryRoute(activity, graph, s, update, onBack = back, toHome = onHome)
+  SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = back, openModels = onModels)
+  SettingsPage.DIAGNOSTICS -> {
+   var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
+   DiagnosticsScreen(rows, onBack = back) { rows = Diagnostics.read(activity, s) }
+  }
+ }
+}
+
+private object BuildConfigVersion {
+ fun name(ctx: android.content.Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 }
 
 @Composable

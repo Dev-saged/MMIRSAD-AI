@@ -9,8 +9,8 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 11
-  versionName = "1.0.0"
+  versionCode = 12
+  versionName = "1.1.0"
  }
  buildFeatures { compose = true }
  compileOptions {
@@ -22,6 +22,23 @@ android {
    isMinifyEnabled = true
    isShrinkResources = true
    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+  }
+ }
+ // حزمة لكل معمارية: arm64 للهواتف وx86_64 للمحاكي فقط، بدل حزمة شاملة لأربع معماريات
+ splits {
+  abi {
+   isEnable = true
+   reset()
+   include("arm64-v8a", "x86_64")
+   isUniversalApk = false
+  }
+ }
+ packaging {
+  jniLibs {
+   // ضغط المكتبات الأصلية يقلّص التنزيل للنصف تقريباً
+   useLegacyPackaging = true
+   // مكتبة JNI في sherpa-onnx لا تعتمد على واجهتي C/C++
+   excludes += setOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
   }
  }
  lint {
