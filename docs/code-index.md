@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 211 ملفاً · 23434 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 276 · Mission.kt 266
+> 216 ملفاً · 24052 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 331 · Settings.kt 295 · AndroidPorts.kt 276 · Mission.kt 274
 
 ### ./
-- ACCEPTANCE.md (46)
+- ACCEPTANCE.md (50)
 - ACCESSIBILITY.md (7)
 - ACTION_EXECUTOR.md (12)
 - AGENT_ENGINE.md (13)
@@ -50,25 +50,27 @@
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (254): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (209): AiRoute
-- HomeRoute.kt (200): HomeRoute, StopWords
+- HomeRoute.kt (204): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
 - MainActivity.kt (27): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
-- MirsadApp.kt (64): AppGraph, MirsadApp
+- MirsadApp.kt (65): AppGraph, MirsadApp
 - MissionRoute.kt (39): MissionRoute
-- Missions.kt (224): MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
-- Planning.kt (107): PlanOutcome, PlanningService
-- Root.kt (185): Tab, MirsadRoot
+- Missions.kt (231): cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
+- Planning.kt (114): PlanOutcome, PlanningService
+- Root.kt (187): Tab, MirsadRoot
 - Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
+- TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
+- Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
 - Updates.kt (149): UpdateState, Updater, InstallReceiver
 - Vision.kt (97): VisionReader
 - Voice.kt (132): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (53): VoiceRoute
 - WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
-- TestArenaActivity.kt (140): TestArenaActivity
+- TestArenaActivity.kt (141): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
@@ -108,15 +110,17 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (266): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
-- MissionPrompt.kt (71): MissionPrompt
+- Mission.kt (274): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
+- MissionPrompt.kt (74): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
 - Runtime.kt (331): AgentPhase, StepReport, AgentState, Settle, ScreenPort, ActionPort, ApprovalPort +3
+- Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - DecisionTest.kt (29): DecisionTest
 - MissionTest.kt (87): MissionTest
 - RuntimeTest.kt (162): RuntimeTest
+- StagesTest.kt (69): StagesTest
 ### core-ai/
 - build.gradle.kts (12)
 ### core-ai/src/main/kotlin/ai/mirsad/ai/
@@ -269,7 +273,7 @@
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (259): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+- Home.kt (260): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
 ### feature-memory/
 - build.gradle.kts (13)
 ### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
@@ -278,6 +282,7 @@
 - build.gradle.kts (13)
 ### feature-mission/src/main/kotlin/ai/mirsad/feature/mission/
 - MissionScreen.kt (179): AppChoice, MissionActions, MissionScreen
+- Templates.kt (172): StageView, StageRunCard, appLabel, TemplateActions, TemplateStudio
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
