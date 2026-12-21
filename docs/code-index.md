@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 160 ملفاً · 18513 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Agent.kt 240 · Home.kt 232 · AndroidPorts.kt 213
+> 179 ملفاً · 19753 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 8494 · MASTER_PROMPT.md 922 · Dashboard.tsx 800 · globals.css 792 · Runtime.kt 303 · Agent.kt 244 · AndroidPorts.kt 238 · Home.kt 232
 
 ### ./
 - ACCEPTANCE.md (22)
@@ -43,20 +43,21 @@
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
-- build.gradle.kts (66)
+- build.gradle.kts (68)
 ### app/src/main/
 - AndroidManifest.xml (19)
 ### app/src/main/java/ai/mirsad/
-- Agent.kt (240): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
-- AssistantPanels.kt (116): ProvidersPanel, Skills
-- HomeRoute.kt (154): HomeRoute, StopWords
+- Agent.kt (244): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
+- AiRoute.kt (156): AiRoute
+- AssistantPanels.kt (45): Skills
+- HomeRoute.kt (157): HomeRoute, StopWords
 - LegacyStore.kt (16)
-- LocalModel.kt (90): LocalModel, ModelManager
+- LegacyVault.kt (57): LegacyMigration
 - MainActivity.kt (26): MainActivity
-- MirsadApp.kt (43): AppGraph, MirsadApp
-- Providers.kt (105): Provider, Profile, Vault, CompletionApi, Suggestions
+- MirsadApp.kt (55): AppGraph, MirsadApp
+- Planning.kt (104): PlanOutcome, PlanningService
 - Root.kt (153): Tab, MirsadRoot
-- Routes.kt (132): AiRoute, PermissionsRoute, Permissions, Diagnostics
+- Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
 - Voice.kt (57): Voice, Speaker
 ### app/src/main/java/ai/mirsad/arena/
 - TestArenaActivity.kt (106): TestArenaActivity
@@ -80,7 +81,6 @@
 - extraction.xml (2)
 ### app/src/test/java/ai/mirsad/
 - BoundaryTest.kt (8): BoundaryTest
-- ProviderTest.kt (50): ProviderTest
 - StopWordsTest.kt (20): StopWordsTest
 ### core/
 - build.gradle.kts (3)
@@ -106,6 +106,15 @@
 - Runtime.kt (303): AgentPhase, StepReport, AgentState, ScreenPort, ActionPort, ApprovalPort, interface +2
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - RuntimeTest.kt (162): RuntimeTest
+### core-ai/
+- build.gradle.kts (12)
+### core-ai/src/main/kotlin/ai/mirsad/ai/
+- ChatClient.kt (126): Completion, ChatClient
+- ModelPlanner.kt (24): interface, ModelPlanner, ParseResult.planOrNull
+- Providers.kt (42): Protocol, Usage, ConnectionStatus, ProviderKind, ProviderConfig, Capabilities
+- Tester.kt (89): CheckStatus, Check, TestReport, ProviderTester, Router
+### core-ai/src/test/kotlin/ai/mirsad/ai/
+- AiTest.kt (83): AiTest
 ### core-common/
 - build.gradle.kts (3)
 ### core-common/src/main/kotlin/ai/mirsad/common/
@@ -115,20 +124,35 @@
 ### core-database/
 - build.gradle.kts (19)
 ### core-database/src/main/kotlin/ai/mirsad/database/
-- Daos.kt (74): TaskDao, MemoryDao, SkillDao, ProviderDao, ModelDao, SecurityDao
-- Entities.kt (108): TaskEntity, TaskStepEntity, MemoryEntity, SkillEntity, ProviderEntity, LocalModelEntity, SecurityEventEntity
-- MirsadDatabase.kt (33): MirsadDatabase
+- Daos.kt (75): TaskDao, MemoryDao, SkillDao, ProviderDao, ModelDao, SecurityDao
+- Entities.kt (109): TaskEntity, TaskStepEntity, MemoryEntity, SkillEntity, ProviderEntity, LocalModelEntity, SecurityEventEntity
+- MirsadDatabase.kt (38): MirsadDatabase
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (213): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (238): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
 ### core-memory/
-- build.gradle.kts (15)
+- build.gradle.kts (16)
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
+- ProviderStore.kt (99): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
-- Settings.kt (133): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Settings.kt (144): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
+### core-models/
+- build.gradle.kts (10)
+### core-models/src/main/kotlin/ai/mirsad/models/
+- Catalog.kt (63): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
+- Downloads.kt (144): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
+- LocalEngine.kt (97): EngineStatus, LocalEngine
+### core-models/src/test/kotlin/ai/mirsad/models/
+- CatalogTest.kt (20): CatalogTest
+### core-network/
+- build.gradle.kts (8)
+### core-network/src/main/kotlin/ai/mirsad/network/
+- Network.kt (70): Connection, NetworkException, EndpointPolicy, Http, Call.await
+### core-network/src/test/kotlin/ai/mirsad/network/
+- PolicyTest.kt (23): PolicyTest
 ### core-planner/
 - build.gradle.kts (9)
 ### core-planner/src/main/kotlin/ai/mirsad/planner/
@@ -218,10 +242,18 @@
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
 - Home.kt (232): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+### feature-models/
+- build.gradle.kts (14)
+### feature-models/src/main/kotlin/ai/mirsad/feature/models/
+- Models.kt (94): DeviceMemory, ModelsScreen
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
 - Onboarding.kt (190): OnboardingScreen
+### feature-providers/
+- build.gradle.kts (14)
+### feature-providers/src/main/kotlin/ai/mirsad/feature/providers/
+- Providers.kt (163): statusChip, ProvidersScreen, ProviderEditScreen
 ### feature-screen-control/
 - build.gradle.kts (15)
 ### feature-screen-control/src/main/kotlin/ai/mirsad/feature/screencontrol/
@@ -230,7 +262,7 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (196): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
+- Settings.kt (197): SettingsPage, PermissionItem, SettingsScreen, memoryLabel, Segmented, PermissionsScreen, SecurityCenterScreen +1
 ### tools/
 - e2e.sh (31)
 - repomap.py (146): files, symbols, build, main
