@@ -154,7 +154,7 @@ class TemplateController(private val app: android.app.Application, private val g
   }
   val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer)
   engine = e
-  e.start("stage-$i", goal, MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60))
+  e.start("stage-$i", goal, MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal))
   e.state.first { st -> _run.value = _run.value.copy(now = st.last ?: stage.goal); st.phase != MissionPhase.IDLE && !st.active }
   val end = e.state.value
   collected += end.collected

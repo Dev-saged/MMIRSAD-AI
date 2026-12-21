@@ -67,8 +67,11 @@ class AgentController(private val app: Application, private val graph: AppGraph)
  // «الثقة الكاملة»: كل خطوة تمر دون سؤال ما عدا الممنوعات الصلبة (دفع، حذف، خروج، تثبيت، حظر)
  private val approvals = object : ai.mirsad.agent.ApprovalPort {
   override suspend fun approve(step: ai.mirsad.tools.PlannedStep, reason: String, targetLabel: String?): Boolean {
-   val hard = ai.mirsad.agent.PermitGate.isHard(targetLabel) || ai.mirsad.agent.PermitGate.isHard(Describe.action(step.action, false)) || step.action is ai.mirsad.tools.AgentAction.McpCall
-   if (trustAll && !hard) { runCatching { graph.security.log("auto-approved", Describe.action(step.action, false)) }; return true }
+   val what = listOfNotNull(targetLabel, Describe.action(step.action, false)).joinToString(" ")
+   val pay = ai.mirsad.agent.PermitGate.isPay(what)
+   // قاعدة المصدر: ما طلبه المستخدم بنفسه يمر، وما اقترحته الشاشة أو رسالة غريبة يُسأل عنه
+   val hard = (ai.mirsad.agent.PermitGate.isHard(what) && !ai.mirsad.agent.PermitGate.userAsked(what, _command.value)) || step.action is ai.mirsad.tools.AgentAction.McpCall
+   if (trustAll && !hard && !pay) { runCatching { graph.security.log("auto-approved", Describe.action(step.action, false)) }; return true }
    return ApprovalCenter.approve(step, reason, targetLabel)
   }
  }

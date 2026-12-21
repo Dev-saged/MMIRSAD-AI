@@ -169,6 +169,11 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
      }
     }
     item {
+     SectionCard(t("تصوير الشاشة", "Screen capture"), MirsadIcons.Screen) {
+      ToggleRow(t("حماية شاشات مرصاد من التصوير", "Block screenshots of Mirsad"), t("مطفأة افتراضياً: تقدر تصوّر الشاشة وتسجّلها بحرية. فعّلها إن كان هاتفك مشتركاً.", "Off by default: screenshots and recordings work freely. Turn on if your phone is shared."), s.secureScreen) { v -> onChange { it.copy(secureScreen = v) } }
+     }
+    }
+    item {
      SectionCard(t("الذاكرة", "Memory"), MirsadIcons.Memory) {
       Text(t("الأنواع المسموح بحفظها", "Types allowed to be saved"), style = MaterialTheme.typography.titleSmall)
       MemoryType.entries.forEach { type ->

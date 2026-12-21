@@ -67,6 +67,17 @@ class MissionTest {
   assertEquals(MissionPhase.STOPPED, m.state.value.phase)
  }
 
+ @Test fun sourceRuleAllowsOnlyWhatTheUserAsked() {
+  assertTrue(PermitGate.userAsked("Delete chat", "احذف المحادثة مع سارة"))
+  assertFalse(PermitGate.userAsked("Delete chat", "رد على الرسائل"))
+  assertFalse(PermitGate.userAsked("Pay now", "ادفع الفاتورة"))
+  val v = screen(el(2, "Delete chat"))
+  val del = PlannedStep(AgentAction.Tap(Selector(text = "Delete chat")), Expectation.None, Risk.HIGH)
+  assertTrue(PermitGate.check(del, v, v.elements[0], permit.copy(request = "احذف كل المحادثات القديمة"), MissionCounters(), "ai.mirsad") is PermitGate.Verdict.Go)
+  val pay = screen(el(1, "Checkout"))
+  assertTrue(PermitGate.check(PlannedStep(AgentAction.Tap(Selector(text = "Checkout")), Expectation.None), pay, pay.elements[0], permit.copy(request = "checkout"), MissionCounters(), "ai.mirsad") is PermitGate.Verdict.No)
+ }
+
  @Test fun pacerAdaptsToSlowDevices() {
   val p = Pacer()
   repeat(10) { p.record("tap", 2_000, 400) }

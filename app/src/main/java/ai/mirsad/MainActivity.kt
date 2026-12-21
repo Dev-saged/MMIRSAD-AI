@@ -1,6 +1,8 @@
 package ai.mirsad
 
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,7 +22,12 @@ class MainActivity : ComponentActivity() {
   installSplashScreen().setKeepOnScreenCondition { !ready }
   super.onCreate(savedInstanceState)
   enableEdgeToEdge()
-  window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+  // تصوير الشاشة مسموح افتراضياً؛ يُمنع فقط إن فعّل المستخدم «حماية الشاشة»
+  lifecycleScope.launch {
+   graph.settings.settings.collect { st ->
+    if (st.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+   }
+  }
   setContent { MirsadRoot(this, graph) { ready = true } }
  }
 }

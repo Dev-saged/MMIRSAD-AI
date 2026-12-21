@@ -31,6 +31,8 @@ data class MissionPermit(
  val maxSends: Int = 25,
  val maxMinutes: Int = 60,
  val maxDecisions: Int = 1500,
+ /** نص طلب المستخدم نفسه: ما طلبه صراحة من حذف أو خروج يُسمح به، وما اقترحته الشاشة يُرفض. */
+ val request: String = "",
 ) {
  fun packages(): Set<String> = apps.flatMap { Apps.find(it)?.packages ?: listOf(it) }.toSet()
 }
@@ -78,8 +80,33 @@ object PermitGate {
  ).map { TextSafety.normalizeArabic(it) }
  private val send = listOf("send", "reply", "post", "comment", "share", "ارسال", "ارسل", "رد", "نشر", "تعليق", "مشاركه").map { TextSafety.normalizeArabic(it) }
 
- /** أفعال لا يقرّها أي تصريح ولا «الثقة الكاملة»: الدفع والحذف والخروج والتثبيت والحظر. */
+ /** أفعال حساسة: لا تمر إلا إذا طلبها المستخدم بنفسه في أمره. */
  fun isHard(text: String?): Boolean { val l = TextSafety.normalizeArabic(text.orEmpty()); return l.isNotBlank() && hard.any { l.contains(it) } }
+
+ private val pay = listOf("pay", "payment", "buy now", "purchase", "checkout", "transfer", "دفع", "ادفع", "شراء", "اشتر", "تحويل").map { TextSafety.normalizeArabic(it) }
+
+ /** الدفع ثابت المنع: لا ينفذه مرصاد آلياً أبداً، حتى لو طُلب. */
+ fun isPay(text: String?): Boolean { val l = TextSafety.normalizeArabic(text.orEmpty()); return l.isNotBlank() && pay.any { l.contains(it) } }
+
+ private val groups = listOf(
+  listOf("delete", "remove", "حذف", "احذف", "امسح", "مسح"),
+  listOf("log out", "logout", "sign out", "تسجيل الخروج", "سجل خروج", "اخرج من الحساب"),
+  listOf("uninstall", "الغاء التثبيت", "احذف التطبيق"),
+  listOf("install", "تثبيت", "ثبت", "نزل التطبيق"),
+  listOf("block", "حظر", "احظر"),
+  listOf("report", "ابلاغ", "بلغ"),
+  listOf("unfollow", "الغاء المتابعه", "الغ المتابعه"),
+  listOf("deactivate", "تعطيل الحساب", "عطل الحساب"),
+ ).map { g -> g.map { TextSafety.normalizeArabic(it) } }
+
+ /** هل الفعل الحساس في الهدف طلبه المستخدم بكلماته؟ نص الشاشة لا يُحتسب طلباً. */
+ fun userAsked(label: String?, request: String): Boolean {
+  if (isPay(label)) return false
+  val l = TextSafety.normalizeArabic(label.orEmpty()); val r = TextSafety.normalizeArabic(request)
+  if (r.isBlank()) return false
+  val needed = groups.filter { g -> g.any { l.contains(it) } }
+  return needed.isNotEmpty() && needed.all { g -> g.any { r.contains(it) } }
+ }
 
  sealed interface Verdict {
   data class Go(val isSend: Boolean) : Verdict
@@ -97,7 +124,8 @@ object PermitGate {
   val pkg = screen?.pkg
   if (pkg != null && pkg !in pkgs && pkg != selfPackage && a !is AgentAction.Back && a !is AgentAction.Home && a !is AgentAction.Done && a !is AgentAction.WaitFor && a !is AgentAction.ReadScreen) return Verdict.No("outside permitted apps")
   val label = TextSafety.normalizeArabic(listOfNotNull(target?.text, target?.desc, target?.resourceId, (a as? AgentAction.Tap)?.target?.text, (a as? AgentAction.Tap)?.target?.desc).joinToString(" "))
-  if (isHard(label)) return Verdict.No("forbidden in missions")
+  if (isPay(label)) return Verdict.No("payment is never automated")
+  if (isHard(label) && !userAsked(label, permit.request)) return Verdict.No("forbidden in missions")
   val isSend = (a is AgentAction.Tap && send.any { label.contains(it) }) || (a is AgentAction.TypeText && a.submit)
   if (a is AgentAction.TypeText && !permit.allowTyping) return Verdict.No("typing not permitted")
   if (isSend && !permit.allowSend) return Verdict.No("sending not permitted")

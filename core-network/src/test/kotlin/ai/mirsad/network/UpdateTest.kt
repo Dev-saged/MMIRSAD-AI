@@ -19,4 +19,8 @@ class UpdateTest {
   assertFalse(UpdatePolicy.signerOk(setOf("aa"), setOf("aa")))
   assertFalse(UpdatePolicy.signerOk(pin, setOf("bb")))
  }
+ @org.junit.Test fun highlightsFromReleaseNotes() {
+  val md = "# MIRSAD AI 1.4.0\n\n## الإضافات\n- **مزودون مجانيون بنقرة** (الذكاء): Gemini وGroq\n  - تفصيل داخلي\n- **صوت بشري**: 20 صوتاً\n\n## المميزات\n- شيء آخر\n"
+  org.junit.Assert.assertEquals(listOf("مزودون مجانيون بنقرة", "صوت بشري"), UpdatePolicy.highlights(md))
+ }
 }

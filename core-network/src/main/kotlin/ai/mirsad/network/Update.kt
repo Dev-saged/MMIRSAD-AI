@@ -24,6 +24,16 @@ object UpdatePolicy {
   if (!v.matches(Regex("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) || c <= 0) null else Remote(v, c)
  }.getOrNull()
 
+ /** أبرز الإضافات من ملاحظات الإصدار: أول بنود قائمة «الإضافات» بلا تنسيق. */
+ fun highlights(md: String, max: Int = 4): List<String> {
+  val lines = md.lines()
+  val start = lines.indexOfFirst { it.trim().startsWith("## ") && (it.contains("الإضافات") || it.contains("Added", true)) }
+  val section = if (start >= 0) lines.drop(start + 1).takeWhile { !it.trim().startsWith("## ") } else lines
+  return section.filter { it.trimStart().startsWith("- ") && !it.startsWith("  ") }
+   .map { it.trim().removePrefix("- ").replace(Regex("\\*\\*|`"), "").replace(Regex("\\s*\\(.*?\\)"), "").substringBefore(":").trim() }
+   .filter { it.isNotBlank() }.take(max)
+ }
+
  fun isNewer(remote: Remote, currentCode: Long) = remote.code > currentCode
 
  /** يقبل الحزمة فقط إن طابق موقّعها المفتاح المثبّت وتوقيع النسخة المثبتة حالياً. */

@@ -140,10 +140,11 @@ jobs:
             fi
           else
             # كل رقم إصدار جديد على main يصبح إصداراً مستقراً تلقائياً
+            cp "docs/releases/v${version}.md" RELEASE-NOTES.md
             if ! gh release view "v${version}" > /dev/null 2>&1; then
-              gh release create "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json --target "$GITHUB_SHA" --title "MIRSAD AI v${version}" --notes-file "docs/releases/v${version}.md" --latest
+              gh release create "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json RELEASE-NOTES.md --target "$GITHUB_SHA" --title "MIRSAD AI v${version}" --notes-file "docs/releases/v${version}.md" --latest
             else
-              gh release upload "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json --clobber
+              gh release upload "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json RELEASE-NOTES.md --clobber
             fi
             # قناة latest-build القديمة تبقى للنسخ 1.0.0 المثبتة فقط حتى تنتقل إلى releases/latest
             gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true

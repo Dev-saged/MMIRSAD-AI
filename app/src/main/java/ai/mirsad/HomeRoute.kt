@@ -50,10 +50,13 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val direct = !s.dryRunFirst
  val upd by graph.updater.state.collectAsState()
  LaunchedEffect(Unit) { graph.updater.check() }
+ var laterFor by rememberSaveable { mutableStateOf("") }
+ // على شبكة غير محدودة ينزل التحديث تلقائياً في الخلفية ليكون جاهزاً للتثبيت
+ LaunchedEffect(upd) {
+  val cm = activity.getSystemService(android.net.ConnectivityManager::class.java)
+  if (upd is UpdateState.Available && cm?.isActiveNetworkMetered == false) graph.updater.download()
+ }
  val updateText = when (val u = upd) {
-  is UpdateState.Available -> if (ar) "إصدار جديد ${u.version} متاح" else "New version ${u.version} available"
-  is UpdateState.Downloading -> (if (ar) "يُنزّل التحديث " else "Downloading update ") + ai.mirsad.ui.ltr(if (u.total > 0) "${u.done * 100 / u.total}%" else "${u.done / 1_048_576} MB")
-  UpdateState.Installing -> if (ar) "يُثبّت التحديث…" else "Installing update…"
   is UpdateState.Failed -> if (ar) "تعذّر التحديث، أعد المحاولة لاحقاً" else "Update failed, try again later"
   else -> null
  }
@@ -164,7 +167,16 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    },
    onResume = { agent.resume(direct) },
   ),
- ) { TemplateRunCard(graph) { onTemplates() } }
+ ) {
+  if (laterFor != upd.javaClass.simpleName) UpdateCard(upd,
+   onDownload = { graph.scope.launch { graph.updater.download() } },
+   onInstall = {
+    if (!graph.updater.canInstall()) runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) }
+    else graph.scope.launch { graph.updater.installNow() }
+   },
+   onLater = { laterFor = upd.javaClass.simpleName })
+  TemplateRunCard(graph) { onTemplates() }
+ }
 
  approval?.let { req ->
   AlertDialog(

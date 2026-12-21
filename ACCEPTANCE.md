@@ -1,4 +1,4 @@
-# MIRSAD AI 1.4.0 — تقرير القبول
+# MIRSAD AI 1.5.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -52,3 +52,7 @@
 | Human voice (Gemini TTS, 20 voices, tones, streaming, cache) | PARTIAL | `CloudVoice`, `NeuralSpeaker`; needs a Gemini key on device |
 | Local neural voice (Piper / Kokoro) | NOT IMPLEMENTED | planned |
 | Gemma 4 E2B/E4B local models | PARTIAL | catalog + LiteRT-LM 0.16.1; on-device load pending |
+| Source rule for full trust (user-requested sensitive actions pass; payment never automated) | PASS | `PermitGate.userAsked/isPay`; `MissionTest.sourceRuleAllowsOnlyWhatTheUserAsked` |
+| Screenshots allowed by default, optional protection | PARTIAL | `secureScreen` setting, `MainActivity`; on-device check pending |
+| Update card, background download, install later, delete after install | PARTIAL | `Updater.download/installNow`, `UpdateCard`, `UpdatePolicy.highlights` test |
+| MediaProjection vision on Android 10 | NOT IMPLEMENTED | planned |
