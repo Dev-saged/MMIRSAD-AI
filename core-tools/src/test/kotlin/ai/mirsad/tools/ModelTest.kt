@@ -10,7 +10,7 @@ class ModelTest {
   val samples = listOf(AgentAction.OpenApp("x"), AgentAction.Tap(Selector(id = 1)), AgentAction.LongPress(Selector(id = 1)),
    AgentAction.DoubleTap(Selector(id = 1)), AgentAction.TypeText(Selector(id = 1), "a"), AgentAction.Scroll(Direction.DOWN),
    AgentAction.Swipe(Direction.LEFT), AgentAction.Drag(Selector(id = 1), Selector(id = 2)), AgentAction.Back, AgentAction.Home,
-   AgentAction.Recents, AgentAction.WaitFor(Selector(text = "x")), AgentAction.ReadScreen(), AgentAction.WebSearch("q"), AgentAction.Done())
+   AgentAction.Recents, AgentAction.WaitFor(Selector(text = "x")), AgentAction.ReadScreen(), AgentAction.WebSearch("q"), AgentAction.McpCall("s", "t"), AgentAction.Done())
   assertEquals(ToolRegistry.all.size, samples.map { ToolRegistry.of(it).id }.toSet().size)
  }
  @Test fun roundTripsJson() {
