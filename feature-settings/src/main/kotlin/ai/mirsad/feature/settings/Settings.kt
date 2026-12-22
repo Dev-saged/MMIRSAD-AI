@@ -52,6 +52,8 @@ fun SettingsScreen(
  brainLine: String = "",
  missingPermissions: Int = 0,
  onWakeToggle: (Boolean) -> Unit = { v -> onChange { it.copy(wakeEnabled = v) } },
+ learnLine: String = "",
+ onForget: () -> Unit = {},
 ) {
  var query by rememberSaveable { mutableStateOf("") }
  val mode = when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") }
@@ -109,6 +111,14 @@ fun SettingsScreen(
      val modes = listOf(AiMode.LOCAL, AiMode.HYBRID, AiMode.CLOUD)
      SegmentedTabs(listOf(t("محلي", "Local"), t("هجين", "Hybrid"), t("سحابي", "Cloud")), modes.indexOf(s.aiMode)) { i -> onChange { it.copy(aiMode = modes[i]) } }
      NavRow(t("طريقة التفكير والمعاينة", "Thinking and preview"), null, MirsadIcons.Chip, Tone.GOOD) { onOpen(SettingsPage.AI_PRIVACY) }
+     ToggleRow(t("يتعلم من استخدامك في الخلفية", "Learns from your use in the background"), learnLine.ifBlank { t("أماكن الأزرار والشاشات وأسلوب ردودك، على هاتفك فقط", "Screens, buttons and your reply style, on your phone only") }, s.learnInBackground) { v -> onChange { it.copy(learnInBackground = v) } }
+     var forget by remember { mutableStateOf(false) }
+     TextButton(onClick = { forget = true }, modifier = Modifier.heightIn(min = 44.dp)) { Text(t("انسَ كل ما تعلمه", "Forget everything learned")) }
+     if (forget) AlertDialog(onDismissRequest = { forget = false },
+      confirmButton = { TextButton(onClick = { forget = false; onForget() }) { Text(t("انسَ", "Forget")) } },
+      dismissButton = { TextButton(onClick = { forget = false }) { Text(t("إلغاء", "Cancel")) } },
+      title = { Text(t("نسيان ما تعلمه؟", "Forget what it learned?")) },
+      text = { Text(t("يمسح خريطة التطبيقات والطرق المحفوظة وأمثلة أسلوبك. سيعود أبطأ حتى يتعلم من جديد.", "Erases the app map, saved routes and your style examples. It will be slower until it learns again.")) })
     }
    }
    item {

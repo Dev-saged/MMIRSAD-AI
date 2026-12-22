@@ -1,4 +1,4 @@
-# MIRSAD AI 1.7.0 — تقرير القبول
+# MIRSAD AI 1.8.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -60,3 +60,7 @@
 | «حضور» UI (theme, aurora, glass, orb, dock, settings questions, voice tabs) | PARTIAL | `core-ui/Presence.kt`, Home/Settings/Voice rebuilt; on-device look pending |
 | Wake status with reasons + spoken acknowledgements, listens with screen off | PARTIAL | `WakeStatus`, `WakeService`; on-device check pending |
 | Model cleanup (delete models the phone doesn't need) | PARTIAL | Models screen «نظّف المساحة» |
+| App atlas + fast routes (screen signatures, edges, replay known steps) | PASS | `AppAtlas`, MissionEngine fast path; `AtlasTest` incl. replay without brain |
+| Background learning from normal use (screens, transitions, reply style) | PARTIAL | `AtlasHub`, `AccessibilityHub.onUserEvent`; on-device check pending |
+| Cloud-then-local brain for long work | PARTIAL | `brainComplete`; needs an active local model |
+| Gemma 4 audio/image input as the one local brain | NOT IMPLEMENTED | Whisper and OCR still used for hearing and screen image |

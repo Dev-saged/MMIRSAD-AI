@@ -30,6 +30,8 @@ object AccessibilityHub {
   private set
  var onUserIntervention: ((String) -> Unit)? = null
  var onWindowChanged: ((String) -> Unit)? = null
+ /** أحداث استخدام المستخدم نفسه حين لا ينفذ الوكيل شيئاً، للتعلم في الخلفية. حقول كلمات المرور لا تمر أبداً. */
+ var onUserEvent: ((pkg: String, type: Int, label: String, text: String?) -> Unit)? = null
 
  internal fun attach(s: MirsadAccessibilityService) { _service.value = s }
  internal fun detach(s: MirsadAccessibilityService) { if (_service.value === s) _service.value = null; lastSnapshot = null }
@@ -60,6 +62,14 @@ class MirsadAccessibilityService : AccessibilityService() {
   if (Recorder.active.value) Recorder.accept(event, ownPackages, pkg == "com.android.systemui")
   if (pkg !in ownPackages) when (event.eventType) {
    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> AccessibilityHub.changed()
+  }
+  if (!AccessibilityHub.agentBusy && pkg !in ownPackages && pkg != "android" && pkg != "com.android.systemui" && !event.isPassword) AccessibilityHub.onUserEvent?.let { listen ->
+   when (event.eventType) {
+    AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+     val label = (event.text?.joinToString(" ")?.takeIf { it.isNotBlank() } ?: event.contentDescription?.toString()).orEmpty().take(120)
+     listen(pkg, event.eventType, label, if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) event.text?.joinToString(" ")?.take(400) else null)
+    }
+   }
   }
   if (!AccessibilityHub.agentBusy || pkg in ownPackages || pkg == "android" || AccessibilityHub.expected()) return
   val userLike = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED ||

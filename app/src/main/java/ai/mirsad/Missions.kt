@@ -43,6 +43,10 @@ import java.util.UUID
 
 private val Context.missionStore by preferencesDataStore("missions")
 
+/** عقل الخطوة: السحابة أولاً للتفكير، وإن غابت أو بلغت حدها يكمل النموذج المحلي فلا تتوقف الوردية. */
+internal suspend fun brainComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? =
+ cloudComplete(graph, system, user, maxTokens) ?: runCatching { if (graph.engine.activePath != null) graph.engine.generate(system, user) else null }.getOrNull()
+
 /** استدعاء نصي عبر أول مزود سحابي متاح، مع تجربة المفاتيح والانتقال للمزود التالي عند الفشل. */
 internal suspend fun cloudComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? {
  val s = graph.settings.settings.first()
@@ -83,8 +87,8 @@ class MissionController(private val app: android.app.Application, private val gr
  private val brain = MissionBrain { ctx ->
   val s = graph.settings.settings.first()
   val sys = MissionPrompt.system(s.arabic)
-  val user = MissionPrompt.user(ctx, profile, synchronized(contacted) { contacted.toList() })
-  val raw = cloudComplete(graph, sys, user, 500) ?: return@MissionBrain null
+  val user = MissionPrompt.user(ctx, profile, synchronized(contacted) { contacted.toList() }, graph.atlas.atlas.styleSamples())
+  val raw = brainComplete(graph, sys, user, 500) ?: return@MissionBrain null
   val parsed = MissionPrompt.parse(raw)
   parsed.remember?.let { r -> synchronized(contacted) { if (r !in contacted) contacted += r; while (contacted.size > 400) contacted.removeAt(0) } }
   parsed.move
@@ -102,6 +106,7 @@ class MissionController(private val app: android.app.Application, private val gr
   pacer = graph.agent.runtime.pacer,
   onCheckpoint = { st -> graph.scope.launch { notify(st) } },
   onAim = { aim.value = it },
+  atlas = graph.atlas.atlas,
  )
  val state: StateFlow<MissionState> = engine.state
 

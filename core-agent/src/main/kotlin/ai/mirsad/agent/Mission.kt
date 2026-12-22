@@ -160,7 +160,10 @@ class MissionEngine(
  private val selfPackage: String = "ai.mirsad",
  private val onCheckpoint: (MissionState) -> Unit = {},
  private val onAim: (ai.mirsad.tools.Bounds?) -> Unit = {},
+ private val atlas: AppAtlas? = null,
 ) {
+ private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+ private var lastReplay: String? = null
  private val _state = MutableStateFlow(MissionState())
  val state: StateFlow<MissionState> = _state
  private var job: Job? = null
@@ -224,7 +227,13 @@ class MissionEngine(
    }
    val ctx = MissionContext(goal, view, st.log.takeLast(14), st.counters, permit, ((clock() - st.startedAt) / 60_000).toInt())
    set(gen) { it.copy(counters = it.counters.copy(decisions = it.counters.decisions + 1, cycles = it.counters.cycles + 1)) }
-   val move = withTimeoutOrNull(60_000) { brain.next(ctx) }
+   // شاشة معروفة وهدف سبق أن نجح فيها: نكرر الخطوة من الأطلس دون انتظار أي نموذج
+   val sig = atlas?.observe(view)
+   val routeText = sig?.let { atlas?.route(goal, it) }?.takeIf { sig + it != lastReplay }
+   val remembered = routeText?.let { runCatching { stepJson.decodeFromString(PlannedStep.serializer(), it) }.getOrNull() }
+   // لا نكرر نفس الخطوة المحفوظة على نفس الشاشة مرتين متتاليتين؛ الثانية يقررها العقل
+   lastReplay = if (remembered != null) sig + routeText else null
+   val move = if (remembered != null) { note(gen, "atlas: ${Describe.action(remembered.action, true).take(60)}"); MissionMove.Act(remembered) } else withTimeoutOrNull(60_000) { brain.next(ctx) }
    alive(gen)
    when (move) {
     null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }
@@ -238,6 +247,7 @@ class MissionEngine(
     is MissionMove.Hold -> { set(gen) { it.copy(review = (it.review + move.draft.take(500)).takeLast(30)) }; note(gen, "held for review: ${move.why}") }
     is MissionMove.Act -> {
      val ok = act(gen, move, view, permit)
+     if (sig != null && move.step.action !is AgentAction.TypeText) atlas?.learn(goal, sig, stepJson.encodeToString(PlannedStep.serializer(), move.step), ok)
      consecutiveFails = if (ok) 0 else consecutiveFails + 1
      if (consecutiveFails >= 8) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "too many failed steps") }; return }
     }

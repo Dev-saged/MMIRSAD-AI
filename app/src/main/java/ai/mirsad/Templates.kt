@@ -149,10 +149,10 @@ class TemplateController(private val app: android.app.Application, private val g
    if (stage.collect) appendLine("COLLECT: yes — collect every screen with relevant information, then finish.")
   }
   val brain = MissionBrain { ctx ->
-   val raw = cloudComplete(graph, MissionPrompt.system(ar), MissionPrompt.user(ctx, "", emptyList()), 500) ?: return@MissionBrain null
+   val raw = brainComplete(graph, MissionPrompt.system(ar), MissionPrompt.user(ctx, "", emptyList(), graph.atlas.atlas.styleSamples()), 500) ?: return@MissionBrain null
    MissionPrompt.parse(raw).move
   }
-  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer)
+  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas)
   engine = e
   e.start("stage-$i", goal, MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal))
   e.state.first { st -> _run.value = _run.value.copy(now = st.last ?: stage.goal); st.phase != MissionPhase.IDLE && !st.active }

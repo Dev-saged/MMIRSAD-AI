@@ -154,6 +154,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
    val wake by WakeStatus.state.collectAsState()
    val providers by remember { graph.providers.all }.collectAsState(initial = emptyList())
    val working by ai.mirsad.ai.Router.working.collectAsState()
+   val atlasStats by graph.atlas.stats.collectAsState()
    val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
    val voice = ai.mirsad.ai.CloudVoice.voices.firstOrNull { it.id == s.neuralVoice }
    val brain = providers.filter { it.enabled }.let { on -> when {
@@ -167,6 +168,8 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     wakeLine = when (wake) { WakeStatus.Kind.LISTENING, WakeStatus.Kind.HEARD -> if (s.arabic) "يسمع الآن" else "Listening"; WakeStatus.Kind.NO_MIC -> if (s.arabic) "ينقص الميكروفون" else "Needs mic"; WakeStatus.Kind.NO_MODEL -> if (s.arabic) "ينقص نموذج السماع" else "Needs model"; else -> "" },
     wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
     brainLine = brain,
+    learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
+    onForget = { graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { graph.atlas.clear() } },
     onWakeToggle = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) })
   }
   SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM ->

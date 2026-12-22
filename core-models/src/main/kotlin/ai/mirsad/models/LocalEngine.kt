@@ -47,7 +47,7 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
   val mem = memory()
   require(!mem.lowMemory && Limits.fits(f.length(), mem.availMem, am?.isLowRamDevice == true)) { "not enough memory" }
   require(android.os.Process.is64Bit()) { "64-bit required" }
-  val cfg = EngineConfig(modelPath = path, backend = Backend.CPU(if (lowMemory) 1 else 2), maxNumTokens = if (lowMemory) 512 else 1024)
+  val cfg = EngineConfig(modelPath = path, backend = Backend.CPU(if (lowMemory) 1 else 2), maxNumTokens = if (lowMemory) 1024 else 4096)
   val e = Inference(cfg)
   e.initialize()
   engine = e; loadedPath = path
