@@ -28,3 +28,10 @@ Output: no greetings or filler. One-line summary before code.
 ## UI quality gate
 - UI quality gate: any new screen, and any request to improve/review/polish an existing project, runs `python3 tools/ui_audit.py` first, installs the motion kit if missing, and passes the gate in `compose-ui-motion` before the work counts as done.
 - Any UI or screen: load skill `design-system` first, then `compose-ui-motion`.
+
+## Token rules (strict)
+- Session start: read ONLY `.claude/session-handoff.md` and `docs/repo-map.md`. Never scan the repo.
+- Locate code with `Grep "<symbol>" docs/code-index.md` (auto-generated, never Read it whole), then Read the file by line range.
+- Never Read a file over 300 lines whole. Never regenerate unchanged content. Targeted edits only.
+- Do not use conversation_search or re-read old chats for context: repo-map + handoff are the memory.
+
