@@ -4,13 +4,13 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 211 ملفاً · 17233 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 212 ملفاً · 17254 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 398 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
 - ACCEPTANCE.md (83)
 - CHANGELOG.md (39)
-- CLAUDE.md (27)
+- CLAUDE.md (38)
 - README.md (152)
 - SECURITY.md (16)
 - build.gradle.kts (25)
@@ -20,7 +20,7 @@
 - android-release.yml (191)
 - housekeeping.yml (25)
 - repomap.yml (41)
-- unpack-zip.yml (176)
+- unpack-zip.yml (79)
 ### app/
 - build.gradle.kts (91)
 ### app/src/main/
@@ -304,4 +304,5 @@
 - fetch-native.sh (12)
 - repomap.py (146): files, symbols, build, main
 - sign-release.sh (33)
+- ui_audit.py (107): kt_files, audit, top, render, main
 <!-- repomap:auto:end -->
