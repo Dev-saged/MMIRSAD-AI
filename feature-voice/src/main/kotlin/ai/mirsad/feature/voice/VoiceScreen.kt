@@ -173,7 +173,7 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
  val v = list[index.coerceIn(0, list.lastIndex)]
  Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
   if (!st.neuralReady) Column(Modifier.fillMaxWidth().glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-   Text(t("صوت طبيعي معبّر بدل صوت الجهاز الآلي. يحتاج مفتاح Gemini المجاني مرة واحدة، وبلا إنترنت يتحول إلى صوت «كريم» المحلي.", "A natural, expressive voice instead of the robotic device voice. Needs a free Gemini key once; offline it switches to the local “Kareem” voice."), style = MaterialTheme.typography.bodyMedium)
+   Text(t("صوت بشري طبيعي معبّر. يحتاج مفتاح Gemini المجاني مرة واحدة، وبلا إنترنت يتكلم مرصاد بصوت «كريم» العربي على هاتفك.", "A natural, expressive human voice. Needs a free Gemini key once; offline Mirsad speaks with the Arabic “Kareem” voice on your phone."), style = MaterialTheme.typography.bodyMedium)
    Button(onClick = a.connectFree, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(t("اربط Gemini المجاني", "Connect free Gemini")) }
   }
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -195,7 +195,7 @@ private fun QuestionCard(title: String, accent: androidx.compose.ui.graphics.Col
 private fun MiniTile(label: String, value: String, modifier: Modifier = Modifier, live: Boolean = false) {
  Column(modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.background.copy(alpha = 0.45f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
   Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-  Text(value, style = MaterialTheme.typography.titleSmall, color = if (live) BrandConfig.Aqua else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+  Text(value, style = MaterialTheme.typography.titleSmall, color = if (live) BrandConfig.Aqua else MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
  }
 }
 

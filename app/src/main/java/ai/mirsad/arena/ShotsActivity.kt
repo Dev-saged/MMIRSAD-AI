@@ -58,9 +58,9 @@ class ShotsActivity : ComponentActivity() {
    val d = LocalDensity.current
    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
     MirsadTheme(arabic = true) {
-     AuroraBackground(Modifier.statusBarsPadding()) {
+     AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.14.0", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.14.1", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
         brainLine = "هجين · Gemini يعمل", updateLine = "أنت على آخر إصدار", storageLine = "النماذج تشغل 2.4 GB")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),
@@ -81,7 +81,7 @@ class ShotsActivity : ComponentActivity() {
         HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}, missionLive = "الوردية · رسائل إنستغرام · إنجازات 6"))
       }
       LaunchedEffect(screen, scale) { Log.i("MIRSAD_SHOT", "ready $screen $scale") }
-     }
+     } }
     }
    }
   }
