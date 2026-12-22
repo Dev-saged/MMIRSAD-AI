@@ -137,6 +137,7 @@ jobs:
           mkdir -p media
           cp media-src/screen-start.png media/screen-start.png 2>/dev/null || true
           cp media-src/arena.png media/screen-arena.png 2>/dev/null || true
+          for f in media-src/shots/*.png; do [ -f "$f" ] && cp "$f" "media/shot-$(basename "$f")"; done
           if [ -f media-src/demo.mp4 ]; then
             command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
             ffmpeg -loglevel error -y -i media-src/demo.mp4 -vf "fps=8,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" media/demo.gif || true

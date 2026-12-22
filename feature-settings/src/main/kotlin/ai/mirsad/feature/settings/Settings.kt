@@ -134,12 +134,12 @@ fun SettingsScreen(
    }
    item {
     QuestionCard(t("التطبيق", "The app"), BrandConfig.Lilac, onOpen = onModels) {
-     Row(verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) {
+     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column {
        Text(t("الإصدار ", "Version ") + ltr("v$version"), style = MaterialTheme.typography.titleSmall)
        if (updateLine.isNotBlank()) Text(updateLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
-      FilledTonalButton(onClick = onCheckUpdate, enabled = !updateBusy, modifier = Modifier.heightIn(min = 48.dp)) {
+      FilledTonalButton(onClick = onCheckUpdate, enabled = !updateBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
        if (updateBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(MirsadIcons.Download, null, Modifier.size(18.dp))
        Spacer(Modifier.width(8.dp)); Text(t("افحص التحديث", "Check for update"))
       }

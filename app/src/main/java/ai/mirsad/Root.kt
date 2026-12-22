@@ -52,6 +52,8 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
   dark = when (s.theme) { ThemeMode.SYSTEM -> null; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true },
   reduceMotion = s.reduceMotion,
  ) {
+  // الصوت العربي «كريم» يُنزَّل تلقائياً بعد الإعداد الأول، فلا يحتاج مرصاد صوت الجهاز الآلي
+  LaunchedEffect(s.onboarded) { if (s.onboarded) graph.voice.ensureArabicVoice(s) }
   // أيقونات شريط الحالة فاتحة على الخلفية الليلية مهما كان وضع النظام
   val lightBars = s.theme == ThemeMode.LIGHT
   SideEffect { androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars } }

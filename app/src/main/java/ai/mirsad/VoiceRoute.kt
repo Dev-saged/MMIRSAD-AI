@@ -23,8 +23,6 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val wakeRunning by WakeService.running.collectAsState()
  var heard by remember { mutableStateOf<String?>(null) }
  var granted by remember { mutableStateOf(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
- var voices by remember { mutableStateOf(emptyList<Pair<String, Boolean>>()) }
- LaunchedEffect(ar) { voices = runCatching { hub.speaker.voices(ar).map { it.name to it.isNetworkConnectionRequired } }.getOrDefault(emptyList()) }
  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
  var neuralReady by remember { mutableStateOf(false) }
  val wake by WakeStatus.state.collectAsState()
@@ -53,7 +51,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching),
+  VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, hub.local.installed()),
   VoiceActions(
    back = onBack,
    change = update,

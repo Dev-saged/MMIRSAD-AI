@@ -90,10 +90,7 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
      Text(now ?: t("اضغط على الدائرة أو قل «شو أنجزت؟» لتسمع ملخص اليوم", "Tap the orb or say “what have you done?” to hear today's summary"),
       style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
     }
-    Button(onClick = { a.arm(!v.armed) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-     Icon(if (v.armed) MirsadIcons.Stop else MirsadIcons.Play, null); Spacer(Modifier.width(8.dp))
-     Text(if (v.armed) t("أنهِ الوردية", "End the shift") else t("ابدأ الوردية", "Start the shift"))
-    }
+    PrimaryButton(if (v.armed) t("أنهِ الوردية", "End the shift") else t("ابدأ الوردية", "Start the shift"), Modifier.fillMaxWidth(), if (v.armed) MirsadIcons.Stop else MirsadIcons.Play) { a.arm(!v.armed) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
      TextButton(onClick = a.report) { Icon(MirsadIcons.Speaker, null); Spacer(Modifier.width(6.dp)); Text(t("شو أنجزت؟", "What's done?")) }
      if (v.armed) TextButton(onClick = { a.pause(!v.paused) }) { Text(if (v.paused) t("كمّل", "Resume") else t("توقف مؤقتاً", "Pause")) }

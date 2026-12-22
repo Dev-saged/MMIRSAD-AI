@@ -73,6 +73,7 @@ private fun arabicNote(id: String, note: String) = when (id) {
  else -> note
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelCard(
  st: ModelStatus, active: String?, memory: DeviceMemory, recommended: Boolean,
@@ -81,7 +82,7 @@ private fun ModelCard(
  val m = st.model
  val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
  SectionCard(arabicTitle(m.id, m.name), when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; ModelKind.TTS -> MirsadIcons.Speaker; else -> MirsadIcons.Wave }) {
-  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
    if (recommended) StatusChip(t("موصى به لجهازك", "Recommended"), MirsadIcons.Sparkle, Tone.GOOD)
    if (!fits && m.kind == ModelKind.LLM) StatusChip(t("أكبر من ذاكرة جهازك", "Too big for this phone"), tone = Tone.WARN)
   }
@@ -98,19 +99,19 @@ private fun ModelCard(
     }, style = MaterialTheme.typography.labelMedium)
     OutlinedButton(onClick = { onPause(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف مؤقت", "Pause")) }
    }
-   ModelState.READY -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+   ModelState.READY -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (m.kind == ModelKind.LLM) {
      if (active == m.id) StatusChip(t("مفعّل", "Active"), MirsadIcons.Check, Tone.GOOD)
      else Button(onClick = { onActivate(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تفعيل", "Activate")) }
     } else StatusChip(t("جاهز ويعمل", "Ready"), MirsadIcons.Check, Tone.GOOD)
     TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف", "Delete")) }
    }
-   ModelState.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+   ModelState.PAUSED -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(t("محفوظ ", "Saved ") + ltr(size(st.done)), style = MaterialTheme.typography.labelMedium)
     Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("أكمل", "Resume")) }
     TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف الجزء", "Delete part")) }
    }
-   ModelState.FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+   ModelState.FAILED -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     StatusChip(when {
      st.error == "checksum" -> t("الملف وصل تالفاً", "The file arrived damaged")
      st.error == "storage" -> t("المساحة لا تكفي", "Not enough storage")
@@ -131,6 +132,7 @@ data class DeviceMemory(val totalMb: Long, val availMb: Long, val lowRam: Boolea
  * مدير النماذج المحلية: التنزيل والإيقاف والاستكمال والتحقق والحذف والتفعيل،
  * مع الحجم والذاكرة المطلوبة وحالة المحرك. لا أوزان داخل التطبيق.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ModelsScreen(
  statuses: List<ModelStatus>, active: String?, engine: EngineStatus, memory: DeviceMemory, wifiOnly: Boolean, testResult: String?,
@@ -153,10 +155,7 @@ fun ModelsScreen(
       Text(ltr("$ready") + t(" جاهز", " ready") + (if (leftovers > 0) t(" · مخلفات تنزيل ", " · download leftovers ") + ltr(size(leftovers)) else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
      }
     }
-    Button(onClick = onMaintain, enabled = !maintaining, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-     if (maintaining) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Icon(MirsadIcons.Refresh, null)
-     Spacer(Modifier.width(8.dp)); Text(t("حدّث نماذجي", "Update my models"))
-    }
+    PrimaryButton(t("حدّث نماذجي", "Update my models"), Modifier.fillMaxWidth(), MirsadIcons.Refresh, busy = maintaining, onClick = onMaintain)
     Text(maintenance ?: t("يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.", "Checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."),
      style = MaterialTheme.typography.bodySmall, color = if (maintenance != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
    }
@@ -176,7 +175,7 @@ fun ModelsScreen(
      "Long, complex tasks (like handling messages for hours) need a cloud provider under AI → Providers. The local model is for simple offline commands."),
      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (missing.isEmpty()) StatusChip(t("كل الموصى به جاهز", "Everything recommended is ready"), MirsadIcons.Check, Tone.GOOD)
-    else Button(onClick = { onDownloadMany(missing.map { it.model.id }) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    else FilledTonalButton(onClick = { onDownloadMany(missing.map { it.model.id }) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
      Icon(MirsadIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(t("نزّل الموصى به", "Download recommended") + " · " + ltr(size(bytes)))
     }
    }
@@ -214,7 +213,7 @@ fun ModelsScreen(
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
     Text(t("المحمّل الآن: ", "Loaded now: ") + (engine.loaded ?: t("لا شيء", "nothing")) + (engine.lastLatencyMs?.let { " · " + ltr("$it ms") } ?: ""), style = MaterialTheme.typography.bodySmall)
     engine.error?.let { Text(t("آخر خطأ: ", "Last error: ") + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
      OutlinedButton(onClick = onUnload, enabled = engine.loaded != null && !engine.busy) { Text(t("تفريغ من الذاكرة", "Unload")) }
      Button(onClick = onTest, enabled = active != null && !engine.busy) { Text(t("تجربة سريعة", "Quick test")) }
     }

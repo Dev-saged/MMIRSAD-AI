@@ -162,7 +162,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    },
    onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop") },
    onNext = {},
-   onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "لا يتوفر صوت مثبت على الجهاز." else "No installed voice available." } },
+   onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "الصوت العربي يُنزَّل الآن، والرد مكتوب أمامك." else "The Arabic voice is downloading; the reply is written above." } },
    onOpenTask = openTask,
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },

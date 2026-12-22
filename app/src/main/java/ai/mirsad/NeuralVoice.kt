@@ -32,7 +32,7 @@ class NeuralSpeaker(private val ctx: Context, private val scope: CoroutineScope,
  @Volatile var speaking = false; private set
 
  private suspend fun key(s: AppSettings): Pair<ai.mirsad.ai.ProviderConfig, String>? {
-  if (s.aiMode == AiMode.LOCAL || s.voiceEngine == "device") return null
+  if (s.aiMode == AiMode.LOCAL) return null
   val g = graph()
   val cfg = g.providers.enabled().firstOrNull { it.kind == ProviderKind.GEMINI } ?: return null
   val k = g.providers.keys(cfg.id).firstOrNull() ?: return null

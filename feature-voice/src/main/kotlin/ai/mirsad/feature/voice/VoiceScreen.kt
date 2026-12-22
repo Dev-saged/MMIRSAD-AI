@@ -29,7 +29,6 @@ data class VoiceUiState(
  val engines: List<EngineRow>,
  val active: String?,
  val whisperReady: Boolean,
- val voices: List<Pair<String, Boolean>>,
  val level: Float,
  val testing: Boolean,
  val heard: String?,
@@ -40,6 +39,7 @@ data class VoiceUiState(
  val wakeStatus: String? = null,
  val wakeHeard: String = "",
  val teaching: String? = null,
+ val kareemReady: Boolean = false,
 )
 
 class VoiceActions(
@@ -63,13 +63,12 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
  val s = st.settings
  val local = s.aiMode == ai.mirsad.memory.AiMode.LOCAL
  var tab by rememberSaveable { mutableIntStateOf(0) }
- var showDevice by rememberSaveable { mutableStateOf(false) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
   item { ScreenHeader(t("كيف يسمع ويتكلم", "How it hears and speaks"), null, onBack = a.back) }
   item { SegmentedTabs(listOf(t("صوته", "Voice"), t("سماعه", "Hearing"), t("اسمه", "Wake name")), tab) { tab = it } }
   if (tab == 0) {
    item { HumanVoice(st, a) }
-   item { NavRow(t("صوت الجهاز الاحتياطي", "Device fallback voice"), t("يُستخدم فقط إن لم يتوفر الصوت البشري", "Used only when the human voice isn't available"), MirsadIcons.Speaker, Tone.NEUTRAL) { showDevice = !showDevice } }
+   item { NavRow(t("صوت «كريم» العربي بلا إنترنت", "Offline Arabic voice “Kareem”"), if (st.kareemReady) t("جاهز، ويتكلم به مرصاد حين لا يتوفر الصوت السحابي", "Ready; Mirsad speaks with it when the cloud voice isn't available") else t("يُنزَّل تلقائياً، ويكمل إن انقطع الإنترنت", "Downloads automatically and resumes if the connection drops"), MirsadIcons.Speaker, if (st.kareemReady) Tone.GOOD else Tone.WARN) { a.openModels() } }
   }
   if (tab != 0 && !st.micGranted) item {
    SectionCard(t("إذن الميكروفون", "Microphone access"), MirsadIcons.Mic) {
@@ -103,23 +102,6 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
      SettingsRules.speechLocales.forEach { tag -> FilterChip(s.speechLocale == tag, { a.change { it.copy(speechLocale = tag) } }, { Text(ltr(tag)) }) }
     }
-   }
-  }
-  if (tab == 0 && showDevice) item {
-   SectionCard(t("صوت الجهاز (احتياطي)", "Device voice (fallback)"), MirsadIcons.Speaker) {
-    if (st.voices.isEmpty()) Text(t("لا توجد أصوات مثبتة لهذه اللغة؛ ثبّتها من إعدادات تحويل النص إلى كلام.", "No installed voices for this language; add one in text-to-speech settings."), style = MaterialTheme.typography.bodyMedium)
-    else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-     st.voices.forEachIndexed { i, (name, net) ->
-      FilterChip(s.ttsVoice == name || (s.ttsVoice.isBlank() && i == 0), { a.change { it.copy(ttsVoice = name) } },
-       { Text(ltr(t("صوت", "Voice") + " " + (i + 1)) + if (net) " · " + t("سحابي", "online") else "") },
-       enabled = !net || (s.onlineVoice && !local))
-     }
-    }
-    Text(t("السرعة", "Rate") + " " + ltr("%.1f×".format(s.ttsRate)), style = MaterialTheme.typography.titleSmall)
-    Slider(s.ttsRate, { v -> a.change { it.copy(ttsRate = v) } }, valueRange = 0.5f..2f, steps = 5)
-    Text(t("الطبقة", "Pitch") + " " + ltr("%.1f×".format(s.ttsPitch)), style = MaterialTheme.typography.titleSmall)
-    Slider(s.ttsPitch, { v -> a.change { it.copy(ttsPitch = v) } }, valueRange = 0.5f..2f, steps = 5)
-    OutlinedButton(onClick = a.testSpeak, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Play, null); Spacer(Modifier.width(6.dp)); Text(t("اسمع التجربة", "Play sample")) }
    }
   }
   if (tab == 2) item {
@@ -215,11 +197,6 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
     Text(t("السرعة", "Speed"), style = MaterialTheme.typography.titleSmall)
     Slider(s.ttsRate, { r -> a.change { it.copy(ttsRate = r) } }, Modifier.weight(1f).padding(horizontal = 10.dp), valueRange = 0.6f..1.6f)
     Text(ltr("%.1f×".format(s.ttsRate)), style = MaterialTheme.typography.labelLarge)
-   }
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf("auto" to t("بشري ثم المحلي", "Human, then local"), "device" to t("الجهاز فقط", "Device only")).forEach { (k, label) ->
-     FilterChip(s.voiceEngine == k, { a.change { it.copy(voiceEngine = k) } }, { Text(label) })
-    }
    }
   }
   val chosen = s.neuralVoice == v.id

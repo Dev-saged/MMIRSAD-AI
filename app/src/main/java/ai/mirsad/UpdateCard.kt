@@ -92,11 +92,9 @@ fun UpdateCard(state: UpdateState, onDownload: () -> Unit, onInstall: () -> Unit
   if (highlights.size > 3) TextButton(onClick = { more = !more }, modifier = Modifier.heightIn(min = 44.dp)) { Text(if (more) t("أقل", "Less") else t("كل ما فيه", "Everything in it") + " (" + ltr("${highlights.size}") + ")") }
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
    when (state) {
-    is UpdateState.Ready -> Button(onClick = onInstall, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text(t("ثبّت الآن", "Install now")) }
+    is UpdateState.Ready -> PrimaryButton(t("ثبّت الآن", "Install now"), Modifier.weight(1f), MirsadIcons.Check, onClick = onInstall)
     is UpdateState.Downloading -> OutlinedButton(onClick = onPause, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text(t("أوقف مؤقتاً", "Pause")) }
-    is UpdateState.Available -> Button(onClick = onDownload, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-     Icon(MirsadIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(if (state.resumeFrom > 0) t("أكمل التنزيل", "Resume download") else t("حدّث", "Update"))
-    }
+    is UpdateState.Available -> PrimaryButton(if (state.resumeFrom > 0) t("أكمل التنزيل", "Resume download") else t("حدّث", "Update"), Modifier.weight(1f), MirsadIcons.Download, onClick = onDownload)
     else -> Unit
    }
    if (state !is UpdateState.Downloading && state != UpdateState.Installing) TextButton(onClick = onLater, modifier = Modifier.heightIn(min = 52.dp)) { Text(t("لاحقاً", "Later")) }

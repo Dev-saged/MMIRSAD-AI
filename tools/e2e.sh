@@ -28,6 +28,17 @@ adb logcat -d -s MIRSAD_E2E:I | tee "$out/e2e.log"
 adb logcat -d -b crash > "$out/crash.log" || true
 adb shell screencap -p /sdcard/arena.png && adb pull /sdcard/arena.png "$out/arena.png" >/dev/null || true
 adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
+# لقطات التوافق: الشاشات الرئيسية على الخط العادي والكبير والأكبر
+mkdir -p "$out/shots"
+for sc in 100 130 200; do
+ for screen in home settings voice models shift; do
+  adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen $screen --ei scale $sc >/dev/null 2>&1
+  sleep 3
+  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true
+ done
+done
+adb shell am force-stop ai.mirsad
+ls "$out/shots" | tee "$out/shots.txt"
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
 summary=$(grep MIRSAD_E2E_SUMMARY "$out/e2e.log" | tail -1)
 echo "summary: $summary"

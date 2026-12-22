@@ -7,13 +7,10 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
 
 enum class EngineId { ANDROID_ON_DEVICE, WHISPER_LOCAL, ANDROID_ONLINE }
 
@@ -71,39 +68,6 @@ class VoiceRouter(private val engines: List<Recognizer>) {
   return usable.firstOrNull { it.id == preferred } ?: usable.firstOrNull { it.offline } ?: usable.firstOrNull()
  }
  fun all() = engines
-}
-
-/** نطق محلي بصوت ولغة وسرعة قابلة للتعديل، مع مقاطعة فورية عند تكلّم المستخدم. */
-class Speaker(private val ctx: Context) {
- private var tts: TextToSpeech? = null
- private var ready = CompletableDeferred<Boolean>()
- private var ok = false
-
- private suspend fun engine(): TextToSpeech? = withContext(Dispatchers.Main) {
-  tts?.let { if (ok) return@withContext it }
-  runCatching { tts?.shutdown() }
-  ready = CompletableDeferred()
-  val d = ready
-  tts = TextToSpeech(ctx) { status -> d.complete(status == TextToSpeech.SUCCESS) }
-  ok = withTimeoutOrNull(4000) { d.await() } == true
-  if (ok) tts else null
- }
-
- suspend fun voices(arabic: Boolean): List<Voice> = engine()?.voices?.filter { it.locale.language == (if (arabic) "ar" else "en") && "notInstalled" !in it.features.orEmpty() }
-  ?.sortedBy { it.isNetworkConnectionRequired }.orEmpty()
-
- suspend fun speak(text: String, arabic: Boolean, rate: Float, pitch: Float, voiceName: String?, allowNetworkVoice: Boolean): Boolean = withContext(Dispatchers.Main) {
-  val e = engine() ?: return@withContext false
-  val candidates = voices(arabic).filter { allowNetworkVoice || !it.isNetworkConnectionRequired }
-  val v = candidates.firstOrNull { it.name == voiceName } ?: candidates.firstOrNull()
-  if (v != null) e.voice = v else e.language = if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH
-  e.setSpeechRate(rate); e.setPitch(pitch)
-  e.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, "mirsad") == TextToSpeech.SUCCESS
- }
-
- val speaking get() = tts?.isSpeaking == true
- fun stop() { runCatching { tts?.stop() } }
- fun shutdown() { runCatching { tts?.shutdown() }; tts = null; ok = false }
 }
 
 /** مطابقة تقريبية لعبارة التنبيه بعد توحيد الحروف، تتحمل اختلاف النطق واللهجة. */
