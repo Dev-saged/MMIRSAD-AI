@@ -2,6 +2,7 @@
 
 package ai.mirsad.feature.settings
 
+import ai.mirsad.ui.motion.entrance
 import ai.mirsad.database.SecurityEventEntity
 import ai.mirsad.memory.AiMode
 import ai.mirsad.memory.AppSettings
@@ -176,7 +177,7 @@ fun SettingsScreen(
 @Composable
 private fun QuestionCard(title: String, accent: androidx.compose.ui.graphics.Color, badge: String? = null, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
  Column(
-  Modifier.fillMaxWidth().glass(MaterialTheme.shapes.extraLarge)
+  Modifier.entrance().fillMaxWidth().glass(MaterialTheme.shapes.extraLarge)
    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), androidx.compose.ui.graphics.Color.Transparent)))
    .padding(16.dp),
   verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -329,7 +330,7 @@ fun PermissionsScreen(items: List<PermissionItem>, onBack: () -> Unit, onAction:
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item { ScreenHeader(t("مركز الأذونات", "Permissions center"), t("كل إذن يُطلب عند أول حاجة فقط، ورفضه يعطّل ميزته وحدها.", "Each is requested only when first needed; declining disables just that feature."), onBack) }
   items(items, key = { it.id }) { p ->
-   SectionCard {
+   SectionCard(modifier = Modifier.animateItem()) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
      IconBadge(p.icon, when (p.granted) { true -> Tone.GOOD; false -> Tone.WARN; null -> Tone.NEUTRAL })
      Column(Modifier.weight(1f)) {

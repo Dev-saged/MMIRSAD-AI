@@ -2,6 +2,7 @@
 
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.Achievement
 import ai.mirsad.agent.PendingApproval
 import ai.mirsad.agent.ShiftLibrary
@@ -11,7 +12,6 @@ import ai.mirsad.agent.TaskPermissions
 import ai.mirsad.ui.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -76,7 +76,7 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
   item { ScreenHeader(t("الوردية", "Shift"), t("يدير نشاطك اليومي بدلاً عنك في الوقت الذي تحدده", "Runs your daily activity for you in the hours you set"), a.back) }
 
   item {
-   Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val working = v.active && !v.paused
     PresenceOrb(if (working) OrbState.WORKING else OrbState.IDLE, size = 150.dp, label = t("مرصاد", "Mirsad"), onClick = a.report)
     val status = when {
@@ -199,7 +199,7 @@ private fun TimeStepper(label: String, value: String, modifier: Modifier, onStep
 
 @Composable
 private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onRehearse: () -> Unit, onToggle: (Boolean) -> Unit, onChange: (ShiftTask) -> Unit) {
- Column(Modifier.fillMaxWidth().glass().padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+ Column(Modifier.fillMaxWidth().glass().padding(14.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
   Row(verticalAlignment = Alignment.CenterVertically) {
    Column(Modifier.weight(1f)) {
     Text(e.template.name, style = MaterialTheme.typography.titleSmall)

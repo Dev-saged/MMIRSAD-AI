@@ -1,5 +1,7 @@
 package ai.mirsad.feature.history
 
+import ai.mirsad.ui.motion.entrance
+import ai.mirsad.ui.motion.shimmer
 import ai.mirsad.database.TaskStepEntity
 import ai.mirsad.memory.TaskStatus
 import ai.mirsad.memory.TaskView
@@ -10,9 +12,10 @@ import ai.mirsad.ui.ScreenHeader
 import ai.mirsad.ui.SectionCard
 import ai.mirsad.ui.StatusChip
 import ai.mirsad.ui.Tone
+import ai.mirsad.ui.glass
 import ai.mirsad.ui.ltr
+import ai.mirsad.ui.pressable
 import ai.mirsad.ui.t
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,7 +49,7 @@ private fun time(ms: Long) = ltr(DateFormat.getDateTimeInstance(DateFormat.SHORT
 
 /** سجل المهام: كل مهمة بما حدث فعلياً، مع حذف مفرد أو كامل. */
 @Composable
-fun HistoryScreen(tasks: List<TaskView>, enabled: Boolean, onOpen: (String) -> Unit, onClear: () -> Unit, extra: @Composable () -> Unit = {}) {
+fun HistoryScreen(tasks: List<TaskView>, enabled: Boolean, loading: Boolean = false, onOpen: (String) -> Unit, onClear: () -> Unit, extra: @Composable () -> Unit = {}) {
  var confirm by remember { mutableStateOf(false) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item {
@@ -55,9 +58,11 @@ fun HistoryScreen(tasks: List<TaskView>, enabled: Boolean, onOpen: (String) -> U
    }
   }
   if (!enabled) item { StatusChip(t("السجل متوقف من الإعدادات", "History is off in Settings"), MirsadIcons.Lock, Tone.WARN) }
-  if (tasks.isEmpty()) item { EmptyState(MirsadIcons.Tasks, t("لا مهام بعد", "No tasks yet"), t("ابدأ من الرئيسية وستظهر هنا.", "Start from Home and they will appear here.")) }
+  // هيكل وميض أثناء التحميل بدل «لا مهام» الكاذبة
+  if (loading) items(4) { i -> SkeletonRow(i) }
+  else if (tasks.isEmpty()) item { EmptyState(MirsadIcons.Tasks, t("لا مهام بعد", "No tasks yet"), t("ابدأ من الرئيسية وستظهر هنا.", "Start from Home and they will appear here.")) }
   items(tasks, key = { it.id }) { task ->
-   Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable { onOpen(task.id) }.padding(10.dp),
+   Row(Modifier.animateItem().entrance().fillMaxWidth().glass().pressable { onOpen(task.id) }.padding(12.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     IconBadge(if (task.source == "voice") MirsadIcons.Mic else if (task.dryRun) MirsadIcons.Screen else MirsadIcons.Tasks, tone(task.status), 38)
     Column(Modifier.weight(1f)) {
@@ -124,4 +129,17 @@ fun TaskDetailScreen(task: TaskView?, steps: List<TaskStepEntity>, onBack: () ->
 @Composable
 private fun Field(k: String, v: String) {
  Row { Text("$k: ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(v, style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun SkeletonRow(i: Int) {
+ val base = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+ val shine = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+ Row(Modifier.entrance().fillMaxWidth().glass().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+  Box(Modifier.size(38.dp).clip(MaterialTheme.shapes.medium).shimmer(base, shine))
+  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+   Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.8f else 0.6f).heightIn(min = 14.dp).clip(MaterialTheme.shapes.small).shimmer(base, shine))
+   Box(Modifier.fillMaxWidth(0.4f).heightIn(min = 10.dp).clip(MaterialTheme.shapes.small).shimmer(base, shine))
+  }
+ }
 }

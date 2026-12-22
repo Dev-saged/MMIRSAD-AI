@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 
 data class Chip(val text: String, val tone: Tone)
 
-data class PlanLine(val text: String, val needsApproval: Boolean = false)
+data class PlanLine(val text: String, val needsApproval: Boolean = false, val done: Boolean = false, val running: Boolean = false)
 
 data class HomeUiState(
  val assistantName: String,
@@ -168,9 +168,10 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable Colu
     state.plan.forEachIndexed { i, line ->
      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Box(Modifier.size(26.dp).clip(CircleShape).background(Brush.linearGradient(listOf(BrandConfig.Violet, BrandConfig.Lilac))), contentAlignment = Alignment.Center) {
-       Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Color.White)
+       if (line.done) Icon(MirsadIcons.Check, t("تمت", "Done"), Modifier.size(16.dp), tint = Color.White)
+       else Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Color.White)
       }
-      Text(line.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+      Text(line.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (line.running) BrandConfig.Aqua else LocalContentColor.current)
       if (line.needsApproval) StatusChip(t("موافقة", "Approval"), MirsadIcons.Lock, Tone.WARN)
      }
     }

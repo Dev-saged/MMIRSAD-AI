@@ -93,9 +93,11 @@ val LocalMirsad = staticCompositionLocalOf { MirsadEnv(arabic = true, reduceMoti
 fun MirsadTheme(arabic: Boolean, dark: Boolean? = null, reduceMotion: Boolean = false, content: @Composable () -> Unit) {
  // «حضور» ليلية افتراضياً؛ الوضع الفاتح يبقى متاحاً عند اختياره صراحة
  val isDark = dark ?: true
+ // «إزالة الحركات» في إعدادات أندرويد توقف كل حركة واهتزاز في التطبيق، كاختيار المستخدم داخله
+ val still = reduceMotion || !ai.mirsad.ui.motion.rememberMotionEnabled()
  CompositionLocalProvider(
   LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-  LocalMirsad provides MirsadEnv(arabic, reduceMotion, isDark),
+  LocalMirsad provides MirsadEnv(arabic, still, isDark),
  ) {
   MaterialTheme(colorScheme = if (isDark) darkScheme else lightScheme, typography = MirsadTypography, shapes = MirsadShapes, content = content)
  }

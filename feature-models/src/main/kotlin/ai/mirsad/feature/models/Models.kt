@@ -1,12 +1,13 @@
 package ai.mirsad.feature.models
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.models.EngineStatus
 import ai.mirsad.models.Limits
 import ai.mirsad.models.ModelKind
 import ai.mirsad.models.ModelState
 import ai.mirsad.models.ModelStatus
 import ai.mirsad.ui.*
-import androidx.compose.animation.animateContentSize
+import ai.mirsad.ui.motion.shimmer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
 private fun gb(b: Long) = "%.2f GB".format(b / 1_073_741_824.0)
@@ -147,7 +149,7 @@ fun ModelsScreen(
   item { ScreenHeader(t("النماذج المحلية", "Local models"), t("تعمل دون إنترنت بعد التنزيل", "Work offline once downloaded"), onBack) }
   item {
    // صيانة بلمسة: يتحقق من كل نموذج، يصلح التالف، يكمل الناقص، وينظف المخلفات
-   Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+   Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      Column(Modifier.weight(1f)) {
       Text(t("نماذجك تشغل ", "Your models use ") + ltr(size(used)), style = MaterialTheme.typography.titleMedium)
@@ -196,6 +198,15 @@ fun ModelsScreen(
     dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("إلغاء", "Cancel")) } },
     title = { Text(t("حذف النماذج الزائدة؟", "Delete extra models?")) },
     text = { Text(t("يمكنك تنزيل أي منها لاحقاً.", "You can download any of them again later.")) })
+  }
+  // هيكل وميض إلى أن تصل حالات النماذج
+  if (statuses.isEmpty()) items(3) {
+   val base = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f); val shine = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+   Column(Modifier.fillMaxWidth().glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxWidth(0.5f).heightIn(min = 18.dp).clip(MaterialTheme.shapes.small).shimmer(base, shine))
+    Box(Modifier.fillMaxWidth().heightIn(min = 12.dp).clip(MaterialTheme.shapes.small).shimmer(base, shine))
+    Box(Modifier.fillMaxWidth(0.3f).heightIn(min = 44.dp).clip(MaterialTheme.shapes.medium).shimmer(base, shine))
+   }
   }
   ModelGroup.entries.forEach { g ->
    val inGroup = statuses.filter { groupOf(it.model.kind) == g }

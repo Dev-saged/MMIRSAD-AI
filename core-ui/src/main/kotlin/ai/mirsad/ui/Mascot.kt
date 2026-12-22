@@ -42,10 +42,10 @@ import kotlin.math.sin
 /** مزاج الشخصية يعكس حالة الوكيل الفعلية. */
 enum class MascotMood { IDLE, LISTENING, THINKING, WORKING, HAPPY, WORRIED, SLEEPING }
 
-private val HeadTop = Color(0xFF2A3E5C)
-private val VisorTop = Color(0xFF0A1220)
-private val VisorBottom = Color(0xFF132238)
-private val Cheek = Color(0xFFE8B98A)
+private val HeadTop = BrandConfig.MascotHead
+private val VisorTop = BrandConfig.MascotVisorTop
+private val VisorBottom = BrandConfig.MascotVisorBottom
+private val Cheek = BrandConfig.MascotCheek
 
 /**
  * شخصية مرصاد المرسومة متجهياً: تتنفس، ترمش، تتبع الإصبع بعينيها،

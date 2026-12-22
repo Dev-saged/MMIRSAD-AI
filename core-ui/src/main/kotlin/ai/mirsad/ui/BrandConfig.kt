@@ -29,6 +29,26 @@ object BrandConfig {
  val DangerDark = Color(0xFFFF8A80)
  val Success = Color(0xFF2E7D57)
  val SuccessDark = Color(0xFF7ED9A6)
+ // قلب الكرة لكل حالة، وعمقها
+ val OrbIdle = Color(0xFF2E2766)
+ val OrbListen = Color(0xFF3F338C)
+ val OrbSpeak = Color(0xFF2E4F6B)
+ val OrbWork = Color(0xFF4A2E7A)
+ val OrbDeep = Color(0xFF1A1545)
+ val OrbDeepest = Color(0xFF120F30)
+ // الزر الرئيسي: تدرج يحفظ تباين النص الفاتح ≥ 4.5:1
+ val ActionStart = Color(0xFF4E40CF)
+ val ActionEnd = Color(0xFF6252DF)
+ // خلفيات حبات الحالة
+ val GoodSoftDark = Color(0xFF173A2B)
+ val GoodSoftLight = Color(0xFFE3F3EA)
+ val BadSoftDark = Color(0xFF3F1C1B)
+ val BadSoftLight = Color(0xFFFBE6E4)
+ // الشخصية القديمة
+ val MascotHead = Color(0xFF2A3E5C)
+ val MascotVisorTop = Color(0xFF0A1220)
+ val MascotVisorBottom = Color(0xFF132238)
+ val MascotCheek = Color(0xFFE8B98A)
 
  const val MAX_TASK_SECONDS = 120
  const val MAX_STEP_ATTEMPTS = 3

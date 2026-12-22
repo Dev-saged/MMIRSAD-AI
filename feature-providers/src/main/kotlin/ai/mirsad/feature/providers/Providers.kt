@@ -6,7 +6,6 @@ import ai.mirsad.ai.*
 import ai.mirsad.memory.KeyView
 import ai.mirsad.network.Connection
 import ai.mirsad.ui.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,8 +42,8 @@ fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (Str
   item { top() }
   if (list.isEmpty()) item { EmptyState(MirsadIcons.Cloud, t("لا مزودين", "No providers"), t("أضف مزوداً لاستخدامه في الوضع الهجين أو السحابي.", "Add one to use Hybrid or Cloud mode.")) }
   items(list, key = { it.id }) { p ->
-   SectionCard {
-    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { onOpen(p.id) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+   SectionCard(modifier = Modifier.animateItem()) {
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).pressable { onOpen(p.id) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
      IconBadge(if (p.connection == Connection.LAN) MirsadIcons.Phone else MirsadIcons.Cloud, if (p.enabled) Tone.INFO else Tone.NEUTRAL)
      Column(Modifier.weight(1f)) {
       Text(p.name, style = MaterialTheme.typography.titleSmall)
@@ -54,8 +53,8 @@ fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (Str
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
      statusChip(p.lastStatus)
-     p.capabilities.vision?.let { StatusChip(t("رؤية", "Vision") + if (it) " ✓" else " ✗", tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
-     p.capabilities.tools?.let { StatusChip(t("أدوات", "Tools") + if (it) " ✓" else " ✗", tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
+     p.capabilities.vision?.let { StatusChip(t("رؤية", "Vision"), if (it) MirsadIcons.Check else MirsadIcons.Close, tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
+     p.capabilities.tools?.let { StatusChip(t("أدوات", "Tools"), if (it) MirsadIcons.Check else MirsadIcons.Close, tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
     }
    }
   }

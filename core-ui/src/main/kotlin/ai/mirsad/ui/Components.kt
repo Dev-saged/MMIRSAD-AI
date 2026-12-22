@@ -1,5 +1,7 @@
 package ai.mirsad.ui
 
+import ai.mirsad.ui.motion.entrance
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +43,9 @@ fun toneColors(tone: Tone): Pair<Color, Color> {
  val dark = LocalMirsad.current.dark
  return when (tone) {
   Tone.NEUTRAL -> c.surfaceVariant to c.onSurfaceVariant
-  Tone.GOOD -> (if (dark) Color(0xFF173A2B) else Color(0xFFE3F3EA)) to (if (dark) BrandConfig.SuccessDark else BrandConfig.Success)
+  Tone.GOOD -> (if (dark) BrandConfig.GoodSoftDark else BrandConfig.GoodSoftLight) to (if (dark) BrandConfig.SuccessDark else BrandConfig.Success)
   Tone.WARN -> c.secondaryContainer to c.onSecondaryContainer
-  Tone.BAD -> (if (dark) Color(0xFF3F1C1B) else Color(0xFFFBE6E4)) to c.error
+  Tone.BAD -> (if (dark) BrandConfig.BadSoftDark else BrandConfig.BadSoftLight) to c.error
   Tone.INFO -> c.tertiaryContainer to c.onTertiaryContainer
  }
 }
@@ -62,7 +64,7 @@ fun StatusChip(text: String, icon: ImageVector? = null, tone: Tone = Tone.NEUTRA
 
 @Composable
 fun SectionCard(title: String? = null, icon: ImageVector? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
- Column(modifier.fillMaxWidth().glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+ Column(modifier.entrance().fillMaxWidth().glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
   if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
    if (icon != null) IconBadge(icon)
    Text(title, style = MaterialTheme.typography.titleMedium)

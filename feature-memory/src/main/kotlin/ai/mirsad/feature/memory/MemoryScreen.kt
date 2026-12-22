@@ -96,12 +96,12 @@ fun MemoryScreen(st: MemoryUiState, a: MemoryActions) {
    val q = query.trim()
    val shown = st.items.filter { (filter == null || it.type.name == filter) && (q.isBlank() || it.label.contains(q, true) || it.value.contains(q, true)) }
    if (shown.isEmpty()) item { EmptyState(MirsadIcons.Memory, t("لا شيء محفوظ هنا", "Nothing saved here"), t("أضف تفضيلاً أو معلومة يستخدمها مرصاد عند التخطيط.", "Add a preference or fact Mirsad uses when planning.")) }
-   items(shown, key = { it.id }) { m -> MemoryCard(m, onEdit = { editing = m }, onDelete = { a.delete(m.id) }, onPin = { a.save(m.type, m.label, m.value, !m.pinned) }) }
+   items(shown, key = { it.id }) { m -> Box(Modifier.animateItem()) { MemoryCard(m, onEdit = { editing = m }, onDelete = { a.delete(m.id) }, onPin = { a.save(m.type, m.label, m.value, !m.pinned) }) } }
    item { OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة إلى الذاكرة", "Add to memory")) } }
   } else {
    item { TeachCard(st, a) }
    if (st.skills.isEmpty()) item { EmptyState(MirsadIcons.Sparkle, t("لا مهارات بعد", "No skills yet"), t("علّم مرصاد خطوات تكررها، أو احفظ مهمة نجحت كمهارة من الشاشة الرئيسية.", "Teach Mirsad steps you repeat, or save a successful task as a skill from Home.")) }
-   items(st.skills, key = { it.id }) { s -> SkillCard(s, a, onRename = { renaming = s }, onDelete = { confirmDelete = s }) }
+   items(st.skills, key = { it.id }) { s -> Box(Modifier.animateItem()) { SkillCard(s, a, onRename = { renaming = s }, onDelete = { confirmDelete = s }) } }
   }
  }
 

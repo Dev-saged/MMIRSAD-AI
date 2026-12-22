@@ -1,8 +1,8 @@
 package ai.mirsad
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.ui.*
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -48,7 +48,7 @@ fun UpdateCard(state: UpdateState, onDownload: () -> Unit, onInstall: () -> Unit
  }
  val progress by animateFloatAsState(target.coerceAtLeast(0f), spring(stiffness = 120f), label = "p")
  var more by remember { mutableStateOf(false) }
- Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+ Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
   Row(verticalAlignment = Alignment.CenterVertically) {
    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
     val track = cs.onSurface.copy(alpha = 0.10f)

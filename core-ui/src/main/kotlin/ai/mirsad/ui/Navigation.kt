@@ -74,5 +74,5 @@ fun NavHost(stack: NavStack, modifier: Modifier = Modifier, content: @Composable
    }
   },
   label = "nav",
- ) { key -> holder.SaveableStateProvider(key) { content(key) } }
+ ) { key -> holder.SaveableStateProvider(key) { ai.mirsad.ui.motion.ProvideStagger(key) { content(key) } } }
 }

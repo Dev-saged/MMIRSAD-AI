@@ -112,7 +112,7 @@ fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.d
  val breathe = inf.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(if (state == OrbState.LISTENING) 700 else 3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
  val ring = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1_800, easing = LinearEasing)), label = "ring")
  val glowAlpha by animateFloatAsState(when (state) { OrbState.IDLE -> 0.45f; OrbState.LISTENING -> 0.85f; else -> 0.7f }, tween(500), label = "glow")
- val core by animateColorAsState(when (state) { OrbState.LISTENING -> Color(0xFF3F338C); OrbState.SPEAKING -> Color(0xFF2E4F6B); OrbState.WORKING, OrbState.THINKING -> Color(0xFF4A2E7A); else -> Color(0xFF2E2766) }, tween(600), label = "core")
+ val core by animateColorAsState(when (state) { OrbState.LISTENING -> BrandConfig.OrbListen; OrbState.SPEAKING -> BrandConfig.OrbSpeak; OrbState.WORKING, OrbState.THINKING -> BrandConfig.OrbWork; else -> BrandConfig.OrbIdle }, tween(600), label = "core")
  Box(modifier.size(size).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
   Canvas(Modifier.matchParentSize()) {
    val r = this.size.minDimension / 2f
@@ -128,7 +128,7 @@ fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.d
   }
   Box(
    Modifier.size(size * 0.74f).graphicsLayer { val b = if (reduce) 1f else breathe.value; scaleX = b; scaleY = b }.clip(CircleShape)
-    .background(Brush.radialGradient(listOf(core.copy(alpha = 1f), Color(0xFF1A1545), Color(0xFF120F30)), center = Offset.Unspecified))
+    .background(Brush.radialGradient(listOf(core.copy(alpha = 1f), BrandConfig.OrbDeep, BrandConfig.OrbDeepest), center = Offset.Unspecified))
     .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.05f))), CircleShape)
     .pressable(onClick = onClick),
    contentAlignment = Alignment.Center,
@@ -222,7 +222,7 @@ fun CappedFont(max: Float = 1.3f, content: @Composable () -> Unit) {
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
  val shape = RoundedCornerShape(18.dp)
  // تباين النص الفاتح على التدرج ≥ 4.5:1
- val fill = Brush.linearGradient(listOf(Color(0xFF4E40CF), Color(0xFF6252DF)))
+ val fill = Brush.linearGradient(listOf(BrandConfig.ActionStart, BrandConfig.ActionEnd))
  Row(
   modifier.heightIn(min = 54.dp).clip(shape).background(if (enabled) fill else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.08f))))
    .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.05f))), shape)

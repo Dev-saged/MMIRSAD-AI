@@ -39,7 +39,7 @@ fun McpScreen(st: McpUiState, a: McpActions) {
   st.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
   if (st.servers.isEmpty()) item { EmptyState(MirsadIcons.Layers, t("لا خوادم بعد", "No servers yet"), t("أضف عنوان خادم MCP يدعم Streamable HTTP.", "Add an MCP server URL that supports Streamable HTTP.")) }
   items(st.servers, key = { it.id }) { s ->
-   SectionCard {
+   SectionCard(modifier = Modifier.animateItem()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      IconBadge(MirsadIcons.Layers, if (s.enabled) Tone.GOOD else Tone.NEUTRAL)
      Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {

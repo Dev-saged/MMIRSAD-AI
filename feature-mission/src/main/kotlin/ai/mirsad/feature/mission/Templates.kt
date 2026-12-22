@@ -1,11 +1,11 @@
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.Stage
 import ai.mirsad.agent.TaskTemplate
 import ai.mirsad.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +28,7 @@ fun StageRunCard(
  title: String, stages: List<Stage>, status: List<StageView>, now: String?, phaseText: String, running: Boolean, ready: Boolean,
  answer: String?, failure: String?, onRun: () -> Unit, onStop: () -> Unit, onRetry: (() -> Unit)?, onEdit: (() -> Unit)?, onClose: () -> Unit,
 ) {
- Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().animateContentSize()) {
+ Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().smoothSize()) {
   Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
    Row(verticalAlignment = Alignment.CenterVertically) {
     IconBadge(MirsadIcons.Layers, if (failure != null) Tone.BAD else Tone.GOOD, 36)

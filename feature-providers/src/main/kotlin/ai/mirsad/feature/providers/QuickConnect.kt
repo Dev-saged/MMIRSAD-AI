@@ -1,10 +1,10 @@
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.ai.FreeProvider
 import ai.mirsad.ai.FreeProviders
 import ai.mirsad.ui.*
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,7 +61,7 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
   items(FreeProviders.all, key = { it.kind.name }) { fp ->
    var key by remember { mutableStateOf("") }
    var open by remember { mutableStateOf(false) }
-   SectionCard(modifier = Modifier.animateContentSize()) {
+   SectionCard(modifier = Modifier.smoothSize()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      IconBadge(MirsadIcons.Cloud, if (fp.kind in connected) Tone.GOOD else Tone.INFO)
      Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {

@@ -95,12 +95,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val busy = st.busy && st.message != "preview"
  val previewing = st.phase == AgentPhase.PLANNING && st.message == "preview"
  val lines = plan?.steps?.mapIndexed { i, step ->
-  val mark = when {
-   st.reports.any { it.index == i && it.verdict == ai.mirsad.agent.Verdict.PASS } -> "✓ "
-   i == st.stepIndex && busy -> "… "
-   else -> ""
-  }
-  PlanLine(mark + Describe.action(step.action, ar), step.risk == Risk.HIGH || (step.risk == Risk.MEDIUM && !direct))
+  val done = st.reports.any { it.index == i && it.verdict == ai.mirsad.agent.Verdict.PASS }
+  PlanLine(Describe.action(step.action, ar), step.risk == Risk.HIGH || (step.risk == Risk.MEDIUM && !direct), done = done, running = !done && i == st.stepIndex && busy)
  }.orEmpty()
  val report = plan?.let { p ->
   val r = DryRun.report(p, ar, direct)

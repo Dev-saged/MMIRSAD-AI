@@ -1,11 +1,11 @@
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.MissionPermit
 import ai.mirsad.agent.MissionPhase
 import ai.mirsad.agent.MissionState
 import ai.mirsad.ui.*
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -75,7 +75,7 @@ private fun LiveCard(st: MissionState, phaseLabel: (MissionPhase) -> String, sto
  val pulse = rememberInfiniteTransition(label = "pulse")
  val reduce = LocalMirsad.current.reduceMotion
  val k by pulse.animateFloat(1f, if (reduce) 1f else 1.25f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "k")
- Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().animateContentSize()) {
+ Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().smoothSize()) {
   Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
    Row(verticalAlignment = Alignment.CenterVertically) {
     val dot = MaterialTheme.colorScheme.primary
