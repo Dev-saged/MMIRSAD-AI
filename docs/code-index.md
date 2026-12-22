@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 200 ملفاً · 15289 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Runtime.kt 331 · Mission.kt 313 · AndroidPorts.kt 276 · Agent.kt 257 · Home.kt 250 · Missions.kt 236
+> 205 ملفاً · 16000 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Runtime.kt 331 · Mission.kt 324 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250 · Missions.kt 236
 
 ### ./
-- ACCEPTANCE.md (67)
+- ACCEPTANCE.md (74)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
 - README.md (50)
@@ -24,11 +24,11 @@
 ### app/
 - build.gradle.kts (91)
 ### app/src/main/
-- AndroidManifest.xml (27)
+- AndroidManifest.xml (28)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (213): AiRoute
-- HomeRoute.kt (227): HomeRoute, StopWords
+- HomeRoute.kt (229): HomeRoute, StopWords
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
@@ -36,23 +36,25 @@
 - MainActivity.kt (34): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
-- MirsadApp.kt (67): AppGraph, MirsadApp
+- MirsadApp.kt (69): AppGraph, MirsadApp
 - MissionRoute.kt (39): MissionRoute
 - Missions.kt (236): brainComplete, cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
 - NeuralVoice.kt (108): NeuralSpeaker
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (221): Tab, MirsadRoot
+- Root.kt (223): Tab, MirsadRoot
 - Routes.kt (163): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
+- ShiftRoute.kt (27): ShiftRoute
+- Shifts.kt (196): ShiftUi, ShiftController
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
-- Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
+- Templates.kt (186): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
 - UpdateCard.kt (77): UpdateCard
 - Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
 - Voice.kt (140): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (76): VoiceRoute
-- WakeService.kt (185): WakeService, WakeStatus
+- WakeService.kt (187): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -95,17 +97,19 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (313): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
+- Mission.kt (324): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
 - MissionPrompt.kt (76): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
 - Runtime.kt (331): AgentPhase, StepReport, AgentState, Settle, ScreenPort, ActionPort, ApprovalPort +3
+- Shift.kt (169): TaskCategory, TaskPermissions, ShiftTask, ShiftPlan, Achievement, Ledger, PendingApproval +3
 - Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - AtlasTest.kt (69): AtlasTest
 - DecisionTest.kt (29): DecisionTest
 - MissionTest.kt (98): MissionTest
 - RuntimeTest.kt (162): RuntimeTest
+- ShiftTest.kt (78): ShiftTest
 - StagesTest.kt (69): StagesTest
 ### core-ai/
 - build.gradle.kts (12)
@@ -134,7 +138,7 @@
 ### core-execution/
 - build.gradle.kts (8)
 ### core-execution/src/main/kotlin/ai/mirsad/execution/
-- AndroidPorts.kt (276): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
+- AndroidPorts.kt (278): AndroidScreen, AppResolver, AndroidActions, ApprovalRequest, ApprovalCenter
 ### core-mcp/
 - build.gradle.kts (9)
 ### core-mcp/src/main/kotlin/ai/mirsad/mcp/
@@ -238,7 +242,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (42)
+- repo-map.md (52)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -259,6 +263,7 @@
 - build.gradle.kts (13)
 ### feature-mission/src/main/kotlin/ai/mirsad/feature/mission/
 - MissionScreen.kt (179): AppChoice, MissionActions, MissionScreen
+- ShiftScreen.kt (190): ShiftView, ShiftActions, ShiftScreen
 - Templates.kt (172): StageView, StageRunCard, appLabel, TemplateActions, TemplateStudio
 ### feature-models/
 - build.gradle.kts (14)
