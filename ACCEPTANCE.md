@@ -1,4 +1,4 @@
-# MIRSAD AI 1.11.0 — تقرير القبول
+# MIRSAD AI 1.12.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -74,3 +74,5 @@
 | Shift black box (journal, stop reasons, screenshots, alerts, export) | PARTIAL | `ShiftJournal` + `ShiftJournalTest`; on-device check pending |
 | Shift survival (foreground service, resume from index, battery/heat guard, readiness) | PARTIAL | `ShiftGuard` + `ShiftGuardTest`; real-phone kill/heat check pending |
 | Account safety (stop on restriction for the day, daily cap per app, human rest, rehearsal) | PARTIAL | `AccountSafetyTest`, `MissionTest.shiftStopsOnPlatformLimitWithoutRetrying`; real platform screens pending |
+| Wake phonetic matching + teach my name + last heard | PARTIAL | `VoiceTest.phoneticCatchesWhisperMisspellings`, `learnedSkeletonFromOwnersVoice`; measured on synthetic voice only |
+| Local brain speed measurement on device | PARTIAL | `LocalBench`; needs a real device run |

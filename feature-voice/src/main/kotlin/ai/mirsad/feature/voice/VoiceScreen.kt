@@ -38,6 +38,8 @@ data class VoiceUiState(
  val neuralReady: Boolean = false,
  val previewing: String? = null,
  val wakeStatus: String? = null,
+ val wakeHeard: String = "",
+ val teaching: String? = null,
 )
 
 class VoiceActions(
@@ -51,6 +53,8 @@ class VoiceActions(
  val requestMic: () -> Unit,
  val preview: (String, String) -> Unit = { _, _ -> },
  val connectFree: () -> Unit = {},
+ val teachName: () -> Unit = {},
+ val forgetName: () -> Unit = {},
 )
 
 /** شاشة الصوت: محرك التعرف ولغته، صوت النطق، وعبارة التنبيه مع حدودها الحقيقية. */
@@ -125,6 +129,17 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     ToggleRow(t("تشغيل التنبيه", "Enable wake"),
      if (!st.whisperReady) t("يحتاج نموذج Whisper المحلي", "Needs the local Whisper model") else if (st.wakeRunning) t("يستمع الآن والإشعار ظاهر", "Listening now, notification shown") else null,
      s.wakeEnabled, enabled = st.whisperReady && st.micGranted, onChange = a.toggleWake)
+    if (st.wakeHeard.isNotBlank()) Text(t("آخر ما سمعته: ", "Last heard: ") + "«${st.wakeHeard}»", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().glass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+     Text(t("علّمني كيف أسمع اسمي", "Teach me how I hear my name"), style = MaterialTheme.typography.titleSmall)
+     Text(t("نادني باسمي ثلاث مرات كما تناديني عادة. أحفظ كيف يصلني صوتك، فأنتبه لك أسرع. يبقى على هاتفك.", "Call my name three times the way you normally do. I keep how your voice reaches me, so I notice you faster. Stays on your phone."),
+      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     st.teaching?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Button(onClick = a.teachName, enabled = st.teaching == null && st.whisperReady && st.micGranted) { Icon(MirsadIcons.Mic, null); Spacer(Modifier.width(6.dp)); Text(t("ابدأ", "Start")) }
+      if (s.wakeLearned.isNotEmpty()) TextButton(onClick = a.forgetName) { Text(t("انسَ ما تعلمته", "Forget it") + " (" + ltr("${s.wakeLearned.size}") + ")") }
+     }
+    }
     Text(t("الحساسية", "Sensitivity") + " " + ltr("%.0f%%".format((0.9f - s.wakeSensitivity) / 0.35f * 100)), style = MaterialTheme.typography.titleSmall)
     Slider(0.9f + 0.55f - s.wakeSensitivity, { v -> a.change { it.copy(wakeSensitivity = 0.9f + 0.55f - v) } }, valueRange = 0.55f..0.9f)
     Text(t("يستمع والإشعار ظاهر، حتى والشاشة مطفأة. حين يسمع اسمه يرد «نعم؟ أنا أسمعك». يعود للعمل عند فتح التطبيق بعد إعادة التشغيل. يُعالَج الصوت على الجهاز ولا يُحفظ.",

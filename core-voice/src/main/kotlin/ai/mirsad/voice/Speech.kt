@@ -118,7 +118,34 @@ object WakeMatcher {
  }
 
  /** يعيد بقية الكلام بعد العبارة إن وُجدت، أو null إذا لم تُذكر العبارة. */
- fun match(heard: String, phrase: String, name: String, threshold: Float = 0.72f): String? {
+ private val sameSound = mapOf('ص' to 'س', 'ز' to 'س', 'ث' to 'س', 'ش' to 'س', 'ط' to 'د', 'ت' to 'د', 'ض' to 'د', 'ذ' to 'د', 'ظ' to 'د', 'ق' to 'ك', 'غ' to 'خ', 'ح' to 'ه', 'ع' to 'ء')
+ private const val soft = "اويهءaeiouy"
+
+ /** هيكل الكلمة الصوتي: حروفها الساكنة مع توحيد المتشابه نطقاً وحذف «ال». */
+ fun skeleton(word: String): String {
+  var w = TextSafety.normalizeArabic(word).replace(Regex("[^\\p{L}]"), "")
+  if (w.startsWith("ال") && w.length > 4) w = w.drop(2)
+  return w.filter { it !in soft }.map { sameSound[it] ?: it }.joinToString("")
+ }
+
+ /**
+  * مطابقة صوتية: Whisper يكتب الأسماء النادرة خطأً («مرصة»، «المرساتة») لكنه يحفظ حروفها الساكنة الأولى.
+  * تُقبل كلمة من الكلمات الثلاث الأولى تبدأ بأول ثلاثة حروف ساكنة من الاسم، أو تطابق هيكلاً تعلّمه من صوت صاحبه.
+  */
+ fun phonetic(heard: String, name: String, learned: Collection<String> = emptyList()): String? {
+  val words = TextSafety.normalizeArabic(heard).replace(Regex("[^\\p{L}\\p{N} ]"), " ").split(' ').filter { it.isNotBlank() }
+  val key = skeleton(name).take(3)
+  var seen = 0
+  for ((i, w) in words.withIndex()) {
+   val sk = skeleton(w)
+   if (sk.isEmpty()) continue
+   if ((key.length == 3 && sk.startsWith(key)) || learned.any { it.length >= 2 && sk == it }) return words.drop(i + 1).joinToString(" ")
+   if (++seen >= 3) break
+  }
+  return null
+ }
+
+ fun match(heard: String, phrase: String, name: String, threshold: Float = 0.72f, learned: Collection<String> = emptyList()): String? {
   val h = TextSafety.normalizeArabic(heard).replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
   for (p in listOf(phrase, name).map { TextSafety.normalizeArabic(it).trim() }.filter { it.isNotBlank() }) {
    val words = h.split(' '); val n = p.split(' ').size
@@ -129,6 +156,6 @@ object WakeMatcher {
     if (sim >= threshold) return words.drop(i + n).joinToString(" ")
    }
   }
-  return null
+  return phonetic(heard, name, learned)
  }
 }

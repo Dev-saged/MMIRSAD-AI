@@ -125,6 +125,8 @@ object DiagnosticReport {
    appendLine("- ${p.kind} model=${p.modelId} status=${p.lastStatus} keys=${graph.providers.keys(p.id).size} cooling=${ai.mirsad.ai.Cooldown.cooling(p.id)}")
   }
   appendLine("working=${ai.mirsad.ai.Router.working.value}")
+  appendLine("localBench=${LocalBench.last.value ?: "(not measured)"}")
+  appendLine("wakeHeard=${WakeStatus.heard.value} learned=${s.wakeLearned.size}")
   appendLine()
   val last = runCatching { graph.history.recent(1).first().firstOrNull() }.getOrNull()
   appendLine("## Last task")

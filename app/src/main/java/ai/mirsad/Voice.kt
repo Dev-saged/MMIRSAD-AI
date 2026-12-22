@@ -122,6 +122,9 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, grap
   }
  }
 
+ /** يحجز الميكروفون لمهمة واحدة فيتنحى عنه الاستماع لكلمة التنبيه. */
+ suspend fun <T> exclusive(block: suspend () -> T): T { cancel(); _listening.value = true; return try { block() } finally { _listening.value = false } }
+
  fun cancel() { engine?.cancel(); job?.cancel(); job = null; _listening.value = false; _level.value = 0f }
 
  fun say(text: String, s: AppSettings, failed: () -> Unit = {}) {

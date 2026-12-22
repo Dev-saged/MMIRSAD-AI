@@ -37,6 +37,8 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
   WakeStatus.Kind.OFF -> if (ar) "متوقف" else "Off"
  }
  var previewing by remember { mutableStateOf<String?>(null) }
+ val wakeHeard by WakeStatus.heard.collectAsState()
+ var teaching by remember { mutableStateOf<String?>(null) }
  val scope = rememberCoroutineScope()
  LaunchedEffect(s.aiMode, s.voiceEngine) { neuralReady = runCatching { hub.neural.available(s.copy(voiceEngine = "auto")) }.getOrDefault(false) }
  DisposableEffect(Unit) { onDispose { hub.cancel() } }
@@ -51,7 +53,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText),
+  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching),
   VoiceActions(
    back = onBack,
    change = update,
@@ -70,6 +72,27 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
     }
    },
    connectFree = onConnectFree,
+   teachName = {
+    scope.launch {
+     val learned = hub.exclusive {
+      val out = mutableListOf<String>()
+      for (i in 1..3) {
+       teaching = if (ar) "($i/3) نادني الآن…" else "($i/3) Call me now…"
+       val samples = ai.mirsad.voice.AudioCapture().utterance(maxMs = 3_000, waitMs = 7_000, vad = ai.mirsad.voice.EnergyVad()) ?: continue
+       val text = runCatching { hub.whisper.transcribe(samples, s.speechLocale) }.getOrNull().orEmpty()
+       val word = text.split(' ').map { ai.mirsad.voice.WakeMatcher.skeleton(it) }.firstOrNull { it.length >= 2 }
+       teaching = (if (ar) "سمعت: " else "Heard: ") + "«${text.trim()}»"
+       if (word != null) out += word
+       kotlinx.coroutines.delay(1_200)
+      }
+      out
+     }
+     if (learned.isNotEmpty()) update { it.copy(wakeLearned = (it.wakeLearned + learned).take(12).toSet()) }
+     teaching = null
+     hub.say(if (learned.isEmpty()) (if (ar) "لم أسمع اسمي، جرّب في مكان أهدأ." else "I didn't catch my name; try somewhere quieter.") else (if (ar) "تعلّمت، نادني متى شئت." else "Got it. Call me anytime."), s)
+    }
+   },
+   forgetName = { update { it.copy(wakeLearned = emptySet()) } },
   ),
  )
 }

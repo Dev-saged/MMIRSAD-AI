@@ -46,6 +46,8 @@
 
 - Text rendered black on the night background (1.7–1.9.0): removing the root Surface dropped `LocalContentColor`; `AuroraBackground` now provides `onBackground`. Status bar icons forced light in dark theme (1.9.1).
 
+- Wake word silent (until 1.12): Whisper tiny/base transcribe «مرصاد» as «مصر/نسر/مرسة»; exact-ish matcher caught 3/44 real transcripts. English KWS (gigaspeech) caught 2/15; MFCC+DTW did not separate. Consonant skeleton matcher: 14/44, no hits on common words.
+
 ## Open issues
 - Gemma 4 audio/image input not yet used; Whisper and OCR still handle hearing and screen images. Dedicated wake keyword spotter not yet added.
 - AI-generated product images and publishing are not implemented.

@@ -81,7 +81,8 @@ class WakeService : Service() {
    if (heard.isBlank()) continue
    val busy = graph.agent.state.value.phase in BUSY
    if (busy && StopWords.matches(heard, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; hub.say(if (s.arabic) "أوقفت المهمة." else "Task stopped.", s); continue }
-   val rest = WakeMatcher.match(heard, s.wakePhrase, s.assistantName, s.wakeSensitivity) ?: continue
+   WakeStatus.heard.value = heard.trim().take(80)
+   val rest = WakeMatcher.match(heard, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned) ?: continue
    if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; continue }
    WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
@@ -183,4 +184,6 @@ class WakeService : Service() {
 object WakeStatus {
  enum class Kind { OFF, LISTENING, HEARD, NO_MIC, NO_MODEL, FAILED }
  val state = kotlinx.coroutines.flow.MutableStateFlow(Kind.OFF)
+ /** آخر ما كتبه Whisper مما سمعه، ليرى صاحبه كيف يُسمع اسمه. */
+ val heard = kotlinx.coroutines.flow.MutableStateFlow("")
 }

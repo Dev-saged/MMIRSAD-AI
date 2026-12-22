@@ -147,10 +147,22 @@ private fun ModelsRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) 
   onUnload = { graph.engine.unloadNow() },
   onTest = {
    scope.launch {
-    test = t2(s.arabic, "يجرّب…", "Testing…")
+    test = t2(s.arabic, "يجرّب ويقيس السرعة…", "Testing and measuring speed…")
+    val t0 = System.nanoTime()
     val r = runCatching { graph.planner.plan("open the maps app", null, allowRules = false) }
-    test = r.getOrNull()?.let { o -> o.plan?.let { p -> t2(s.arabic, "نجح: ", "OK: ") + p.steps.joinToString(" → ") { ai.mirsad.agent.Describe.action(it.action, s.arabic) } } ?: (o.reason ?: "—") }
-     ?: (r.exceptionOrNull()?.javaClass?.simpleName ?: "error")
+    val planMs = (System.nanoTime() - t0) / 1_000_000
+    // قياس سرعة التوليد على هذا الهاتف نفسه، لا أرقام تقديرية
+    val t1 = System.nanoTime()
+    val gen = if (graph.engine.activePath != null) runCatching { graph.engine.generate("Answer in Arabic only.", "اكتب ثلاث جمل قصيرة عن الصباح.") }.getOrNull() else null
+    val genMs = (System.nanoTime() - t1) / 1_000_000
+    val words = gen?.split(Regex("\\s+"))?.count { it.isNotBlank() } ?: 0
+    val wps = if (genMs > 0) words * 1000f / genMs else 0f
+    val verdict = when { gen == null -> ""; wps >= 4f -> t2(s.arabic, " · سريع بما يكفي ليعمل وحده", " · fast enough to work alone"); wps >= 1.5f -> t2(s.arabic, " · مقبول؛ الأفضل الوضع الهجين", " · usable; Hybrid works best"); else -> t2(s.arabic, " · بطيء على هاتفك؛ اترك السحابة أولاً", " · slow on this phone; keep cloud first") }
+    LocalBench.last.value = "plan=${planMs}ms gen=${genMs}ms words=$words wps=${"%.1f".format(wps)}"
+    test = (r.getOrNull()?.let { o -> o.plan?.let { p -> t2(s.arabic, "نجح: ", "OK: ") + p.steps.joinToString(" → ") { ai.mirsad.agent.Describe.action(it.action, s.arabic) } } ?: (o.reason ?: "—") }
+     ?: (r.exceptionOrNull()?.javaClass?.simpleName ?: "error")) +
+     "\n" + t2(s.arabic, "الخطة: ", "Plan: ") + ltr("%.1f".format(planMs / 1000f)) + t2(s.arabic, " ث", " s") +
+     (if (gen != null) t2(s.arabic, " · التوليد: ", " · Generation: ") + ltr("%.1f".format(wps)) + t2(s.arabic, " كلمة/ث", " words/s") + verdict else "")
    }
   },
   onImport = { sha -> pendingSha = sha; picker.launch(arrayOf("*/*")) },
@@ -210,3 +222,6 @@ private fun McpRoute(graph: AppGraph, ar: Boolean, onBack: () -> Unit) {
   ),
  )
 }
+
+/** آخر قياس لسرعة العقل المحلي على هذا الهاتف؛ يظهر في تقرير التشخيص. */
+object LocalBench { val last = kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }
