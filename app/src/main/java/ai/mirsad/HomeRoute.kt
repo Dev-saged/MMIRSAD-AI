@@ -187,7 +187,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
     if (!graph.updater.canInstall()) runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) }
     else graph.scope.launch { graph.updater.installNow() }
    },
-   onLater = { laterFor = upd.javaClass.simpleName })
+   onLater = { laterFor = upd.javaClass.simpleName },
+   onPause = { graph.updater.pause() })
   TemplateRunCard(graph) { onTemplates() }
  }
 

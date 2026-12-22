@@ -12,6 +12,7 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -25,7 +26,7 @@ sealed interface UpdateState {
  data object Idle : UpdateState
  data object Checking : UpdateState
  data object UpToDate : UpdateState
- data class Available(val version: String, val code: Int, val highlights: List<String> = emptyList()) : UpdateState
+ data class Available(val version: String, val code: Int, val highlights: List<String> = emptyList(), val resumeFrom: Long = 0) : UpdateState
  data class Downloading(val done: Long, val total: Long, val version: String = "", val highlights: List<String> = emptyList()) : UpdateState
  /** نزل وتحقق توقيعه، ينتظر أمرك بالتثبيت متى شئت. */
  data class Ready(val version: String, val code: Int, val highlights: List<String>) : UpdateState
@@ -44,14 +45,52 @@ class Updater(private val ctx: Context) {
  private val dir get() = File(ctx.filesDir, "updates")
  private var lastCheck = 0L
 
- private val client = OkHttpClient.Builder()
-  .followRedirects(true).followSslRedirects(false).retryOnConnectionFailure(true)
-  .connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-  .addNetworkInterceptor(Interceptor { chain ->
-   val u = chain.request().url
-   if (!UpdatePolicy.allowedHost(u.scheme, u.host)) throw IOException("host not allowed")
-   chain.proceed(chain.request())
-  }).build()
+ private val client get() = http
+ @Volatile private var installAfter = false
+
+ companion object {
+  /** عميل التحديث: HTTPS إلى مضيفات GitHub فقط. */
+  val http: OkHttpClient = OkHttpClient.Builder()
+   .followRedirects(true).followSslRedirects(false).retryOnConnectionFailure(true)
+   .connectTimeout(15, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS)
+   .addNetworkInterceptor(Interceptor { chain ->
+    val u = chain.request().url
+    if (!UpdatePolicy.allowedHost(u.scheme, u.host)) throw IOException("host not allowed")
+    chain.proceed(chain.request())
+   }).build()
+ }
+
+ /** يربط حالة التحديث بعامل التنزيل في الخلفية، فيظهر تقدمه حتى لو بدأ قبل فتح التطبيق. */
+ fun observe(scope: kotlinx.coroutines.CoroutineScope) = scope.launch {
+  androidx.work.WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(UpdateDownloadWorker.WORK).collect { infos ->
+   val w = infos.firstOrNull() ?: return@collect
+   val cur = _state.value
+   val version = w.progress.getString(UpdateDownloadWorker.KEY_VERSION) ?: (cur as? UpdateState.Available)?.version ?: (cur as? UpdateState.Downloading)?.version ?: ""
+   val hl = (cur as? UpdateState.Available)?.highlights ?: (cur as? UpdateState.Downloading)?.highlights ?: emptyList()
+   when (w.state) {
+    androidx.work.WorkInfo.State.RUNNING, androidx.work.WorkInfo.State.ENQUEUED, androidx.work.WorkInfo.State.BLOCKED -> {
+     val done = w.progress.getLong(UpdateDownloadWorker.KEY_DONE, 0); val total = w.progress.getLong(UpdateDownloadWorker.KEY_TOTAL, -1)
+     if (cur is UpdateState.Available || cur is UpdateState.Downloading) _state.value = UpdateState.Downloading(done, total, version, hl)
+    }
+    androidx.work.WorkInfo.State.SUCCEEDED -> if (cur is UpdateState.Downloading || cur is UpdateState.Available) finished()
+    androidx.work.WorkInfo.State.FAILED -> if (cur is UpdateState.Downloading) _state.value = UpdateState.Failed("download: " + (w.outputData.getString(UpdateDownloadWorker.KEY_ERROR) ?: "error"))
+    androidx.work.WorkInfo.State.CANCELLED -> if (cur is UpdateState.Downloading) { lastCheck = 0; check(force = true) }
+   }
+  }
+ }
+
+ private suspend fun finished() = withContext(Dispatchers.IO) {
+  val code = dir.listFiles()?.mapNotNull { Regex("MIRSAD-AI-(\\d+)\\.apk$").find(it.name)?.groupValues?.get(1)?.toIntOrNull() }?.maxOrNull() ?: return@withContext
+  val apk = readyFile(code)
+  val hl = (_state.value as? UpdateState.Downloading)?.highlights ?: emptyList()
+  val version = (_state.value as? UpdateState.Downloading)?.version.orEmpty()
+  if (!verify(apk)) { apk.delete(); _state.value = UpdateState.Failed("verify: signature"); return@withContext }
+  _state.value = UpdateState.Ready(version, code, hl)
+  if (installAfter) { installAfter = false; installNow() } else UpdateNotice.ready(ctx, version)
+ }
+
+ /** يوقف التنزيل مؤقتاً ويبقي ما نزل ليكمل منه لاحقاً. */
+ fun pause() { androidx.work.WorkManager.getInstance(ctx).cancelUniqueWork(UpdateDownloadWorker.WORK) }
 
  private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
@@ -66,7 +105,7 @@ class Updater(private val ctx: Context) {
  fun cleanup() {
   runCatching { File(ctx.cacheDir, "updates").deleteRecursively() }
   val now = runCatching { currentCode() }.getOrDefault(Long.MAX_VALUE)
-  dir.listFiles()?.forEach { f -> val code = Regex("(\\d+)\\.apk$").find(f.name)?.groupValues?.get(1)?.toLongOrNull(); if (code == null || code <= now) f.delete() }
+  dir.listFiles()?.forEach { f -> val code = Regex("(\\d+)\\.(apk|part)$").find(f.name)?.groupValues?.get(1)?.toLongOrNull(); if (code == null || code <= now) f.delete() }
  }
 
  private suspend fun notes(): List<String> = runCatching {
@@ -87,7 +126,10 @@ class Updater(private val ctx: Context) {
      remote == null -> UpdateState.Failed("bad response ${r.code}")
      UpdatePolicy.isNewer(remote, currentCode()) -> {
       val hl = notes()
-      if (readyFile(remote.code).let { it.isFile && verify(it) }) UpdateState.Ready(remote.version, remote.code, hl) else UpdateState.Available(remote.version, remote.code, hl)
+      // جزء نزل لإصدار أقدم لم يعد مفيداً
+      dir.listFiles()?.filter { it.name.endsWith(".part") && it.name != "MIRSAD-AI-${remote.code}.part" }?.forEach { it.delete() }
+      val resume = File(dir, "MIRSAD-AI-${remote.code}.part").takeIf { it.isFile }?.length() ?: 0L
+      if (readyFile(remote.code).let { it.isFile && verify(it) }) UpdateState.Ready(remote.version, remote.code, hl) else UpdateState.Available(remote.version, remote.code, hl, resume)
      }
      else -> UpdateState.UpToDate
     }
@@ -100,32 +142,11 @@ class Updater(private val ctx: Context) {
   info != null && info.packageName == ctx.packageName && info.longVersionCode > currentCode() && UpdatePolicy.signerOk(signers(info), installedSigners())
  }.getOrDefault(false)
 
- /** تنزيل في الخلفية إلى مجلد التحديثات ثم التحقق، دون تثبيت. */
- suspend fun download() = withContext(Dispatchers.IO) {
-  val target = _state.value as? UpdateState.Available ?: return@withContext
-  dir.mkdirs()
-  val apk = readyFile(target.code)
-  val part = File(dir, "MIRSAD-AI-${target.code}.part")
-  try {
-   client.newCall(Request.Builder().url("${UpdatePolicy.BASE}/MIRSAD-AI-Release.apk").build()).await().use { r ->
-    val body = r.body ?: throw IOException("empty")
-    val total = body.contentLength()
-    if (!r.isSuccessful || total > UpdatePolicy.MAX_BYTES) throw IOException("http ${r.code}")
-    body.byteStream().use { input -> part.outputStream().use { out ->
-     val buf = ByteArray(64 * 1024); var done = 0L; var shown = 0L
-     while (true) {
-      val n = input.read(buf); if (n < 0) break
-      out.write(buf, 0, n); done += n
-      if (done > UpdatePolicy.MAX_BYTES) throw IOException("too large")
-      if (done - shown > 256 * 1024 || done == total) { shown = done; _state.value = UpdateState.Downloading(done, total, target.version, target.highlights) }
-     }
-    } }
-   }
-   if (!part.renameTo(apk) || !verify(apk)) throw SecurityException("signature")
-   _state.value = UpdateState.Ready(target.version, target.code, target.highlights)
-   UpdateNotice.ready(ctx, target.version)
-  } catch (e: SecurityException) { part.delete(); apk.delete(); _state.value = UpdateState.Failed("verify: " + e.message) }
-  catch (e: IOException) { part.delete(); _state.value = UpdateState.Failed("download") }
+ /** تنزيل في الخلفية بالكامل عبر WorkManager، يكمل بعد الانقطاع وإغلاق التطبيق؛ التحقق ثم الإشعار عند الاكتمال. */
+ fun download() {
+  val t = _state.value as? UpdateState.Available ?: return
+  _state.value = UpdateState.Downloading(t.resumeFrom, -1, t.version, t.highlights)
+  UpdateDownloadWorker.enqueue(ctx, t.version, t.code)
  }
 
  /** يثبّت التحديث الجاهز؛ الملف يُحذف بعد التثبيت. */
@@ -137,36 +158,8 @@ class Updater(private val ctx: Context) {
   runCatching { install(apk) }.onFailure { _state.value = UpdateState.Failed("install") }
  }
 
- suspend fun downloadAndInstall() = withContext(Dispatchers.IO) {
-  val target = _state.value as? UpdateState.Available ?: return@withContext
-  dir.mkdirs()
-  val apk = File(dir, "MIRSAD-AI-${target.code}.apk")
-  try {
-   client.newCall(Request.Builder().url("${UpdatePolicy.BASE}/MIRSAD-AI-Release.apk").build()).await().use { r ->
-    val body = r.body ?: throw IOException("empty")
-    val total = body.contentLength()
-    if (!r.isSuccessful || total > UpdatePolicy.MAX_BYTES) throw IOException("http ${r.code}")
-    body.byteStream().use { input -> apk.outputStream().use { out ->
-     val buf = ByteArray(64 * 1024); var done = 0L
-     while (true) {
-      val n = input.read(buf); if (n < 0) break
-      out.write(buf, 0, n); done += n
-      if (done > UpdatePolicy.MAX_BYTES) throw IOException("too large")
-      _state.value = UpdateState.Downloading(done, total)
-     }
-    } }
-   }
-   @Suppress("DEPRECATION") val info = ctx.packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-   when {
-    info == null || info.packageName != ctx.packageName -> throw SecurityException("package")
-    info.longVersionCode <= currentCode() -> throw SecurityException("version")
-    !UpdatePolicy.signerOk(signers(info), installedSigners()) -> throw SecurityException("signature")
-   }
-   _state.value = UpdateState.Installing
-   install(apk)
-  } catch (e: SecurityException) { apk.delete(); _state.value = UpdateState.Failed("verify: " + e.message) }
-  catch (e: IOException) { apk.delete(); _state.value = UpdateState.Failed("download") }
- }
+ /** ينزّل في الخلفية ثم يثبّت تلقائياً بعد التحقق من التوقيع. */
+ fun downloadAndInstall() { installAfter = true; download() }
 
  fun canInstall() = ctx.packageManager.canRequestPackageInstalls()
 

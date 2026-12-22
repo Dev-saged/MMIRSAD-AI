@@ -19,6 +19,7 @@
 - Skills → `SkillRepository`; teach → `Recorder` → `Demonstration.build` → `TeachSession`.
 - MCP → `McpRegistry` → `McpClient`; verb `AgentAction.McpCall`.
 - Update → `Updater.check/downloadAndInstall` → `UpdatePolicy.signerOk`.
+- Downloads (1.13) → `core-models/Resume.kt` `ResumePlan` (Range/416/retry decisions, tested), `ModelDownloadWorker` (foreground dataSync, progress notification, unlimited network retry), `DownloadLeftovers`, `ModelStore.verify/repair`; app update via `UpdateDownloadWorker` (WorkManager, Range, version-pinned URL `UpdatePolicy.apkUrl`) observed by `Updater.observe`; settings «التطبيق» card; `ModelsScreen` maintenance hero.
 - UI identity «حضور» (1.7) → `core-ui/Presence.kt` (`AuroraBackground`, `glass`, `PresenceOrb`, `GlassDock`, `LivePill`, `SegmentedTabs`); palette in `BrandConfig`, font Alexandria in `Theme.kt`. Wake status → `WakeStatus.state`.
 - App atlas (1.8) → `core-agent/Atlas.kt` `AppAtlas` (screen signature, edges, routes, style samples) → fast path in `MissionEngine`; background learning → `app/Learning.kt` `AtlasHub` via `AccessibilityHub.onUserEvent`; saved to `filesDir/atlas.json`. Cloud then local brain → `brainComplete`.
 - Shift (1.9) → `core-agent/Shift.kt` (`ShiftPlan`, `Ledger`, `ApprovalBox`, `ShiftTalk`, `ShiftLibrary`) → `app/Shifts.kt` `ShiftController` (loop, dim wake lock, payment via `ApprovalCenter.ask` 5 min, `summary`) → `TemplateController.start(shift = ShiftLimits)` → `MissionEngine(payApproval)`. UI `feature-mission/ShiftScreen.kt`, route `ShiftRoute`, voice hook in `WakeService.handle`. Black box (1.9.2) → `ShiftJournal`/`JournalEntry` in `Shift.kt`, persisted `filesDir/shift-journal.json`, shots `filesDir/shift-shots` (last 30) via `VisionReader.screenshot`, `ShiftController.alert/report`, section in `DiagnosticReport`. Survival (1.10) → `ShiftService` (specialUse foreground service, ongoing notification), resume index in DataStore `index`, `ShiftGuard` battery/heat with hysteresis, `ShiftReadiness` card (battery exemption, notifications, accessibility, OEM autostart). Account safety (1.11) → `AccountSafety.restricted` (Mission.kt), `MissionEngine(stopOnBlock)` → `TemplateRun.blocked/reason`; `DailyBudget`/`AppDay` per app per day in DataStore `apps`; human rest between tasks; `ShiftController.rehearse` (2 min, no send).
@@ -47,6 +48,8 @@
 - Text rendered black on the night background (1.7–1.9.0): removing the root Surface dropped `LocalContentColor`; `AuroraBackground` now provides `onBackground`. Status bar icons forced light in dark theme (1.9.1).
 
 - Wake word silent (until 1.12): Whisper tiny/base transcribe «مرصاد» as «مصر/نسر/مرسة»; exact-ish matcher caught 3/44 real transcripts. English KWS (gigaspeech) caught 2/15; MFCC+DTW did not separate. Consonant skeleton matcher: 14/44, no hits on common words.
+
+- Model downloads failing (until 1.13): non-foreground worker stopped at 10 min; 416 after full part treated as permanent; 20-attempt cap.
 
 ## Open issues
 - Gemma 4 audio/image input not yet used; Whisper and OCR still handle hearing and screen images. Dedicated wake keyword spotter not yet added.

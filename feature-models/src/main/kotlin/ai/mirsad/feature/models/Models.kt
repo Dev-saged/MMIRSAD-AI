@@ -6,6 +6,7 @@ import ai.mirsad.models.ModelKind
 import ai.mirsad.models.ModelState
 import ai.mirsad.models.ModelStatus
 import ai.mirsad.ui.*
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -90,7 +91,11 @@ private fun ModelCard(
   when (st.state) {
    ModelState.DOWNLOADING, ModelState.QUEUED, ModelState.VERIFYING -> {
     LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth())
-    Text(when (st.state) { ModelState.VERIFYING -> t("يتحقق من سلامة الملف…", "Verifying file…"); ModelState.QUEUED -> t("بانتظار الشبكة…", "Waiting for network…"); else -> ltr("$pct%") + " · " + ltr(size(st.done)) }, style = MaterialTheme.typography.labelMedium)
+    Text(when (st.state) {
+     ModelState.VERIFYING -> t("نزل كاملاً، يتحقق من سلامته…", "Fully downloaded, verifying…")
+     ModelState.QUEUED -> if (st.done > 0) t("ينتظر الإنترنت، ويكمل من ", "Waiting for internet, resumes from ") + ltr(size(st.done)) else t("ينتظر الإنترنت…", "Waiting for internet…")
+     else -> ltr("$pct%") + " · " + ltr(size(st.done) + " / " + size(m.size))
+    }, style = MaterialTheme.typography.labelMedium)
     OutlinedButton(onClick = { onPause(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف مؤقت", "Pause")) }
    }
    ModelState.READY -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -101,13 +106,18 @@ private fun ModelCard(
     TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف", "Delete")) }
    }
    ModelState.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(ltr("$pct%"), style = MaterialTheme.typography.labelMedium)
-    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("استكمال", "Resume")) }
+    Text(t("محفوظ ", "Saved ") + ltr(size(st.done)), style = MaterialTheme.typography.labelMedium)
+    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("أكمل", "Resume")) }
     TextButton(onClick = { onDelete(m.id) }) { Text(t("حذف الجزء", "Delete part")) }
    }
    ModelState.FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    StatusChip(t("فشل: ", "Failed: ") + (st.error ?: "?"), tone = Tone.BAD)
-    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إعادة", "Retry")) }
+    StatusChip(when {
+     st.error == "checksum" -> t("الملف وصل تالفاً", "The file arrived damaged")
+     st.error == "storage" -> t("المساحة لا تكفي", "Not enough storage")
+     st.error?.startsWith("http") == true -> t("الخادم رفض الطلب", "The server refused")
+     else -> t("توقف", "Stopped")
+    }, tone = Tone.BAD)
+    Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (st.done > 0) t("أكمل من ", "Resume from ") + ltr(size(st.done)) else t("أعد التنزيل", "Download again")) }
    }
    ModelState.NOT_DOWNLOADED -> if (recommended) Button(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Download, null); Spacer(Modifier.width(6.dp)); Text(t("تنزيل", "Download")) }
     else OutlinedButton(onClick = { onDownload(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Download, null); Spacer(Modifier.width(6.dp)); Text(t("تنزيل", "Download")) }
@@ -127,11 +137,30 @@ fun ModelsScreen(
  onBack: () -> Unit, onDownload: (String) -> Unit, onPause: (String) -> Unit, onDelete: (String) -> Unit,
  onActivate: (String?) -> Unit, onUnload: () -> Unit, onTest: () -> Unit, onImport: (sha: String) -> Unit,
  onDownloadMany: (List<String>) -> Unit = { ids -> ids.forEach(onDownload) },
+ maintenance: String? = null, maintaining: Boolean = false, onMaintain: () -> Unit = {}, used: Long = 0, leftovers: Long = 0,
 ) {
  var sha by remember { mutableStateOf("") }
  val recommended = remember(memory.totalMb) { recommendedFor(memory.totalMb) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item { ScreenHeader(t("النماذج المحلية", "Local models"), t("تعمل دون إنترنت بعد التنزيل", "Work offline once downloaded"), onBack) }
+  item {
+   // صيانة بلمسة: يتحقق من كل نموذج، يصلح التالف، يكمل الناقص، وينظف المخلفات
+   Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+     Column(Modifier.weight(1f)) {
+      Text(t("نماذجك تشغل ", "Your models use ") + ltr(size(used)), style = MaterialTheme.typography.titleMedium)
+      val ready = statuses.count { it.state == ModelState.READY }
+      Text(ltr("$ready") + t(" جاهز", " ready") + (if (leftovers > 0) t(" · مخلفات تنزيل ", " · download leftovers ") + ltr(size(leftovers)) else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    Button(onClick = onMaintain, enabled = !maintaining, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+     if (maintaining) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Icon(MirsadIcons.Refresh, null)
+     Spacer(Modifier.width(8.dp)); Text(t("حدّث نماذجي", "Update my models"))
+    }
+    Text(maintenance ?: t("يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.", "Checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."),
+     style = MaterialTheme.typography.bodySmall, color = if (maintenance != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+  }
   item {
    val missing = statuses.filter { it.model.id in recommended && it.state != ModelState.READY }
    val bytes = missing.sumOf { it.model.size - it.done }
@@ -169,6 +198,17 @@ fun ModelsScreen(
     title = { Text(t("حذف النماذج الزائدة؟", "Delete extra models?")) },
     text = { Text(t("يمكنك تنزيل أي منها لاحقاً.", "You can download any of them again later.")) })
   }
+  ModelGroup.entries.forEach { g ->
+   val inGroup = statuses.filter { groupOf(it.model.kind) == g }
+   if (inGroup.isEmpty()) return@forEach
+   item(key = "g-" + g.name) {
+    Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
+     Text(g.title(), style = MaterialTheme.typography.titleMedium)
+     Text(g.why(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+   }
+   items(inGroup, key = { it.model.id }) { st -> ModelCard(st, active, memory, st.model.id in recommended, onDownload, onPause, onDelete, onActivate) }
+  }
   item {
    SectionCard(t("الجهاز والمحرك", "Device & engine"), MirsadIcons.Chip) {
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
@@ -182,17 +222,6 @@ fun ModelsScreen(
     testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (wifiOnly) StatusChip(t("التنزيل عبر Wi-Fi فقط", "Downloads on Wi-Fi only"), MirsadIcons.Download, Tone.INFO)
    }
-  }
-  ModelGroup.entries.forEach { g ->
-   val inGroup = statuses.filter { groupOf(it.model.kind) == g }
-   if (inGroup.isEmpty()) return@forEach
-   item(key = "g-" + g.name) {
-    Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
-     Text(g.title(), style = MaterialTheme.typography.titleMedium)
-     Text(g.why(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-   }
-   items(inGroup, key = { it.model.id }) { st -> ModelCard(st, active, memory, st.model.id in recommended, onDownload, onPause, onDelete, onActivate) }
   }
   item {
    SectionCard(t("استيراد نموذج موثوق", "Import a trusted model"), MirsadIcons.Lock) {

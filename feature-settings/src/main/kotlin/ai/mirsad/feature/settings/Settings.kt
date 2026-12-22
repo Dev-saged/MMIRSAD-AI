@@ -54,6 +54,11 @@ fun SettingsScreen(
  onWakeToggle: (Boolean) -> Unit = { v -> onChange { it.copy(wakeEnabled = v) } },
  learnLine: String = "",
  onForget: () -> Unit = {},
+ updateLine: String = "",
+ updateBusy: Boolean = false,
+ onCheckUpdate: () -> Unit = {},
+ storageLine: String = "",
+ onModels: () -> Unit = {},
 ) {
  var query by rememberSaveable { mutableStateOf("") }
  val mode = when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") }
@@ -125,6 +130,21 @@ fun SettingsScreen(
     QuestionCard(t("ماذا يُسمح له", "What it may do"), BrandConfig.Orchid, badge = if (missingPermissions > 0) t("ينقص $missingPermissions", "$missingPermissions missing") else null, onOpen = { onOpen(SettingsPage.PERMISSIONS) }) {
      ToggleRow(t("ثقة كاملة بما أطلبه", "Full trust in what I ask"), t("ما تطلبه بكلماتك يُنفّذ دون سؤال. الدفع وكلمات المرور ممنوعة دائماً.", "What you ask in your own words runs without asking. Payments and passwords are always blocked."), s.trustAll) { v -> onChange { it.copy(trustAll = v) } }
      NavRow(t("مركز الأمان", "Security center"), null, MirsadIcons.Shield, Tone.WARN) { onOpen(SettingsPage.SECURITY) }
+    }
+   }
+   item {
+    QuestionCard(t("التطبيق", "The app"), BrandConfig.Lilac, onOpen = onModels) {
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+       Text(t("الإصدار ", "Version ") + ltr("v$version"), style = MaterialTheme.typography.titleSmall)
+       if (updateLine.isNotBlank()) Text(updateLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      FilledTonalButton(onClick = onCheckUpdate, enabled = !updateBusy, modifier = Modifier.heightIn(min = 48.dp)) {
+       if (updateBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(MirsadIcons.Download, null, Modifier.size(18.dp))
+       Spacer(Modifier.width(8.dp)); Text(t("افحص التحديث", "Check for update"))
+      }
+     }
+     NavRow(t("النماذج والمساحة", "Models and storage"), storageLine.ifBlank { null }, MirsadIcons.Brain, Tone.INFO, onClick = onModels)
     }
    }
    item {

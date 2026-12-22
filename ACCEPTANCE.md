@@ -1,4 +1,4 @@
-# MIRSAD AI 1.12.0 — تقرير القبول
+# MIRSAD AI 1.13.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -76,3 +76,5 @@
 | Account safety (stop on restriction for the day, daily cap per app, human rest, rehearsal) | PARTIAL | `AccountSafetyTest`, `MissionTest.shiftStopsOnPlatformLimitWithoutRetrying`; real platform screens pending |
 | Wake phonetic matching + teach my name + last heard | PARTIAL | `VoiceTest.phoneticCatchesWhisperMisspellings`, `learnedSkeletonFromOwnersVoice`; measured on synthetic voice only |
 | Local brain speed measurement on device | PARTIAL | `LocalBench`; needs a real device run |
+| Resumable model and update downloads across network loss and restarts, with progress notification | PARTIAL | `ResumeTest`; real flaky-network check pending |
+| Settings update check, models maintenance (verify, repair, resume, clean leftovers) | PARTIAL | on-device check pending |

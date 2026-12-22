@@ -62,6 +62,7 @@ class MirsadApp : Application() {
   graph.atlas.start()
   graph.shifts.restore()
   graph.updater.cleanup()
+  graph.updater.observe(graph.scope)
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
   graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }
  }

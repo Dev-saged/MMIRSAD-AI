@@ -12,6 +12,9 @@ object UpdatePolicy {
  const val CERT_SHA256 = "0459747c235c5f14e2b077059c28e09e8a993ac7c82e8c9b7fe73588ce79ec2c"
  const val MAX_BYTES = 250L * 1024 * 1024
 
+ /** رابط ثابت لإصدار محدد: الاستكمال لا يخلط بايتات إصدارين إن نُشر جديد أثناء التنزيل. */
+ fun apkUrl(version: String) = "https://github.com/$REPO/releases/download/v$version/MIRSAD-AI-Release.apk"
+
  data class Remote(val version: String, val code: Int)
 
  fun allowedHost(scheme: String, host: String): Boolean = scheme == "https" &&

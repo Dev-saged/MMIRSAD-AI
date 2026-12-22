@@ -158,6 +158,26 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
   SettingsPage.MAIN -> {
    val wake by WakeStatus.state.collectAsState()
    val providers by remember { graph.providers.all }.collectAsState(initial = emptyList())
+   val upd by graph.updater.state.collectAsState()
+   val updLine = when (val u = upd) {
+    UpdateState.Checking -> t("يفحص…", "Checking…")
+    UpdateState.UpToDate -> t("أنت على آخر إصدار", "You're on the latest version")
+    is UpdateState.Available -> t("متوفر ", "Available ") + "v${u.version}"
+    is UpdateState.Downloading -> t("يُنزَّل ", "Downloading ") + (if (u.total > 0) "${u.done * 100 / u.total}%" else "${u.done / 1_048_576} MB")
+    is UpdateState.Ready -> t("جاهز للتثبيت: ", "Ready: ") + "v${u.version}"
+    is UpdateState.Failed -> t("تعذّر الفحص، أعد المحاولة", "Couldn't check, try again")
+    UpdateState.Unsupported -> t("هذه النسخة لا تُحدَّث تلقائياً", "This build doesn't self-update")
+    else -> ""
+   }
+   val storage by produceState("", s.localModel) {
+    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+     val root = java.io.File(activity.noBackupFilesDir, "models")
+     val all = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+     val parts = root.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.sumOf { it.length() }
+     val mb = { b: Long -> if (b >= 1L shl 30) "%.1f GB".format(b / 1073741824.0) else "${b / 1_048_576} MB" }
+     (if (s.arabic) "النماذج تشغل " else "Models use ") + mb(all) + (if (parts > 0) (if (s.arabic) " · منها تنزيلات ناقصة " else " · unfinished downloads ") + mb(parts) else "")
+    }
+   }
    val working by ai.mirsad.ai.Router.working.collectAsState()
    val atlasStats by graph.atlas.stats.collectAsState()
    val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
@@ -175,6 +195,9 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     brainLine = brain,
     learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
     onForget = { graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { graph.atlas.clear() } },
+    updateLine = updLine, updateBusy = upd is UpdateState.Checking || upd is UpdateState.Downloading,
+    onCheckUpdate = { graph.scope.launch { graph.updater.check(force = true) } },
+    storageLine = storage, onModels = onModels,
     onWakeToggle = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) })
   }
   SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM ->

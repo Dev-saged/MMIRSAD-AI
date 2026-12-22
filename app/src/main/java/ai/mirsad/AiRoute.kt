@@ -128,6 +128,15 @@ private fun ModelsRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) 
  val engine by graph.engine.status.collectAsState()
  var test by remember { mutableStateOf<String?>(null) }
  var pendingSha by remember { mutableStateOf("") }
+ var maintenance by remember { mutableStateOf<String?>(null) }
+ var maintaining by remember { mutableStateOf(false) }
+ var tick by remember { mutableIntStateOf(0) }
+ val usage by produceState(0L to 0L, tick, statuses.count { it.state == ai.mirsad.models.ModelState.READY }) {
+  value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+   val root = java.io.File(ctx.noBackupFilesDir, "models")
+   root.walkTopDown().filter { it.isFile }.sumOf { it.length() } to ai.mirsad.models.DownloadLeftovers.scan(ctx).sumOf { it.bytes }
+  }
+ }
  val am = ctx.getSystemService(ActivityManager::class.java)
  val mem = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
  LaunchedEffect(statuses) { statuses.filter { it.state == ai.mirsad.models.ModelState.READY }.forEach { graph.models.register(it.model) } }
@@ -142,6 +151,31 @@ private fun ModelsRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) 
   onBack = onBack,
   onDownload = { graph.models.download(it, s.wifiOnlyDownloads) },
   onPause = { graph.models.pause(it) },
+  maintenance = maintenance, maintaining = maintaining, used = usage.first, leftovers = usage.second,
+  onMaintain = {
+   scope.launch {
+    maintaining = true
+    val ar = s.arabic
+    val active = statuses.filter { it.state in setOf(ai.mirsad.models.ModelState.DOWNLOADING, ai.mirsad.models.ModelState.QUEUED, ai.mirsad.models.ModelState.VERIFYING) }.map { it.model.id }.toSet()
+    val freed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ai.mirsad.models.DownloadLeftovers.clean(ctx, includeResumable = false, active = active) }
+    val ready = statuses.filter { it.state == ai.mirsad.models.ModelState.READY }
+    var repaired = 0
+    ready.forEachIndexed { i, st ->
+     maintenance = t2(ar, "يتحقق من ", "Checking ") + st.model.name + " (" + (i + 1) + "/" + ready.size + ")"
+     val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { graph.models.verify(st.model) }
+     if (!ok) { repaired++; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { graph.models.repair(st.model.id, s.wifiOnlyDownloads) } }
+    }
+    val resumed = statuses.filter { it.state == ai.mirsad.models.ModelState.PAUSED || it.state == ai.mirsad.models.ModelState.FAILED }.onEach { graph.models.download(it.model.id, s.wifiOnlyDownloads) }.size
+    val mb = freed / 1_048_576
+    maintenance = buildList {
+     add(t2(ar, "سليم: ", "Healthy: ") + (ready.size - repaired))
+     if (repaired > 0) add(t2(ar, "يُعاد تنزيل التالف: ", "Re-downloading damaged: ") + repaired)
+     if (resumed > 0) add(t2(ar, "يكمل الناقص: ", "Resuming unfinished: ") + resumed)
+     if (mb > 0) add(t2(ar, "نُظّف ", "Cleaned ") + mb + " MB")
+    }.joinToString(" · ")
+    maintaining = false; tick++
+   }
+  },
   onDelete = { id -> scope.launch { graph.models.delete(id); if (s.localModel == id) update { it.copy(localModel = "") } } },
   onActivate = { id -> graph.engine.unloadNow(); update { it.copy(localModel = id ?: "") } },
   onUnload = { graph.engine.unloadNow() },
