@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 200 ملفاً · 15283 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 200 ملفاً · 15289 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Runtime.kt 331 · Mission.kt 313 · AndroidPorts.kt 276 · Agent.kt 257 · Home.kt 250 · Missions.kt 236
 
 ### ./
@@ -54,7 +54,7 @@
 - VoiceRoute.kt (76): VoiceRoute
 - WakeService.kt (185): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
-- TestArenaActivity.kt (141): TestArenaActivity
+- TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
