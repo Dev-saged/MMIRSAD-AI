@@ -113,7 +113,9 @@ object PermitGate {
   data class No(val reason: String) : Verdict
  }
 
- fun check(step: PlannedStep, screen: ScreenState?, target: ai.mirsad.tools.UiElement?, permit: MissionPermit, counters: MissionCounters, selfPackage: String): Verdict {
+ const val PAY = "payment is never automated"
+
+ fun check(step: PlannedStep, screen: ScreenState?, target: ai.mirsad.tools.UiElement?, permit: MissionPermit, counters: MissionCounters, selfPackage: String, payOk: Boolean = false): Verdict {
   val a = step.action
   val pkgs = permit.packages()
   if (a is AgentAction.McpCall || a is AgentAction.WebSearch) return Verdict.No("outside mission tools")
@@ -124,7 +126,7 @@ object PermitGate {
   val pkg = screen?.pkg
   if (pkg != null && pkg !in pkgs && pkg != selfPackage && a !is AgentAction.Back && a !is AgentAction.Home && a !is AgentAction.Done && a !is AgentAction.WaitFor && a !is AgentAction.ReadScreen) return Verdict.No("outside permitted apps")
   val label = TextSafety.normalizeArabic(listOfNotNull(target?.text, target?.desc, target?.resourceId, (a as? AgentAction.Tap)?.target?.text, (a as? AgentAction.Tap)?.target?.desc).joinToString(" "))
-  if (isPay(label)) return Verdict.No("payment is never automated")
+  if (isPay(label) && !payOk) return Verdict.No(PAY)
   if (isHard(label) && !userAsked(label, permit.request)) return Verdict.No("forbidden in missions")
   val isSend = (a is AgentAction.Tap && send.any { label.contains(it) }) || (a is AgentAction.TypeText && a.submit)
   if (a is AgentAction.TypeText && !permit.allowTyping) return Verdict.No("typing not permitted")
@@ -161,6 +163,8 @@ class MissionEngine(
  private val onCheckpoint: (MissionState) -> Unit = {},
  private val onAim: (ai.mirsad.tools.Bounds?) -> Unit = {},
  private val atlas: AppAtlas? = null,
+ /** في الوردية: الدفع ينتظر موافقة صاحبه؛ إن لم يوافق في الوقت يُلغى وتكمل المهمة. */
+ private val payApproval: (suspend (PlannedStep, String) -> Boolean)? = null,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
  private var lastReplay: String? = null
@@ -286,7 +290,14 @@ class MissionEngine(
   if (a is AgentAction.TypeText) PermitGate.needsReview(a.text)?.let { why ->
    set(gen) { it.copy(review = (it.review + a.text.take(500)).takeLast(30)) }; note(gen, "held for review ($why)"); return true
   }
-  val verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage)
+  var verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage)
+  val ask = payApproval
+  if (verdict is PermitGate.Verdict.No && verdict.reason == PermitGate.PAY && ask != null) {
+   val what = listOfNotNull(target?.text, target?.desc).joinToString(" ").ifBlank { Describe.action(a, true) }
+   note(gen, "payment waiting for approval: ${what.take(80)}")
+   if (ask(step, what)) verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage, payOk = true)
+   else { note(gen, "payment cancelled: no approval in time"); actions.perform(AgentAction.Back, null, null, view); screen.settle(pacer.quietWindow(), 3_000); return true }
+  }
   if (verdict is PermitGate.Verdict.No) { note(gen, "not permitted: ${verdict.reason}"); fail(gen); return false }
   val isSend = (verdict as PermitGate.Verdict.Go).isSend
   if (isSend) delay(pacer.humanGap(_state.value.counters.sends))

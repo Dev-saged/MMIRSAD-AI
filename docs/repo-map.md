@@ -19,6 +19,9 @@
 - Skills → `SkillRepository`; teach → `Recorder` → `Demonstration.build` → `TeachSession`.
 - MCP → `McpRegistry` → `McpClient`; verb `AgentAction.McpCall`.
 - Update → `Updater.check/downloadAndInstall` → `UpdatePolicy.signerOk`.
+- UI identity «حضور» (1.7) → `core-ui/Presence.kt` (`AuroraBackground`, `glass`, `PresenceOrb`, `GlassDock`, `LivePill`, `SegmentedTabs`); palette in `BrandConfig`, font Alexandria in `Theme.kt`. Wake status → `WakeStatus.state`.
+- App atlas (1.8) → `core-agent/Atlas.kt` `AppAtlas` (screen signature, edges, routes, style samples) → fast path in `MissionEngine`; background learning → `app/Learning.kt` `AtlasHub` via `AccessibilityHub.onUserEvent`; saved to `filesDir/atlas.json`. Cloud then local brain → `brainComplete`.
+- Shift (1.9) → `core-agent/Shift.kt` (`ShiftPlan`, `Ledger`, `ApprovalBox`, `ShiftTalk`, `ShiftLibrary`) → `app/Shifts.kt` `ShiftController` (loop, dim wake lock, payment via `ApprovalCenter.ask` 5 min, `summary`) → `TemplateController.start(shift = ShiftLimits)` → `MissionEngine(payApproval)`. UI `feature-mission/ShiftScreen.kt`, route `ShiftRoute`, voice hook in `WakeService.handle`.
 
 ## Decisions
 - Proven toolchain: AGP 9.1.1 built-in Kotlin 2.2.10, Gradle 9.3.1, SDK 37, minSdk 29, JDK 17. CI is the compiler.
@@ -26,6 +29,8 @@
 - Native libs fetched with pinned SHA (sherpa-onnx) or pinned JitPack group (Tesseract); never committed.
 - MCP calls and model-typed text are always HIGH; skill-typed text treated like rules (user-provided).
 - Release signing only from repository secrets; evaluation-signed builds are never published.
+- Payments are never automated: outside a shift they are refused; inside a shift they wait for the owner up to 5 minutes, then are cancelled and the shift continues.
+- The shift summary reads only from the ledger, so it never states a number that wasn't observed.
 
 ## Solved bugs
 - Missing gradle-wrapper.jar broke every CI build (0.2.2).
@@ -36,6 +41,11 @@
 - Model downloads did not follow HTTPS redirects (0.9.0).
 - FieldEquals failed when the selector text was the field's own label replaced by the value (0.9.0): match by prior bounds.
 
+- Local `ai` nav stack shadowed `ai.mirsad.*` qualified names in `Root.kt` (1.7): import names instead.
+- Arena reply field went off-screen with the larger font; recovery scrolled one way only (1.8): recovery tries down, up, up; arena check scrolls to find the counter.
+
 ## Open issues
+- Gemma 4 audio/image input not yet used; Whisper and OCR still handle hearing and screen images. Dedicated wake keyword spotter not yet added.
+- AI-generated product images and publishing are not implemented.
 - Vision on Android 10 needs MediaProjection. Whisper/OCR untested on real ARM devices in CI.
 - Live provider and MCP tests need real keys/servers.

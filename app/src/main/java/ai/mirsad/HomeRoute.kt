@@ -30,8 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, openTask: (String) -> Unit) {
+fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, onShift: () -> Unit = {}, openTask: (String) -> Unit) {
  val mission by graph.missions.state.collectAsState()
+ val shift by graph.shifts.ui.collectAsState()
  val ar = s.arabic
  val agent = graph.agent
  agent.arabic = ar
@@ -166,9 +167,10 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
    onSaveSkill = { savingSkill = true },
-   onMission = onMission,
+   onMission = if (shift.armed) onShift else onMission,
    onWake = onWake,
-   missionLive = if (mission.active) (if (ar) "مهمة تعمل · رسائل ${mission.counters.sends}" else "Mission running · sent ${mission.counters.sends}") else null,
+   missionLive = if (shift.armed) (if (ar) "الوردية · " + (shift.task ?: if (shift.paused) "متوقفة مؤقتاً" else "بانتظار وقتها") + " · إنجازات ${shift.today.size}" else "Shift · " + (shift.task ?: if (shift.paused) "paused" else "waiting for its hours") + " · done ${shift.today.size}")
+   else if (mission.active) (if (ar) "مهمة تعمل · رسائل ${mission.counters.sends}" else "Mission running · sent ${mission.counters.sends}") else null,
    onUpdate = {
     when {
      upd is UpdateState.Failed -> graph.scope.launch { graph.updater.check(force = true) }

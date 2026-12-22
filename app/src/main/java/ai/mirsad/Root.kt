@@ -105,7 +105,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    }, label = "tabs") { current ->
     tabs.SaveableStateProvider(current.name) {
      when (current) {
-      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
+      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
       Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME }) }
@@ -125,6 +125,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
   val openTask = key.removePrefix("task:").takeIf { key.startsWith("task:") }
   if (key == "mission") MissionRoute(graph, s) { stack.pop() }
   else if (key == "templates") TemplateStudioRoute(graph, s) { stack.pop() }
+  else if (key == "shift") ShiftRoute(graph, s) { stack.pop() }
   else if (openTask != null) {
    val stepsFlow = remember(openTask) { graph.history.steps(openTask) }
    val steps by stepsFlow.collectAsState(initial = emptyList())
@@ -134,6 +135,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
   } else HistoryScreen(tasks, s.historyEnabled, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() } }) {
    Spacer(Modifier.height(8.dp))
    SectionCard(t("المهمات المستمرة", "Ongoing missions"), MirsadIcons.Bolt) {
+    ai.mirsad.ui.NavRow(t("الوردية", "Shift"), t("يدير نشاطك اليومي في الساعات التي تحددها، ويخبرك بما أنجز", "Runs your daily activity in the hours you set and tells you what it did"), MirsadIcons.Clock, onClick = { stack.push("shift") })
     ai.mirsad.ui.NavRow(t("مهمة تعمل لساعات", "A mission that runs for hours"), t("ترد وتبحث وتتواصل حتى تضغط إيقاف", "Replies, searches and reaches out until you stop"), MirsadIcons.Bolt, onClick = { stack.push("mission") })
    }
    Spacer(Modifier.height(8.dp))

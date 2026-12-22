@@ -43,7 +43,11 @@ data class TemplateRun(
  val answer: String? = null,
  val failure: String? = null,
  val failedAt: Int = -1,
+ val sends: Int = 0,
 )
+
+/** حدود مهمة داخل الوردية: صلاحياتها ومدتها ومن يوافق على الدفع. */
+data class ShiftLimits(val typing: Boolean, val send: Boolean, val maxSends: Int, val minutes: Int, val pay: suspend (ai.mirsad.tools.PlannedStep, String) -> Boolean)
 
 /**
  * القوالب: تحويل الأوامر المركّبة إلى مراحل، وتنفيذ كل مرحلة بمحرك المهمات التفاعلي
@@ -102,8 +106,11 @@ class TemplateController(private val app: android.app.Application, private val g
   else -> (Apps.find(stage.app)?.packages ?: listOf(stage.app)).toSet()
  }
 
- fun start(template: TaskTemplate, values: Map<String, String> = template.params, from: Int = 0) {
+ private var limits: ShiftLimits? = null
+
+ fun start(template: TaskTemplate, values: Map<String, String> = template.params, from: Int = 0, shift: ShiftLimits? = null) {
   job?.cancel()
+  limits = shift
   val t = template.fill(values)
   val statuses = MutableList(t.stages.size) { i -> if (i < from) StageStatus.DONE else StageStatus.WAITING }
   _run.value = TemplateRun(RunPhase.RUNNING, template, statuses.toList())
@@ -152,13 +159,18 @@ class TemplateController(private val app: android.app.Application, private val g
    val raw = brainComplete(graph, MissionPrompt.system(ar), MissionPrompt.user(ctx, "", emptyList(), graph.atlas.atlas.styleSamples()), 500) ?: return@MissionBrain null
    MissionPrompt.parse(raw).move
   }
-  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas)
+  val lim = limits
+  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas, payApproval = lim?.pay)
   engine = e
-  e.start("stage-$i", goal, MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal))
+  val permit = if (lim == null) MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal)
+  else MissionPermit(apps = pkgs, allowTyping = lim.typing, allowSend = t.allowSend && lim.send, maxSends = lim.maxSends, maxMinutes = lim.minutes, maxDecisions = lim.minutes * 40, request = t.source + " " + stage.goal)
+  e.start("stage-$i", goal, permit)
   e.state.first { st -> _run.value = _run.value.copy(now = st.last ?: stage.goal); st.phase != MissionPhase.IDLE && !st.active }
   val end = e.state.value
   collected += end.collected
-  if (end.phase == MissionPhase.FINISHED && end.message != "time limit" && end.message != "decision budget") return true
+  _run.value = _run.value.copy(sends = _run.value.sends + end.counters.sends)
+  // في الوردية انتهاء الوقت المخصص نهاية طبيعية للمهمة لا فشل
+  if (end.phase == MissionPhase.FINISHED && (lim != null || (end.message != "time limit" && end.message != "decision budget"))) return true
   val why = when {
    end.message == "brain unavailable" -> if (ar) "المزود السحابي لم يرد. تحقق من المفتاح أو جرّب مزوداً آخر." else "The cloud provider didn't answer. Check the key or try another provider."
    end.message == "too many failed steps" -> if (ar) "تعثّر عدة مرات في هذه الشاشة." else "It stumbled several times on this screen."

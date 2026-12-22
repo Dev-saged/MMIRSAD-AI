@@ -1,4 +1,4 @@
-# MIRSAD AI 1.8.0 — تقرير القبول
+# MIRSAD AI 1.9.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -64,3 +64,10 @@
 | Background learning from normal use (screens, transitions, reply style) | PARTIAL | `AtlasHub`, `AccessibilityHub.onUserEvent`; on-device check pending |
 | Cloud-then-local brain for long work | PARTIAL | `brainComplete`; needs an active local model |
 | Gemma 4 audio/image input as the one local brain | NOT IMPLEMENTED | Whisper and OCR still used for hearing and screen image |
+| Shift window, rotation, overnight, remaining-time cap | PASS | `ShiftPlan`; `ShiftTest` |
+| Payment approval with 5-minute expiry, then continue | PARTIAL | `ApprovalBox` + `MissionEngine.payApproval`; `ShiftTest`; on-device check pending |
+| Companion talk during a shift (thanks, progress, pause, resume) | PARTIAL | `ShiftTalk`, `ShiftController.talk`; voice path untested on device |
+| Achievements ledger and spoken summary from real records only | PARTIAL | `Ledger`, `ShiftController.summary`; `ShiftTest` |
+| Shift template library (stories 1.5s, DMs, comments, shop, projects) | PARTIAL | `ShiftLibrary`; real-app runs pending |
+| Dim and keep screen on for the whole shift | PARTIAL | screen dim wake lock; on-device check pending |
+| AI-generated product images and publishing | NOT IMPLEMENTED | needs a design provider |

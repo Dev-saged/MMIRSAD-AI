@@ -1,13 +1,18 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-22, 1.6)
-- v1.6.0 published (28.9MB): offline Arabic voice (Piper Kareem via sherpa OfflineTts, `LocalVoice`), Android 10 screen image via `ProjectionHub`/`ProjectionService` (consent card in Screen settings), `DiagnosticReport` share in Diagnostics, `latest-build` retired (workflow only deletes it now). Voice chain: Gemini TTS → LocalVoice (Arabic) → device TTS.
-- Sajed has 1.5 installed but has not tested yet. Superpowers skills copied to ~/.claude/skills for this container only; Sajed will install the official Superpowers plugin (Anthropic Directory) later and we will use brainstorming → writing-plans → TDD → verification for next releases.
-- Google Play flavor postponed by Sajed.
-- Published: v1.3.0, v1.4.0 (28.9MB). 1.5.0 (versionCode 16) pushed and building; it also ships the repo cleanup and new README.
-- CI: test → lintRelease → assembleRelease (arm64 + x86_64) → sign → E2E API 29/34 (13 scenarios + mission_loop, which now also checks the `collect` move) → publish `v<version>` with APK, SIGNATURE, version.json, RELEASE-NOTES.md and live media (screen-start.png, screen-arena.png, demo.gif from the API 34 emulator). README pulls those images from `releases/latest/download`.
-- `dependencies` job always fails (graph submission), continue-on-error. Concurrency cancels in-progress runs: never push while a release run is publishing.
-- Session proxy cannot push tags/delete branches; CI does it.
+## State (2026-12-22, 1.9)
+- Approved design: `docs/superpowers/specs/2026-12-22-mirsad-presence-design.md` (direction C «حضور»; releases 1.7 UI + wake + model cleanup, 1.8 atlas + learning, 1.9 shift).
+- 1.7.0 code shipped inside 1.8.0 (its own E2E failed on the arena reply field; fixed in 1.8). 1.8.0 = atlas, background learning, style samples, cloud→local brain. 1.9.0 = shift.
+- Sajed's own default is full control; payments always wait for him (5 minutes, then cancel and continue).
+- Not verified on a real phone: Presence UI, wake with screen off, atlas replay on real apps, background learning, shift loop, dim wake lock, voice companion, payment flow.
+- CI: test → lintRelease → assembleRelease → sign → E2E API 29/34 (13 scenarios + mission_loop) → publish `v<version>`. `dependencies` job always fails (continue-on-error). Concurrency cancels in-progress runs: never push while a release run is publishing.
+- Session proxy cannot push tags/delete branches; CI does it. Google Play flavor postponed.
+
+## Added in 1.7–1.9
+- UI: `core-ui/Presence.kt`, palette C in `BrandConfig`, Alexandria font, Home orb hero + glass composer, Settings three question cards, Voice tabs (صوته/سماعه/اسمه), Models «نظّف المساحة».
+- Wake: `WakeStatus` (OFF/LISTENING/HEARD/NO_MIC/NO_MODEL/FAILED), listens with screen off, spoken acks.
+- Atlas: `core-agent/Atlas.kt`, `app/Learning.kt` `AtlasHub`, setting `learnInBackground`, forget button.
+- Shift: `core-agent/Shift.kt`, `app/Shifts.kt`, `app/ShiftRoute.kt`, `feature-mission/ShiftScreen.kt`; `MissionEngine.payApproval`, `ApprovalCenter.ask(timeout)`, `TemplateController.start(shift = ShiftLimits)`; companion in `WakeService.handle`.
 
 ## Added in 1.3–1.5
 - Staged commands: `core-agent/Stages.kt` (`Stage`, `TaskTemplate`, `TemplatePrompt` compile/parse/fill, `looksStaged`, `needsScreen`, summary prompts). `MissionMove.Collect` stores screen text in `MissionState.collected`.
@@ -26,5 +31,4 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Explain to Sajed how to install the Superpowers plugin, then brainstorm 1.7 with him based on his testing of 1.6 (diagnostic report is the feedback channel).
-- Confirm 1.5.0 run green and published; check README images resolve. Then 1.6 (flavors + Play compliance), then local neural voices and MediaProjection.
+- Sajed tests 1.9 on his phone and sends the diagnostic report. Then: Gemma 4 as the one local brain with audio/image input (replace Whisper + OCR when it loads), a dedicated wake keyword spotter, AI-generated product images for the content task, Instinct reading sajed-brain sessions at conversation start.

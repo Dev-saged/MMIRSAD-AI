@@ -259,10 +259,12 @@ object ApprovalCenter : ApprovalPort {
  private var pending: CompletableDeferred<Boolean>? = null
  private var counter = 0L
 
- override suspend fun approve(step: PlannedStep, reason: String, targetLabel: String?): Boolean {
+ override suspend fun approve(step: PlannedStep, reason: String, targetLabel: String?): Boolean = ask(step, reason, targetLabel, 120_000)
+
+ suspend fun ask(step: PlannedStep, reason: String, targetLabel: String?, timeoutMs: Long): Boolean {
   val d = CompletableDeferred<Boolean>()
   synchronized(this) { pending?.complete(false); pending = d; _request.value = ApprovalRequest(++counter, step, reason, targetLabel) }
-  return try { withTimeoutOrNull(120_000) { d.await() } ?: false } finally {
+  return try { withTimeoutOrNull(timeoutMs) { d.await() } ?: false } finally {
    synchronized(this) { if (pending === d) { pending = null; _request.value = null } }
   }
  }

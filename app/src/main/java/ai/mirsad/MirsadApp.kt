@@ -37,6 +37,7 @@ class AppGraph(val app: Application) {
  val missions by lazy { MissionController(app, this) }
  val templates by lazy { TemplateController(app, this) }
  val atlas by lazy { AtlasHub(app, scope) { this } }
+ val shifts by lazy { ShiftController(app, this) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  fun applyRetention() = scope.launch {
@@ -59,6 +60,7 @@ class MirsadApp : Application() {
   graph.applyRetention()
   TeachSession.install(this)
   graph.atlas.start()
+  graph.shifts.restore()
   graph.updater.cleanup()
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
   graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }

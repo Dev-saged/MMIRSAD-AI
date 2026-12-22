@@ -110,6 +110,8 @@ class WakeService : Service() {
  }
 
  private suspend fun handle(command: String, s: ai.mirsad.memory.AppSettings) = withContext(Dispatchers.Main) {
+  // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
+  graph.shifts.talk(command, s.arabic)?.let { reply -> graph.voice.say(reply, s); return@withContext }
   val agent = graph.agent
   agent.preview(command, "voice") { p ->
    when {
