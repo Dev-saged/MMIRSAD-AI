@@ -131,6 +131,8 @@ jobs:
           path: media-src
       - name: Live media for README
         continue-on-error: true
+        # تثبيت ffmpeg قد يعلق على مرآة الحزم؛ الصور الحية ليست شرطاً للنشر
+        timeout-minutes: 5
         run: |
           mkdir -p media
           cp media-src/screen-start.png media/screen-start.png 2>/dev/null || true
