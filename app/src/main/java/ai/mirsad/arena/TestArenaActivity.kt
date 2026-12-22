@@ -128,7 +128,13 @@ class TestArenaActivity : ComponentActivity() {
   engine.start("arena", "arena mission", ai.mirsad.agent.MissionPermit(apps = setOf(packageName), allowSend = true, maxSends = 3, maxMinutes = 5))
   val end = withTimeoutOrNull(120_000) { engine.state.first { !it.active && it.phase != ai.mirsad.agent.MissionPhase.IDLE } }
   delay(600)
-  val chat = Snap.has("arena_chat_1_0")
+  // الخط الأكبر يجعل الساحة أطول من الشاشة: نبحث عن الرسالة المرسلة بالتمرير بدل أن نشترط ظهورها
+  var chat = Snap.has("arena_chat_1_0")
+  for (dir in listOf(ai.mirsad.tools.Direction.UP, ai.mirsad.tools.Direction.UP, ai.mirsad.tools.Direction.DOWN, ai.mirsad.tools.Direction.DOWN, ai.mirsad.tools.Direction.DOWN, ai.mirsad.tools.Direction.DOWN)) {
+   if (chat) break
+   act.perform(ai.mirsad.tools.AgentAction.Scroll(dir), null, null, probe.observe()); delay(400)
+   chat = Snap.has("arena_chat_1_0")
+  }
   val ok = end?.phase == ai.mirsad.agent.MissionPhase.FINISHED && end.counters.sends == 1 && end.review.size == 1 && end.collected.any { it.isNotBlank() } && chat
   val detail = "${end?.phase} sends=${end?.counters?.sends} review=${end?.review?.size} chat=$chat"
   results += ArenaResult("mission_loop", ok, detail)
