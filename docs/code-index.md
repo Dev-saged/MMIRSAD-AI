@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 197 ملفاً · 14953 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 197 ملفاً · 14955 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 368 · Runtime.kt 331 · Mission.kt 302 · AndroidPorts.kt 276 · Agent.kt 257 · Home.kt 250 · Missions.kt 231
 
 ### ./
@@ -42,7 +42,7 @@
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (216): Tab, MirsadRoot
+- Root.kt (218): Tab, MirsadRoot
 - Routes.kt (163): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
 - Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
