@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 205 ملفاً · 16000 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 205 ملفاً · 16008 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Runtime.kt 331 · Mission.kt 324 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250 · Missions.kt 236
 
 ### ./
@@ -43,7 +43,7 @@
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (223): Tab, MirsadRoot
+- Root.kt (226): Tab, MirsadRoot
 - Routes.kt (163): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (27): ShiftRoute
 - Shifts.kt (196): ShiftUi, ShiftController
@@ -210,7 +210,7 @@
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (79): NavStack, rememberNavStack, NavHost
-- Presence.kt (200): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +2
+- Presence.kt (203): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +2
 - Theme.kt (103): MirsadEnv, t, MirsadTheme
 ### core-voice/
 - build.gradle.kts (8)
@@ -242,7 +242,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (52)
+- repo-map.md (54)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
