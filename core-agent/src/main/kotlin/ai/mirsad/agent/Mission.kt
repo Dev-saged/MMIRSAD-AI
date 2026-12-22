@@ -165,6 +165,7 @@ class MissionEngine(
  private val atlas: AppAtlas? = null,
  /** في الوردية: الدفع ينتظر موافقة صاحبه؛ إن لم يوافق في الوقت يُلغى وتكمل المهمة. */
  private val payApproval: (suspend (PlannedStep, String) -> Boolean)? = null,
+ private val stopOnBlock: Boolean = false,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
  private var lastReplay: String? = null
@@ -173,7 +174,6 @@ class MissionEngine(
  private var job: Job? = null
  @Volatile private var generation = 0L
 
- private val blockedWords = listOf("try again later", "action blocked", "we restrict certain activity", "حاول مرة اخري لاحقا", "حاول لاحقا", "تم تقييد", "نقيد بعض", "confirm it's you", "تاكيد هويتك", "captcha", "are you a robot").map { TextSafety.normalizeArabic(it) }
 
  fun start(id: String, goal: String, permit: MissionPermit, resume: MissionState? = null) {
   stop("restart")
@@ -222,8 +222,14 @@ class MissionEngine(
    set(gen) { it.copy(phase = MissionPhase.RUNNING) }
    val view = screen.observe()
    if (view == null) { delay(1_500); continue }
-   val hay = TextSafety.normalizeArabic(view.elements.joinToString(" ") { it.label })
-   if (blockedWords.any { hay.contains(it) }) {
+   val hit = AccountSafety.restricted(view.elements.map { it.label })
+   if (hit != null && stopOnBlock) {
+    // في الوردية: قيد المنصة يوقف هذا التطبيق لليوم كله، ولا محاولة لتجاوزه
+    actions.perform(AgentAction.Back, null, null, view)
+    set(gen) { it.copy(phase = MissionPhase.FAILED, counters = it.counters.copy(blocked = it.counters.blocked + 1), message = AccountSafety.MESSAGE) }
+    return
+   }
+   if (hit != null) {
     // قاطع الدائرة: المنصة تقيّد الحساب، نتوقف عن الإرسال الجديد فوراً
     set(gen) { it.copy(phase = MissionPhase.PAUSED_BLOCKED, counters = it.counters.copy(blocked = it.counters.blocked + 1), message = "platform limit") }
     actions.perform(AgentAction.Back, null, null, view)
@@ -320,4 +326,20 @@ class MissionEngine(
  }
 
  private fun fail(gen: Long) = set(gen) { it.copy(counters = it.counters.copy(failures = it.counters.failures + 1)) }
+}
+
+/** شاشات تقييد المنصة أو التحقق من الهوية: تُكتشف ولا يحاول مرصاد تجاوزها أبداً. */
+object AccountSafety {
+ const val MESSAGE = "platform limit"
+ private val words = listOf(
+  "try again later", "action blocked", "we restrict certain activity", "we limit how often", "confirm it's you", "help us confirm", "unusual activity",
+  "captcha", "are you a robot", "your account has been temporarily", "verify your account",
+  "حاول مرة اخري لاحقا", "حاول لاحقا", "تم تقييد", "نقيد بعض", "نحد من عدد المرات", "تاكيد هويتك", "نشاط غير معتاد", "تم حظر", "تحقق من حسابك",
+ ).map { TextSafety.normalizeArabic(it) }
+
+ /** العبارة التي كشفت التقييد، أو null. */
+ fun restricted(labels: List<String>): String? {
+  val hay = TextSafety.normalizeArabic(labels.joinToString(" "))
+  return words.firstOrNull { hay.contains(it) }
+ }
 }

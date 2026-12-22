@@ -54,6 +54,7 @@ class ShiftActions(
  val report: () -> Unit,
  val respond: (Long, Boolean) -> Unit,
  val export: () -> Unit = {},
+ val rehearse: (String) -> Unit = {},
 )
 
 private fun step(v: String, by: Int): String {
@@ -158,7 +159,7 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
   item { Text(t("مهامه بالترتيب", "Its tasks, in order"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
   items(v.library, key = { it.template.id }) { e ->
    val task = plan.tasks.firstOrNull { it.templateId == e.template.id }
-   TaskCard(e, task, onToggle = { on ->
+   TaskCard(e, task, onRehearse = { a.rehearse(e.template.id) }, onToggle = { on ->
     edit(plan.copy(tasks = if (on) plan.tasks + ShiftTask(e.template.id, e.category, e.minutes, TaskPermissions(send = e.sends), e.template.params) else plan.tasks.filterNot { it.templateId == e.template.id }))
    }) { changed -> edit(plan.copy(tasks = plan.tasks.map { if (it.templateId == changed.templateId) changed else it })) }
   }
@@ -200,7 +201,7 @@ private fun TimeStepper(label: String, value: String, modifier: Modifier, onStep
 }
 
 @Composable
-private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onToggle: (Boolean) -> Unit, onChange: (ShiftTask) -> Unit) {
+private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onRehearse: () -> Unit, onToggle: (Boolean) -> Unit, onChange: (ShiftTask) -> Unit) {
  Column(Modifier.fillMaxWidth().glass().padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
   Row(verticalAlignment = Alignment.CenterVertically) {
    Column(Modifier.weight(1f)) {
@@ -212,7 +213,8 @@ private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onToggle: (Boolean
   AnimatedVisibility(task != null) {
    if (task != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Slider(value = task.minutes.toFloat(), onValueChange = { onChange(task.copy(minutes = it.toInt())) }, valueRange = 5f..120f, steps = 22)
-    if (e.sends) ToggleRow(t("يرسل باسمك", "Sends as you"), t("حتى ", "Up to ") + ltr("${task.permissions.maxSends}") + t(" رسالة في كل دورة", " messages per round"), checked = task.permissions.send) { onChange(task.copy(permissions = task.permissions.copy(send = it))) }
+    if (e.sends) ToggleRow(t("يرسل باسمك", "Sends as you"), t("حتى ", "Up to ") + ltr("${task.permissions.maxSends}") + t(" رسالة في كل دورة، و", " per round, ") + ltr("${task.permissions.dailyCap}") + t(" في اليوم حمايةً للحساب", " per day to protect the account"), checked = task.permissions.send) { onChange(task.copy(permissions = task.permissions.copy(send = it))) }
+    if (e.sends) TextButton(onClick = onRehearse) { Icon(MirsadIcons.Play, null); Spacer(Modifier.width(6.dp)); Text(t("بروفة دقيقتين دون إرسال", "2-minute rehearsal, nothing sent")) }
     e.template.params.keys.forEach { k ->
      var text by remember(task.templateId, k) { mutableStateOf(task.params[k].orEmpty()) }
      OutlinedTextField(text, { text = it.take(600); onChange(task.copy(params = task.params + (k to text))) }, Modifier.fillMaxWidth(), minLines = if (k == "user") 1 else 2,

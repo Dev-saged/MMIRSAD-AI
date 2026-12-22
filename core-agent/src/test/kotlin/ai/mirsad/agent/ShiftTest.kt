@@ -108,3 +108,24 @@ class ShiftGuardTest {
   assertEquals(n, ShiftGuard.check(80, true, 41f, n))
  }
 }
+
+class AccountSafetyTest {
+ @Test fun detectsRestrictionScreens() {
+  assertEquals("action blocked", AccountSafety.restricted(listOf("Action Blocked", "OK")))
+  assertNotNull(AccountSafety.restricted(listOf("نحن نقيد بعض الأنشطة لحماية مجتمعنا")))
+  assertNotNull(AccountSafety.restricted(listOf("حاول مرة أخرى لاحقًا")))
+  assertNull(AccountSafety.restricted(listOf("Reply", "Send", "Story")))
+ }
+
+ @Test fun budgetResetsDailyAndBlocksForTheDay() {
+  var d: AppDay? = null
+  d = DailyBudget.after(d, 100, 30, false)
+  assertEquals(70, DailyBudget.remaining(d, 100, 100))
+  d = DailyBudget.after(d, 100, 80, true)
+  assertEquals(0, DailyBudget.remaining(d, 100, 100))
+  assertTrue(DailyBudget.blocked(d, 100))
+  assertFalse(DailyBudget.blocked(d, 101))
+  assertEquals(100, DailyBudget.remaining(d, 101, 100))
+  repeat(50) { val r = DailyBudget.rest(); assertTrue(r in 45..150) }
+ }
+}

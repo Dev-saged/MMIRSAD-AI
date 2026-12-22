@@ -40,6 +40,7 @@ fun ShiftRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
    pause = { shifts.setPaused(it) },
    report = { scope.launch { graph.voice.say(shifts.summary(s.arabic), s) } },
    respond = { id, ok -> shifts.respond(id, ok) },
+   rehearse = { shifts.rehearse(it) },
    export = { DiagnosticReport.shareText(ctx, "MIRSAD AI shift report", shifts.report()) },
   ),
  )

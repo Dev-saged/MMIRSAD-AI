@@ -44,6 +44,8 @@ data class TemplateRun(
  val failure: String? = null,
  val failedAt: Int = -1,
  val sends: Int = 0,
+ val reason: String? = null,
+ val blocked: Boolean = false,
 )
 
 /** حدود مهمة داخل الوردية: صلاحياتها ومدتها ومن يوافق على الدفع. */
@@ -160,7 +162,7 @@ class TemplateController(private val app: android.app.Application, private val g
    MissionPrompt.parse(raw).move
   }
   val lim = limits
-  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas, payApproval = lim?.pay)
+  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas, payApproval = lim?.pay, stopOnBlock = lim != null)
   engine = e
   val permit = if (lim == null) MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal)
   else MissionPermit(apps = pkgs, allowTyping = lim.typing, allowSend = t.allowSend && lim.send, maxSends = lim.maxSends, maxMinutes = lim.minutes, maxDecisions = lim.minutes * 40, request = t.source + " " + stage.goal)
@@ -172,13 +174,14 @@ class TemplateController(private val app: android.app.Application, private val g
   // في الوردية انتهاء الوقت المخصص نهاية طبيعية للمهمة لا فشل
   if (end.phase == MissionPhase.FINISHED && (lim != null || (end.message != "time limit" && end.message != "decision budget"))) return true
   val why = when {
+   end.message == ai.mirsad.agent.AccountSafety.MESSAGE && end.phase == MissionPhase.FAILED -> if (ar) "المنصة أظهرت تقييداً أو طلب تحقق، فتوقفت ولم أحاول تجاوزه." else "The platform showed a restriction or a verification, so I stopped and didn't try to get past it."
    end.message == "brain unavailable" -> if (ar) "المزود السحابي لم يرد. تحقق من المفتاح أو جرّب مزوداً آخر." else "The cloud provider didn't answer. Check the key or try another provider."
    end.message == "too many failed steps" -> if (ar) "تعثّر عدة مرات في هذه الشاشة." else "It stumbled several times on this screen."
    end.message == "time limit" || end.message == "decision budget" -> if (ar) "استغرقت المرحلة وقتاً أطول من المسموح." else "The stage took longer than allowed."
    end.phase == MissionPhase.STOPPED -> if (ar) "أوقفتَ المهمة." else "You stopped the task."
    else -> end.message ?: if (ar) "لم تكتمل المرحلة." else "The stage did not complete."
   }
-  _run.value = _run.value.copy(phase = RunPhase.FAILED, failedAt = i, failure = (if (ar) "توقّف في المرحلة ${i + 1}: «${stage.goal}». " else "Stopped at stage ${i + 1}: “${stage.goal}”. ") + why +
+  _run.value = _run.value.copy(phase = RunPhase.FAILED, failedAt = i, reason = why, blocked = end.message == ai.mirsad.agent.AccountSafety.MESSAGE && end.phase == MissionPhase.FAILED, failure = (if (ar) "توقّف في المرحلة ${i + 1}: «${stage.goal}». " else "Stopped at stage ${i + 1}: “${stage.goal}”. ") + why +
    (end.log.lastOrNull()?.let { (if (ar) "\nآخر محاولة: " else "\nLast attempt: ") + it } ?: ""), now = null)
   return false
  }

@@ -1,7 +1,9 @@
 package ai.mirsad
 
 import ai.mirsad.agent.Achievement
+import ai.mirsad.agent.AppDay
 import ai.mirsad.agent.ApprovalBox
+import ai.mirsad.agent.DailyBudget
 import ai.mirsad.agent.JournalEntry
 import ai.mirsad.agent.ShiftJournal
 import ai.mirsad.agent.ShiftGuard
@@ -63,6 +65,10 @@ class ShiftController(private val app: android.app.Application, private val grap
  private val planKey = stringPreferencesKey("plan")
  private val armedKey = booleanPreferencesKey("armed")
  private val indexKey = intPreferencesKey("index")
+ private val appsKey = stringPreferencesKey("apps")
+ private val appsCodec = kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), AppDay.serializer())
+ private var apps: Map<String, AppDay> = emptyMap()
+ private val skipped = HashSet<String>()
  private var held = ShiftGuard.Reason.NONE
  private val ledgerFile = File(app.filesDir, "ledger.json")
  private val ledgerCodec = ListSerializer(Achievement.serializer())
@@ -86,6 +92,7 @@ class ShiftController(private val app: android.app.Application, private val grap
 
  fun restore() = graph.scope.launch {
   runCatching { if (ledgerFile.exists()) ledger.restore(json.decodeFromString(ledgerCodec, ledgerFile.readText())) }
+  runCatching { app.shiftStore.data.first()[appsKey]?.let { apps = json.decodeFromString(appsCodec, it) } }
   runCatching { if (journalFile.exists()) journal.restore(json.decodeFromString(journalCodec, journalFile.readText())) }
   val p = app.shiftStore.data.first()
   val plan = p[planKey]?.let { runCatching { json.decodeFromString(ShiftPlan.serializer(), it) }.getOrNull() } ?: defaultPlan()
@@ -161,10 +168,11 @@ class ShiftController(private val app: android.app.Application, private val grap
     val (i, task) = next
     val tpl = template(task.templateId)
     if (tpl == null) { index = i + 1; delay(1_000); continue }
-    runTask(plan, task, tpl)
+    val ran = runTask(plan, task, tpl)
     index = i + 1
     app.shiftStore.edit { it[indexKey] = index }
-    delay(3_000)
+    // استراحة بشرية متغيرة بين المهام كي لا يبدو الإيقاع آلياً
+    delay(if (ran) DailyBudget.rest() * 1_000L else 1_000L)
     } catch (e: kotlinx.coroutines.CancellationException) { throw e
     } catch (e: Throwable) {
      // خطأ غير متوقع لا يُنهي الوردية: يُسجَّل ويُبلَّغ ثم تكمل بعد قليل
@@ -180,23 +188,48 @@ class ShiftController(private val app: android.app.Application, private val grap
 
  private suspend fun template(id: String): TaskTemplate? = ShiftLibrary.find(id)?.template ?: graph.templates.saved.first().firstOrNull { it.id == id }
 
- private suspend fun runTask(plan: ShiftPlan, task: ShiftTask, tpl: TaskTemplate) {
+ private fun epochDay(): Long = LocalDate.now().toEpochDay()
+
+ /** يعيد false إن تُخطّيت المهمة اليوم لقيد المنصة أو لبلوغ الحد اليومي. */
+ private suspend fun runTask(plan: ShiftPlan, task: ShiftTask, tpl: TaskTemplate, rehearsal: Boolean = false): Boolean {
   val ar = graph.settings.settings.first().arabic
+  val appKey = tpl.stages.firstOrNull()?.app.orEmpty()
+  val day = epochDay()
+  if (!rehearsal && DailyBudget.blocked(apps[appKey], day)) {
+   if (skipped.add("$day:block:$appKey")) log(JournalEntry.GUARD, "تخطيت «${tpl.name}»: $appKey قيّد الحساب اليوم، أعود له غداً")
+   return false
+  }
+  val remaining = DailyBudget.remaining(apps[appKey], day, task.permissions.dailyCap)
+  val wantsSend = task.permissions.send && plan.fullControl && tpl.allowSend && !rehearsal
+  if (wantsSend && remaining == 0) {
+   if (skipped.add("$day:cap:${tpl.id}")) log(JournalEntry.GUARD, "تخطيت «${tpl.name}»: بلغ $appKey حده اليومي (${task.permissions.dailyCap} رسالة) حمايةً للحساب")
+   return false
+  }
   _ui.value = _ui.value.copy(active = true, task = tpl.name, now = null, issue = null)
-  log(JournalEntry.TASK, "بدأ «${tpl.name}» لمدة ${task.minutes} دقيقة")
-  val limits = ShiftLimits(task.permissions.typing, task.permissions.send && plan.fullControl, task.permissions.maxSends, task.minutes) { step, what -> approvePay(step, what, ar) }
+  log(JournalEntry.TASK, (if (rehearsal) "بروفة دون إرسال: «${tpl.name}» لمدة دقيقتين" else "بدأ «${tpl.name}» لمدة ${task.minutes} دقيقة"))
+  val minutes = if (rehearsal) 2 else task.minutes
+  val limits = ShiftLimits(task.permissions.typing, wantsSend, task.permissions.maxSends.coerceAtMost(remaining.coerceAtLeast(0)), minutes) { step, what -> approvePay(step, what, ar) }
   val terminal = setOf(RunPhase.DONE, RunPhase.FAILED, RunPhase.STOPPED)
   withContext(Dispatchers.Main) { graph.templates.start(tpl, tpl.params + task.params.filterValues { it.isNotBlank() }, 0, limits) }
   val watch = graph.scope.launch { graph.templates.run.collect { r -> _ui.value = _ui.value.copy(now = r.now) } }
-  val end = withTimeoutOrNull(task.minutes * 60_000L + 60_000L) { graph.templates.run.first { it.phase in terminal && it.template?.id == tpl.id } }
+  val end = withTimeoutOrNull(minutes * 60_000L + 60_000L) { graph.templates.run.first { it.phase in terminal && it.template?.id == tpl.id } }
    ?: run { graph.templates.stop(); graph.templates.run.value }
   watch.cancel()
-  val problem = record(task, tpl, end, ar)
+  apps = apps + (appKey to DailyBudget.after(apps[appKey], day, end.sends, end.blocked))
+  runCatching { app.shiftStore.edit { it[appsKey] = json.encodeToString(appsCodec, apps) } }
+  if (end.blocked) {
+   val why = "$appKey أظهر تقييداً أو طلب تحقق. أوقفت مهامه حتى الغد ولم أحاول تجاوزه."
+   log(JournalEntry.GUARD, why, shot()); alert(why)
+   return true
+  }
+  val problem = if (rehearsal) end.reason?.takeIf { end.phase == RunPhase.FAILED } else record(task, tpl, end, ar)
+  if (rehearsal && problem == null) log(JournalEntry.DONE, "انتهت البروفة: «${tpl.name}». شاهدت ما كتبه دون أن يرسل شيئاً")
   if (problem != null) {
    val why = "«${tpl.name}» توقف: " + problem
    log(JournalEntry.FAILED, why, shot())
    alert(why)
   }
+  return true
  }
 
  /** يسجّل الإنجاز ويعيد سبب التوقف إن فشلت المهمة. */
@@ -207,7 +240,7 @@ class ShiftController(private val app: android.app.Application, private val grap
    if (done > 0 && r.sends == 0) add(if (ar) "أنهى $done من ${r.stages.size} مراحل" else "finished $done of ${r.stages.size} stages")
    r.answer?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let { add(it.take(140)) }
   }
-  val failure = r.failure?.lineSequence()?.firstOrNull()?.takeIf { r.phase == RunPhase.FAILED }
+  val failure = (r.reason ?: r.failure?.lineSequence()?.firstOrNull())?.takeIf { r.phase == RunPhase.FAILED }
   if (parts.isEmpty()) {
    _ui.value = _ui.value.copy(issue = failure)
    if (failure == null) log(JournalEntry.DONE, "«${tpl.name}» انتهى دون إنجاز يُسجَّل")
@@ -287,6 +320,15 @@ class ShiftController(private val app: android.app.Application, private val grap
    ShiftTalk.Intent.RESUME -> { log(JournalEntry.RESUME, "متابعة بالصوت"); paused = false; _ui.value = _ui.value.copy(paused = false); if (ar) "مكمّل." else "Carrying on." }
    ShiftTalk.Intent.NONE -> null
   }
+ }
+
+ /** بروفة دقيقتين دون إرسال لقالب واحد، خارج دوران الوردية. */
+ fun rehearse(templateId: String) = graph.scope.launch {
+  if (_ui.value.task != null) { log(JournalEntry.GUARD, "البروفة تنتظر انتهاء المهمة الحالية"); return@launch }
+  val tpl = template(templateId) ?: return@launch
+  val task = _ui.value.plan.tasks.firstOrNull { it.templateId == templateId } ?: ShiftLibrary.find(templateId)?.let { ShiftTask(it.template.id, it.category, it.minutes) } ?: return@launch
+  runTask(_ui.value.plan, task, tpl, rehearsal = true)
+  _ui.value = _ui.value.copy(task = null, now = null)
  }
 
  fun setPaused(on: Boolean) { log(if (on) JournalEntry.PAUSE else JournalEntry.RESUME, if (on) "إيقاف مؤقت" else "متابعة"); paused = on; if (on) graph.templates.stop(); _ui.value = _ui.value.copy(paused = on) }

@@ -67,6 +67,15 @@ class MissionTest {
   assertEquals(MissionPhase.STOPPED, m.state.value.phase)
  }
 
+ @Test fun shiftStopsOnPlatformLimitWithoutRetrying() = runTest(StandardTestDispatcher()) {
+  val d = Device(screen(el(1, "Action Blocked")))
+  val m = MissionEngine(this, d, d, { MissionMove.Finish("x") }, clock = { currentTime }, stopOnBlock = true)
+  m.start("m3", "goal", permit)
+  advanceTimeBy(5_000)
+  assertEquals(MissionPhase.FAILED, m.state.value.phase)
+  assertEquals(AccountSafety.MESSAGE, m.state.value.message)
+ }
+
  @Test fun sourceRuleAllowsOnlyWhatTheUserAsked() {
   assertTrue(PermitGate.userAsked("Delete chat", "احذف المحادثة مع سارة"))
   assertFalse(PermitGate.userAsked("Delete chat", "رد على الرسائل"))

@@ -11,7 +11,7 @@ enum class TaskCategory { SOCIAL, MESSAGES, SHOP, CONTENT, PROJECTS, OTHER }
 
 /** صلاحيات مهمة واحدة داخل الوردية؛ يختارها كل مستخدم بنفسه. */
 @Serializable
-data class TaskPermissions(val typing: Boolean = true, val send: Boolean = true, val publish: Boolean = false, val maxSends: Int = 60)
+data class TaskPermissions(val typing: Boolean = true, val send: Boolean = true, val publish: Boolean = false, val maxSends: Int = 60, val dailyCap: Int = 100)
 
 @Serializable
 data class ShiftTask(val templateId: String, val category: TaskCategory = TaskCategory.OTHER, val minutes: Int = 30,
@@ -211,4 +211,19 @@ object ShiftGuard {
   Reason.HEAT -> if (ar) "توقفت مؤقتاً: حرارة الهاتف ${tempC.toInt()}°. أكمل حين يبرد." else "Paused: phone at ${tempC.toInt()}°. Resuming when it cools down."
   Reason.NONE -> if (ar) "تحسنت حالة الهاتف، مكمّل." else "Phone is fine again, carrying on."
  }
+}
+
+/** حصيلة تطبيق واحد في يوم واحد: ما أُرسل فيه، وهل قيّدته المنصة اليوم. */
+@Serializable
+data class AppDay(val day: Long, val sends: Int = 0, val blocked: Boolean = false)
+
+/** ميزانية يومية لكل تطبيق تحمي الحساب من الإفراط، وتُصفَّر مع بداية كل يوم. */
+object DailyBudget {
+ fun current(d: AppDay?, today: Long): AppDay = if (d == null || d.day != today) AppDay(today) else d
+ fun remaining(d: AppDay?, today: Long, cap: Int): Int = (cap - current(d, today).sends).coerceAtLeast(0)
+ fun blocked(d: AppDay?, today: Long): Boolean = current(d, today).blocked
+ fun after(d: AppDay?, today: Long, sends: Int, blocked: Boolean): AppDay = current(d, today).let { it.copy(sends = it.sends + sends, blocked = it.blocked || blocked) }
+
+ /** استراحة بشرية متغيرة بين المهام بالثواني. */
+ fun rest(random: kotlin.random.Random = kotlin.random.Random.Default): Int = 45 + random.nextInt(106)
 }
