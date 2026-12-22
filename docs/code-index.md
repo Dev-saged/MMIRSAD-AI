@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 212 ملفاً · 17254 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 398 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
+> 219 ملفاً · 17511 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 399 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
 - ACCEPTANCE.md (83)
@@ -28,7 +28,7 @@
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (262): AiRoute, LocalBench
-- HomeRoute.kt (230): HomeRoute, StopWords
+- HomeRoute.kt (226): HomeRoute, StopWords
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
@@ -43,7 +43,7 @@
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (251): Tab, MirsadRoot
+- Root.kt (252): Tab, MirsadRoot
 - Routes.kt (169): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
@@ -212,13 +212,21 @@
 ### core-ui/
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
-- BrandConfig.kt (37): BrandConfig
-- Components.kt (135): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
+- BrandConfig.kt (57): BrandConfig
+- Components.kt (137): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (79): NavStack, rememberNavStack, NavHost
 - Presence.kt (239): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +4
-- Theme.kt (103): MirsadEnv, t, MirsadTheme
+- Theme.kt (105): MirsadEnv, t, MirsadTheme
+### core-ui/src/main/kotlin/ai/mirsad/ui/motion/
+- Haptics.kt (27): Haptics, rememberHaptics
+- MirsadMotion.kt (36): StaggerClock, ProvideStagger, Modifier.entrance, androidx.compose.ui.Modifier.smoothSize
+- MotionSpecs.kt (23): MotionSpecs
+- PressScale.kt (29): Modifier.pressScale
+- ReducedMotion.kt (20): rememberMotionEnabled
+- Skeleton.kt (43): Modifier.shimmer
+- Staggered.kt (27): Modifier.staggeredEntrance
 ### core-voice/
 - build.gradle.kts (8)
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
@@ -249,7 +257,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (60)
+- repo-map.md (61)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -257,11 +265,11 @@
 ### feature-history/
 - build.gradle.kts (13)
 ### feature-history/src/main/kotlin/ai/mirsad/feature/history/
-- History.kt (128): HistoryScreen, TaskDetailScreen
+- History.kt (146): HistoryScreen, TaskDetailScreen
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (250): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+- Home.kt (251): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
 ### feature-memory/
 - build.gradle.kts (13)
 ### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
@@ -275,7 +283,7 @@
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
-- Models.kt (236): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
+- Models.kt (247): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
@@ -284,7 +292,7 @@
 - build.gradle.kts (15)
 ### feature-providers/src/main/kotlin/ai/mirsad/feature/providers/
 - Mcp.kt (88): McpUiState, McpActions, McpScreen
-- Providers.kt (164): statusChip, ProvidersScreen, ProviderEditScreen
+- Providers.kt (163): statusChip, ProvidersScreen, ProviderEditScreen
 - QuickConnect.kt (105): QuickState, FreeProvidersCard, QuickConnectScreen
 ### feature-screen-control/
 - build.gradle.kts (15)
@@ -294,7 +302,7 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (398): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
+- Settings.kt (399): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
