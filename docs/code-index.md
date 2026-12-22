@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 206 ملفاً · 16511 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 206 ملفاً · 16619 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Shifts.kt 358 · Mission.kt 346 · Runtime.kt 331 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250
 
 ### ./
-- ACCEPTANCE.md (77)
+- ACCEPTANCE.md (79)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
 - README.md (50)
@@ -27,7 +27,7 @@
 - AndroidManifest.xml (33)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
-- AiRoute.kt (213): AiRoute
+- AiRoute.kt (228): AiRoute, LocalBench
 - HomeRoute.kt (229): HomeRoute, StopWords
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
@@ -44,7 +44,7 @@
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
 - Root.kt (226): Tab, MirsadRoot
-- Routes.kt (167): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
+- Routes.kt (169): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
 - Shifts.kt (358): ShiftUi, ShiftController
@@ -53,9 +53,9 @@
 - UpdateCard.kt (77): UpdateCard
 - Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
-- Voice.kt (140): WhisperRecognizer, VoiceHub
-- VoiceRoute.kt (76): VoiceRoute
-- WakeService.kt (187): WakeService, WakeStatus
+- Voice.kt (143): WhisperRecognizer, VoiceHub
+- VoiceRoute.kt (99): VoiceRoute
+- WakeService.kt (190): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -151,7 +151,7 @@
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
 - ProviderStore.kt (99): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
-- Settings.kt (168): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Settings.kt (171): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 - Skills.kt (79): Skill, SkillSave, SkillMatch, SkillRepository
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
@@ -217,9 +217,9 @@
 - build.gradle.kts (8)
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
 - Audio.kt (86): EnergyVad, AudioCapture
-- Speech.kt (135): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, Speaker, WakeMatcher
+- Speech.kt (162): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, Speaker, WakeMatcher
 ### core-voice/src/test/kotlin/ai/mirsad/voice/
-- VoiceTest.kt (21): VoiceTest
+- VoiceTest.kt (34): VoiceTest
 ### docs/
 - ACCESSIBILITY.md (7)
 - ACTION_EXECUTOR.md (12)
@@ -243,7 +243,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (54)
+- repo-map.md (56)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -292,7 +292,7 @@
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
-- VoiceScreen.kt (216): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
+- VoiceScreen.kt (231): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
 - e2e.sh (36)
 - fetch-native.sh (12)
