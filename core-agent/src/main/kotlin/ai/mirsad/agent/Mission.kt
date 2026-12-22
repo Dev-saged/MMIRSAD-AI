@@ -270,7 +270,8 @@ class MissionEngine(
   var target = find(view)
   // الهدف قد تحجبه لوحة المفاتيح أو يكون خارج الشاشة: نغلق اللوحة أو نمرر ثم نبحث من جديد
   if (DecisionEngine.needsTarget(a) && target == null) {
-   val tries = if (view.elements.any { it.focused && it.editable }) listOf(AgentAction.Back, AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN)) else listOf(AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN), AgentAction.Scroll(ai.mirsad.tools.Direction.UP))
+   val down = AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN); val up = AgentAction.Scroll(ai.mirsad.tools.Direction.UP)
+   val tries = if (view.elements.any { it.focused && it.editable }) listOf(AgentAction.Back, down, up, up) else listOf(down, up, up)
    for (fix in tries) {
     actions.perform(fix, null, null, view)
     screen.settle(pacer.quietWindow(), pacer.deadline("recover", false))
