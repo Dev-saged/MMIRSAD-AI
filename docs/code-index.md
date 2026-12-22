@@ -4,8 +4,8 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 210 ملفاً · 17048 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 398 · Shifts.kt 358 · Mission.kt 346 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
+> 210 ملفاً · 17050 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 398 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
 - ACCEPTANCE.md (81)
@@ -99,7 +99,7 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (346): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +3
+- Mission.kt (348): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +3
 - MissionPrompt.kt (76): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
