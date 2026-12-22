@@ -221,7 +221,7 @@
 - Theme.kt (105): MirsadEnv, t, MirsadTheme
 ### core-ui/src/main/kotlin/ai/mirsad/ui/motion/
 - Haptics.kt (27): Haptics, rememberHaptics
-- MirsadMotion.kt (36): StaggerClock, ProvideStagger, Modifier.entrance, androidx.compose.ui.Modifier.smoothSize
+- MirsadMotion.kt (36): StaggerClock, ProvideStagger, Modifier.entrance, Modifier.smoothSize
 - MotionSpecs.kt (23): MotionSpecs
 - PressScale.kt (29): Modifier.pressScale
 - ReducedMotion.kt (20): rememberMotionEnabled
