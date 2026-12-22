@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 192 ملفاً · 14262 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Runtime.kt 331 · Mission.kt 302 · Settings.kt 300 · AndroidPorts.kt 276 · Home.kt 260 · Agent.kt 257 · Missions.kt 231
+> 194 ملفاً · 14549 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Runtime.kt 331 · Settings.kt 304 · Mission.kt 302 · AndroidPorts.kt 276 · Home.kt 260 · Agent.kt 257 · Missions.kt 231
 
 ### ./
-- ACCEPTANCE.md (59)
+- ACCEPTANCE.md (60)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
 - README.md (50)
@@ -17,20 +17,21 @@
 - settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (189)
+- android-release.yml (188)
 - housekeeping.yml (25)
 - repomap.yml (41)
 - unpack-zip.yml (176)
 ### app/
 - build.gradle.kts (91)
 ### app/src/main/
-- AndroidManifest.xml (25)
+- AndroidManifest.xml (27)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (213): AiRoute
 - HomeRoute.kt (216): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
+- LocalVoice.kt (82): LocalVoice
 - MainActivity.kt (34): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
@@ -39,15 +40,16 @@
 - Missions.kt (231): cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
 - NeuralVoice.kt (108): NeuralSpeaker
 - Planning.kt (114): PlanOutcome, PlanningService
+- Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (188): Tab, MirsadRoot
-- Routes.kt (110): PermissionsRoute, Permissions, Diagnostics
+- Root.kt (204): Tab, MirsadRoot
+- Routes.kt (163): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
 - Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
 - UpdateCard.kt (77): UpdateCard
 - Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
-- Voice.kt (137): WhisperRecognizer, VoiceHub
+- Voice.kt (140): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (67): VoiceRoute
 - WakeService.kt (173): WakeService
 ### app/src/main/java/ai/mirsad/arena/
@@ -150,8 +152,8 @@
 ### core-models/
 - build.gradle.kts (10)
 ### core-models/src/main/kotlin/ai/mirsad/models/
-- Catalog.kt (83): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
-- Downloads.kt (146): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
+- Catalog.kt (97): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
+- Downloads.kt (147): ModelFiles, ModelDownloadWorker, ModelState, ModelStatus, ModelStore
 - LocalEngine.kt (97): EngineStatus, LocalEngine
 ### core-models/src/test/kotlin/ai/mirsad/models/
 - CatalogTest.kt (20): CatalogTest
@@ -253,7 +255,7 @@
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
-- Models.kt (186): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
+- Models.kt (191): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
@@ -268,11 +270,11 @@
 - build.gradle.kts (15)
 ### feature-screen-control/src/main/kotlin/ai/mirsad/feature/screencontrol/
 - Pip.kt (208): PipState, PipActions, PipOverlay
-- Screens.kt (103): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
+- Screens.kt (104): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (300): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
+- Settings.kt (304): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
