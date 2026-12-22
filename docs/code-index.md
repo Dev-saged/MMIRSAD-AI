@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 195 ملفاً · 14564 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Runtime.kt 331 · Settings.kt 304 · Mission.kt 302 · AndroidPorts.kt 276 · Home.kt 260 · Agent.kt 257 · Missions.kt 231
+> 197 ملفاً · 14953 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 368 · Runtime.kt 331 · Mission.kt 302 · AndroidPorts.kt 276 · Agent.kt 257 · Home.kt 250 · Missions.kt 231
 
 ### ./
-- ACCEPTANCE.md (60)
+- ACCEPTANCE.md (63)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
 - README.md (50)
@@ -28,7 +28,7 @@
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (257): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (213): AiRoute
-- HomeRoute.kt (216): HomeRoute, StopWords
+- HomeRoute.kt (227): HomeRoute, StopWords
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
 - LocalVoice.kt (82): LocalVoice
@@ -42,7 +42,7 @@
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (204): Tab, MirsadRoot
+- Root.kt (216): Tab, MirsadRoot
 - Routes.kt (163): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
 - Templates.kt (174): StageStatus, RunPhase, TemplateRun, TemplateController
@@ -50,8 +50,8 @@
 - Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
 - Voice.kt (140): WhisperRecognizer, VoiceHub
-- VoiceRoute.kt (67): VoiceRoute
-- WakeService.kt (173): WakeService
+- VoiceRoute.kt (76): VoiceRoute
+- WakeService.kt (185): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - TestArenaActivity.kt (141): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -198,12 +198,13 @@
 ### core-ui/
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
-- BrandConfig.kt (29): BrandConfig
-- Components.kt (138): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
+- BrandConfig.kt (37): BrandConfig
+- Components.kt (135): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (79): NavStack, rememberNavStack, NavHost
-- Theme.kt (100): MirsadEnv, t, MirsadTheme
+- Presence.kt (200): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +2
+- Theme.kt (103): MirsadEnv, t, MirsadTheme
 ### core-voice/
 - build.gradle.kts (8)
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
@@ -237,6 +238,8 @@
 - repo-map.md (42)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
+### docs/superpowers/specs/
+- 2026-12-22-mirsad-presence-design.md (42)
 ### feature-history/
 - build.gradle.kts (13)
 ### feature-history/src/main/kotlin/ai/mirsad/feature/history/
@@ -244,7 +247,7 @@
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (260): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
+- Home.kt (250): Chip, PlanLine, HomeUiState, HomeActions, HomeScreen, statusTone, statusLabel
 ### feature-memory/
 - build.gradle.kts (13)
 ### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
@@ -257,7 +260,7 @@
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
-- Models.kt (191): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
+- Models.kt (208): ModelGroup, recommendedFor, DeviceMemory, ModelsScreen
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
@@ -276,11 +279,11 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (304): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
+- Settings.kt (368): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
-- VoiceScreen.kt (195): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
+- VoiceScreen.kt (216): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
 - e2e.sh (36)
 - fetch-native.sh (12)
