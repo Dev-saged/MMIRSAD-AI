@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 194 ملفاً · 14549 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 195 ملفاً · 14564 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Runtime.kt 331 · Settings.kt 304 · Mission.kt 302 · AndroidPorts.kt 276 · Home.kt 260 · Agent.kt 257 · Missions.kt 231
 
 ### ./
@@ -235,6 +235,8 @@
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
 - repo-map.md (42)
+### docs/feedback/
+- 2026-12-22-ui-wake.md (15)
 ### feature-history/
 - build.gradle.kts (13)
 ### feature-history/src/main/kotlin/ai/mirsad/feature/history/
