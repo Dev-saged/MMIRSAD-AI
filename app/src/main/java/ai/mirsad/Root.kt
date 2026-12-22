@@ -52,6 +52,9 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
   dark = when (s.theme) { ThemeMode.SYSTEM -> null; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true },
   reduceMotion = s.reduceMotion,
  ) {
+  // أيقونات شريط الحالة فاتحة على الخلفية الليلية مهما كان وضع النظام
+  val lightBars = s.theme == ThemeMode.LIGHT
+  SideEffect { androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars } }
   ai.mirsad.ui.AuroraBackground {
    if (!s.onboarded) {
     OnboardingScreen(s, onLanguage = { ar -> update { it.copy(arabic = ar) } }) { done ->

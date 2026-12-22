@@ -44,6 +44,8 @@
 - Local `ai` nav stack shadowed `ai.mirsad.*` qualified names in `Root.kt` (1.7): import names instead.
 - Arena reply field went off-screen with the larger font; recovery scrolled one way only (1.8): recovery tries down, up, up; arena check scrolls to find the counter.
 
+- Text rendered black on the night background (1.7–1.9.0): removing the root Surface dropped `LocalContentColor`; `AuroraBackground` now provides `onBackground`. Status bar icons forced light in dark theme (1.9.1).
+
 ## Open issues
 - Gemma 4 audio/image input not yet used; Whisper and OCR still handle hearing and screen images. Dedicated wake keyword spotter not yet added.
 - AI-generated product images and publishing are not implemented.

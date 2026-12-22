@@ -56,6 +56,8 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
  val drift by rememberInfiniteTransition(label = "aurora").animateFloat(0f, 6.2832f, infiniteRepeatable(tween(26_000, easing = LinearEasing)), label = "drift")
  val a = if (env.reduceMotion) 0.8f else drift
  val alpha = if (env.dark) 1f else 0.55f
+ // بدون Surface يصبح لون النص الافتراضي أسود؛ نعطي المحتوى لون الخلفية المعاكس
+ androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
  Box(modifier.fillMaxSize().background(base).drawBehind {
   val w = size.width; val h = size.height
   fun glow(c: Color, cx: Float, cy: Float, r: Float) = drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
@@ -63,6 +65,7 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
   glow(BrandConfig.Aqua.copy(alpha = 0.16f * alpha), w * (0.95f + 0.06f * sin(a * 1.3f)), h * (0.72f + 0.05f * cos(a)), w * 0.9f)
   glow(BrandConfig.Orchid.copy(alpha = 0.12f * alpha), w * (0.5f + 0.12f * cos(a * 0.7f)), h * (1.02f), w * 0.7f)
  }, content = content)
+ }
 }
 
 /** سطح زجاجي: تعبئة شفافة وحد لامع خفيف. */
