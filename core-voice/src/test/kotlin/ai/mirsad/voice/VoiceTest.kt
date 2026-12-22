@@ -13,7 +13,7 @@ class VoiceTest {
  // نصوص حقيقية كتبها Whisper حين نودي «مرصاد»
  @Test fun phoneticCatchesWhisperMisspellings() {
   for (h in listOf("مرصادة في تيرتي", "نعم مرسة شوينز", "المرصة جوينز", "يا مرساج", "مرست على", "مرساتة في ت")) assertNotNull(h, WakeMatcher.match(h, "يا مرصاد", "مرصاد"))
-  assertEquals("على", WakeMatcher.match("مرست على", "يا مرصاد", "مرصاد"))
+  assertEquals("افتح يوتيوب", WakeMatcher.match("مرست افتح يوتيوب", "يا مرصاد", "مرصاد"))
   for (h in listOf("مصر أم الدنيا", "مرحبا كيف حالك", "مسار جديد", "افتح يوتيوب", "نصر الله", "مصباح الغرفة")) assertNull(h, WakeMatcher.match(h, "يا مرصاد", "مرصاد"))
  }
 
