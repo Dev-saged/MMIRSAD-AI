@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 206 ملفاً · 16619 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 206 ملفاً · 16621 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Shifts.kt 358 · Mission.kt 346 · Runtime.kt 331 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250
 
 ### ./
@@ -17,7 +17,7 @@
 - settings.gradle.kts (16)
 - version.json (2)
 ### .github/workflows/
-- android-release.yml (188)
+- android-release.yml (190)
 - housekeeping.yml (25)
 - repomap.yml (41)
 - unpack-zip.yml (176)
