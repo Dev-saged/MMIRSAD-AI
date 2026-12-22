@@ -29,7 +29,7 @@ fun Modifier.entrance(): Modifier = composed {
 }
 
 /** تغيّر الحجم بنعومة، ويثبت فوراً مع «إزالة الحركات» في النظام أو تقليل الحركة داخل التطبيق. */
-fun androidx.compose.ui.Modifier.smoothSize(): androidx.compose.ui.Modifier = androidx.compose.ui.composed {
+fun Modifier.smoothSize(): Modifier = composed {
     val motion = rememberMotionEnabled() && !ai.mirsad.ui.LocalMirsad.current.reduceMotion
-    if (motion) this.then(androidx.compose.ui.Modifier.animateContentSize()) else this
+    if (motion) Modifier.animateContentSize() else Modifier
 }
