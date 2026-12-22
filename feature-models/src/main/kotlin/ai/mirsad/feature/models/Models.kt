@@ -153,6 +153,23 @@ fun ModelsScreen(
    }
   }
   item {
+   // التنظيف: ما نزل ولا يحتاجه هذا الهاتف يُعرض بحجمه ويُحذف بلمسة واحدة بعد التأكيد
+   val extra = statuses.filter { it.model.id !in recommended && (it.state == ModelState.READY || it.done > 0) && it.model.id != active }
+   var confirm by remember { mutableStateOf(false) }
+   if (extra.isNotEmpty()) SectionCard(t("نظّف المساحة", "Free up space"), MirsadIcons.Trash) {
+    Text(t("نماذج منزّلة لا يحتاجها مرصاد على هاتفك، لأن الموصى به يقوم بعملها:", "Downloaded models Mirsad doesn't need on your phone, because the recommended set covers them:"), style = MaterialTheme.typography.bodyMedium)
+    extra.forEach { Text("· " + arabicTitle(it.model.id, it.model.name) + " · " + ltr(size(maxOf(it.done, if (it.state == ModelState.READY) it.model.size else 0L))), style = MaterialTheme.typography.bodySmall) }
+    OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+     Text(t("احذفها ووفّر ", "Delete them and free ") + ltr(size(extra.sumOf { maxOf(it.done, if (it.state == ModelState.READY) it.model.size else 0L) })))
+    }
+   }
+   if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+    confirmButton = { TextButton(onClick = { confirm = false; extra.forEach { onDelete(it.model.id) } }) { Text(t("احذف", "Delete")) } },
+    dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("إلغاء", "Cancel")) } },
+    title = { Text(t("حذف النماذج الزائدة؟", "Delete extra models?")) },
+    text = { Text(t("يمكنك تنزيل أي منها لاحقاً.", "You can download any of them again later.")) })
+  }
+  item {
    SectionCard(t("الجهاز والمحرك", "Device & engine"), MirsadIcons.Chip) {
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
     Text(t("المحمّل الآن: ", "Loaded now: ") + (engine.loaded ?: t("لا شيء", "nothing")) + (engine.lastLatencyMs?.let { " · " + ltr("$it ms") } ?: ""), style = MaterialTheme.typography.bodySmall)

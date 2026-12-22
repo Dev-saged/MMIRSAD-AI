@@ -1,4 +1,4 @@
-# MIRSAD AI 1.6.0 — تقرير القبول
+# MIRSAD AI 1.7.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -57,3 +57,6 @@
 | Update card, background download, install later, delete after install | PARTIAL | `Updater.download/installNow`, `UpdateCard`, `UpdatePolicy.highlights` test |
 | MediaProjection vision on Android 10 | PARTIAL | `ProjectionHub`, `ProjectionService`, consent card in Screen settings; on-device check pending |
 | Diagnostic report share | PARTIAL | `DiagnosticReport`; on-device check pending |
+| «حضور» UI (theme, aurora, glass, orb, dock, settings questions, voice tabs) | PARTIAL | `core-ui/Presence.kt`, Home/Settings/Voice rebuilt; on-device look pending |
+| Wake status with reasons + spoken acknowledgements, listens with screen off | PARTIAL | `WakeStatus`, `WakeService`; on-device check pending |
+| Model cleanup (delete models the phone doesn't need) | PARTIAL | Models screen «نظّف المساحة» |

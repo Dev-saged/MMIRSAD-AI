@@ -30,7 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, openTask: (String) -> Unit) {
+fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, openTask: (String) -> Unit) {
  val mission by graph.missions.state.collectAsState()
  val ar = s.arabic
  val agent = graph.agent
@@ -128,6 +128,15 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "افتح الخرائط ثم افتح التقويم", "اقرأ الشاشة", "دور على حالة الطقس")
  else listOf("Open YouTube and search for lofi", "Open Maps then open Calendar", "Read the screen", "Search for weather")
 
+ val wake by WakeStatus.state.collectAsState()
+ val wakeText = when (wake) {
+  WakeStatus.Kind.LISTENING -> if (ar) "يسمع «${s.wakePhrase}»" else "Listening for “${s.wakePhrase}”"
+  WakeStatus.Kind.HEARD -> if (ar) "سمعتك" else "Heard you"
+  WakeStatus.Kind.NO_MIC -> if (ar) "التنبيه متوقف · إذن الميكروفون" else "Wake off · microphone permission"
+  WakeStatus.Kind.NO_MODEL -> if (ar) "التنبيه متوقف · نزّل نموذج السماع" else "Wake off · download a listening model"
+  WakeStatus.Kind.FAILED -> if (ar) "التنبيه متوقف · اضغط للإصلاح" else "Wake off · tap to fix"
+  WakeStatus.Kind.OFF -> if (s.wakeEnabled) (if (ar) "التنبيه متوقف · اضغط للإصلاح" else "Wake off · tap to fix") else null
+ }
  HomeScreen(
   HomeUiState(
    assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
@@ -138,6 +147,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    report = if (previewing) report else emptyList(), answer = st.answer,
    needsAccessibility = needsA11y, canResume = agent.canResume,
    updateText = updateText, updateAction = updateAction,
+   wakeText = wakeText, wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
@@ -157,6 +167,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
    onSaveSkill = { savingSkill = true },
    onMission = onMission,
+   onWake = onWake,
    missionLive = if (mission.active) (if (ar) "مهمة تعمل · رسائل ${mission.counters.sends}" else "Mission running · sent ${mission.counters.sends}") else null,
    onUpdate = {
     when {

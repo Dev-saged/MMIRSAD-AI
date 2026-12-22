@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,14 +62,12 @@ fun StatusChip(text: String, icon: ImageVector? = null, tone: Tone = Tone.NEUTRA
 
 @Composable
 fun SectionCard(title: String? = null, icon: ImageVector? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
- Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-  Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-   if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    if (icon != null) IconBadge(icon)
-    Text(title, style = MaterialTheme.typography.titleMedium)
-   }
-   content()
+ Column(modifier.fillMaxWidth().glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+   if (icon != null) IconBadge(icon)
+   Text(title, style = MaterialTheme.typography.titleMedium)
   }
+  content()
  }
 }
 
@@ -87,7 +84,7 @@ fun IconBadge(icon: ImageVector, tone: Tone = Tone.INFO, size: Int = 34) {
 fun NavRow(title: String, subtitle: String? = null, icon: ImageVector? = null, tone: Tone = Tone.INFO, onClick: () -> Unit) {
  Row(
   Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
-   .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+   .pressable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
   verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
  ) {
   if (icon != null) IconBadge(icon, tone)
@@ -120,7 +117,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? 
  Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
   if (onBack != null) IconButton(onClick = onBack) { Icon(MirsadIcons.Back, t("رجوع", "Back")) }
   Column(Modifier.weight(1f).padding(horizontal = if (onBack == null) 4.dp else 0.dp)) {
-   Text(title, style = MaterialTheme.typography.headlineSmall)
+   Text(title, style = MaterialTheme.typography.headlineMedium)
    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
   action?.invoke()

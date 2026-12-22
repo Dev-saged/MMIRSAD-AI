@@ -1,6 +1,5 @@
 package ai.mirsad.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -20,45 +19,48 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Plex = FontFamily(
- Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Normal),
- Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
- Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold),
- Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold),
+/** خط هوية «حضور»: Alexandria (رخصة OFL، مجاني للاستخدام التجاري). */
+val Alexandria = FontFamily(
+ Font(R.font.alexandria_regular, FontWeight.Normal),
+ Font(R.font.alexandria_medium, FontWeight.Medium),
+ Font(R.font.alexandria_semibold, FontWeight.SemiBold),
+ Font(R.font.alexandria_bold, FontWeight.Bold),
 )
 
 private val lightScheme = lightColorScheme(
- primary = BrandConfig.Navy, onPrimary = BrandConfig.WarmWhite,
- primaryContainer = Color(0xFFE6EBF2), onPrimaryContainer = BrandConfig.Navy,
- secondary = BrandConfig.GoldInk, onSecondary = Color.White,
- secondaryContainer = Color(0xFFF3EADA), onSecondaryContainer = Color(0xFF3D2D0F),
- tertiary = BrandConfig.SkyInk, onTertiary = Color.White,
- tertiaryContainer = Color(0xFFDDEFFA), onTertiaryContainer = Color(0xFF0B3550),
- background = BrandConfig.WarmWhite, onBackground = BrandConfig.Navy,
- surface = Color.White, onSurface = BrandConfig.Navy,
- surfaceVariant = Color(0xFFEDF0F5), onSurfaceVariant = Color(0xFF4A5568),
- surfaceContainer = Color(0xFFF1F3F7), surfaceContainerHigh = Color(0xFFE9EDF3),
- outline = Color(0xFFB9C1CE), outlineVariant = Color(0xFFDDE2EA),
+ primary = BrandConfig.Violet, onPrimary = Color.White,
+ primaryContainer = Color(0xFFE9E5FF), onPrimaryContainer = Color(0xFF221A5C),
+ secondary = Color(0xFF0F766E), onSecondary = Color.White,
+ secondaryContainer = Color(0xFFD5F5EF), onSecondaryContainer = Color(0xFF053B36),
+ tertiary = Color(0xFFA21CAF), onTertiary = Color.White,
+ tertiaryContainer = Color(0xFFFAE3FD), onTertiaryContainer = Color(0xFF4A0752),
+ background = Color(0xFFF6F4FF), onBackground = BrandConfig.Ink,
+ surface = Color(0xFFFFFFFF), onSurface = BrandConfig.Ink,
+ surfaceVariant = Color(0xFFEDEAFB), onSurfaceVariant = Color(0xFF4B4670),
+ surfaceContainer = Color(0xFFF1EEFE), surfaceContainerHigh = Color(0xFFE8E4FA),
+ outline = Color(0xFFB6B0D6), outlineVariant = Color(0xFFDCD8F0),
  error = BrandConfig.Danger, onError = Color.White,
+ errorContainer = Color(0xFFFCE4E2), onErrorContainer = Color(0xFF5C0F0B),
 )
 
 private val darkScheme = darkColorScheme(
- primary = BrandConfig.Gold, onPrimary = BrandConfig.Navy,
- primaryContainer = Color(0xFF2A3A52), onPrimaryContainer = BrandConfig.WarmWhite,
- secondary = BrandConfig.Gold, onSecondary = BrandConfig.Navy,
- secondaryContainer = Color(0xFF3A3120), onSecondaryContainer = Color(0xFFF3E3C2),
- tertiary = BrandConfig.Sky, onTertiary = BrandConfig.Navy,
- tertiaryContainer = Color(0xFF173B55), onTertiaryContainer = Color(0xFFD5ECFA),
- background = Color(0xFF0B131F), onBackground = BrandConfig.WarmWhite,
- surface = BrandConfig.Navy, onSurface = BrandConfig.WarmWhite,
- surfaceVariant = BrandConfig.Midnight, onSurfaceVariant = Color(0xFFB8C2D1),
- surfaceContainer = Color(0xFF142034), surfaceContainerHigh = Color(0xFF1B2A41),
- outline = Color(0xFF4C5D77), outlineVariant = Color(0xFF2A3A52),
- error = BrandConfig.DangerDark, onError = BrandConfig.Navy,
+ primary = BrandConfig.Lilac, onPrimary = BrandConfig.Night,
+ primaryContainer = Color(0xFF2E2766), onPrimaryContainer = Color(0xFFE9E5FF),
+ secondary = BrandConfig.Aqua, onSecondary = BrandConfig.Night,
+ secondaryContainer = Color(0xFF123B3A), onSecondaryContainer = Color(0xFFCCFBF1),
+ tertiary = BrandConfig.Orchid, onTertiary = BrandConfig.Night,
+ tertiaryContainer = Color(0xFF4A1F57), onTertiaryContainer = Color(0xFFFAE3FD),
+ background = BrandConfig.Night, onBackground = BrandConfig.Moon,
+ surface = Color(0xFF161233), onSurface = BrandConfig.Moon,
+ surfaceVariant = Color(0xFF221D45), onSurfaceVariant = Color(0xFFB7B0DC),
+ surfaceContainer = Color(0xFF1A1639), surfaceContainerHigh = Color(0xFF241F4A),
+ outline = Color(0xFF5A5388), outlineVariant = Color(0xFF332D5E),
+ error = BrandConfig.DangerDark, onError = BrandConfig.Night,
+ errorContainer = Color(0xFF4A1A22), onErrorContainer = Color(0xFFFFD9D6),
 )
 
 private fun style(size: Int, weight: FontWeight, line: Int) =
- TextStyle(fontFamily = Plex, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+ TextStyle(fontFamily = Alexandria, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 
 val MirsadTypography = Typography(
  displaySmall = style(32, FontWeight.Bold, 42),
@@ -89,7 +91,8 @@ val LocalMirsad = staticCompositionLocalOf { MirsadEnv(arabic = true, reduceMoti
 
 @Composable
 fun MirsadTheme(arabic: Boolean, dark: Boolean? = null, reduceMotion: Boolean = false, content: @Composable () -> Unit) {
- val isDark = dark ?: isSystemInDarkTheme()
+ // «حضور» ليلية افتراضياً؛ الوضع الفاتح يبقى متاحاً عند اختياره صراحة
+ val isDark = dark ?: true
  CompositionLocalProvider(
   LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
   LocalMirsad provides MirsadEnv(arabic, reduceMotion, isDark),

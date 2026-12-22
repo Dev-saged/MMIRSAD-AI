@@ -33,7 +33,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -51,7 +50,7 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
   dark = when (s.theme) { ThemeMode.SYSTEM -> null; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true },
   reduceMotion = s.reduceMotion,
  ) {
-  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+  ai.mirsad.ui.AuroraBackground {
    if (!s.onboarded) {
     OnboardingScreen(s, onLanguage = { ar -> update { it.copy(arabic = ar) } }) { done ->
      update { done }
@@ -87,13 +86,14 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  val openQuick: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("PROVIDERS"); ai.push("QUICK") }
 
  Scaffold(
+  containerColor = androidx.compose.ui.graphics.Color.Transparent,
   bottomBar = {
-   NavigationBar {
-    TabItem(tab == Tab.HOME, MirsadIcons.Home, t("الرئيسية", "Home")) { select(Tab.HOME) }
-    TabItem(tab == Tab.TASKS, MirsadIcons.Tasks, t("المهام", "Tasks")) { select(Tab.TASKS) }
-    TabItem(tab == Tab.AI, MirsadIcons.Chip, t("الذكاء", "AI")) { select(Tab.AI) }
-    TabItem(tab == Tab.SETTINGS, MirsadIcons.Settings, t("الإعدادات", "Settings")) { select(Tab.SETTINGS) }
-   }
+   ai.mirsad.ui.GlassDock(listOf(
+    ai.mirsad.ui.DockItem(MirsadIcons.Home, t("الرئيسية", "Home"), tab == Tab.HOME) { select(Tab.HOME) },
+    ai.mirsad.ui.DockItem(MirsadIcons.Tasks, t("المهام", "Tasks"), tab == Tab.TASKS) { select(Tab.TASKS) },
+    ai.mirsad.ui.DockItem(MirsadIcons.Chip, t("العقل", "Brain"), tab == Tab.AI) { select(Tab.AI) },
+    ai.mirsad.ui.DockItem(MirsadIcons.Settings, t("الإعدادات", "Settings"), tab == Tab.SETTINGS) { select(Tab.SETTINGS) },
+   ), Modifier.navigationBarsPadding())
   },
  ) { pad ->
   Box(Modifier.padding(pad)) {
@@ -103,7 +103,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    }, label = "tabs") { current ->
     tabs.SaveableStateProvider(current.name) {
      when (current) {
-      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
+      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
       Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME }) }
@@ -148,9 +148,25 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
  val scope = rememberCoroutineScope()
  val back: () -> Unit = { stack.pop() }
  when (page) {
-  SettingsPage.MAIN -> SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },
-   onArena = { runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) } },
-   onOpenAi = onAi, version = BuildConfigVersion.name(activity))
+  SettingsPage.MAIN -> {
+   val wake by WakeStatus.state.collectAsState()
+   val providers by remember { graph.providers.all }.collectAsState(initial = emptyList())
+   val working by ai.mirsad.ai.Router.working.collectAsState()
+   val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
+   val voice = ai.mirsad.ai.CloudVoice.voices.firstOrNull { it.id == s.neuralVoice }
+   val brain = providers.filter { it.enabled }.let { on -> when {
+    on.isEmpty() -> if (s.arabic) "لا مزود سحابي بعد · محلي فقط" else "No cloud provider yet · local only"
+    else -> (working ?: on.first().name) + (if (on.size > 1) (if (s.arabic) " يعمل · ${on.size - 1} احتياطي" else " working · ${on.size - 1} backup") else (if (s.arabic) " يعمل" else " working"))
+   } }
+   SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },
+    onArena = { runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) } },
+    onOpenAi = onAi, version = BuildConfigVersion.name(activity),
+    voiceLine = listOfNotNull(voice?.let { (if (s.arabic) it.ar else it.en).substringBefore(" —") }, tone?.let { if (s.arabic) it.ar else it.en }).joinToString(" · "),
+    wakeLine = when (wake) { WakeStatus.Kind.LISTENING, WakeStatus.Kind.HEARD -> if (s.arabic) "يسمع الآن" else "Listening"; WakeStatus.Kind.NO_MIC -> if (s.arabic) "ينقص الميكروفون" else "Needs mic"; WakeStatus.Kind.NO_MODEL -> if (s.arabic) "ينقص نموذج السماع" else "Needs model"; else -> "" },
+    wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
+    brainLine = brain,
+    onWakeToggle = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) })
+  }
   SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM ->
    SettingsSubPage(page, s, update, back) { scope.launch { graph.memory.clear() } }
   SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic, back)
@@ -185,10 +201,6 @@ private object BuildConfigVersion {
  fun name(ctx: android.content.Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 }
 
-@Composable
-private fun RowScope.TabItem(selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
- NavigationBarItem(selected, onClick, icon = { Icon(icon, null) }, label = { Text(label) })
-}
 
 
 

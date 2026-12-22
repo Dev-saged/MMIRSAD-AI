@@ -27,6 +27,15 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  LaunchedEffect(ar) { voices = runCatching { hub.speaker.voices(ar).map { it.name to it.isNetworkConnectionRequired } }.getOrDefault(emptyList()) }
  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
  var neuralReady by remember { mutableStateOf(false) }
+ val wake by WakeStatus.state.collectAsState()
+ val wakeText = when (wake) {
+  WakeStatus.Kind.LISTENING -> if (ar) "يسمع «${s.wakePhrase}» الآن" else "Listening for “${s.wakePhrase}”"
+  WakeStatus.Kind.HEARD -> if (ar) "سمعتك" else "Heard you"
+  WakeStatus.Kind.NO_MIC -> if (ar) "متوقف: اسمح بالميكروفون من «سماعه»" else "Stopped: allow the microphone"
+  WakeStatus.Kind.NO_MODEL -> if (ar) "متوقف: نزّل نموذج السماع" else "Stopped: download a listening model"
+  WakeStatus.Kind.FAILED -> if (ar) "متوقف: رفض النظام تشغيل الخدمة، أعد المحاولة" else "Stopped: the system refused the service, try again"
+  WakeStatus.Kind.OFF -> if (ar) "متوقف" else "Off"
+ }
  var previewing by remember { mutableStateOf<String?>(null) }
  val scope = rememberCoroutineScope()
  LaunchedEffect(s.aiMode, s.voiceEngine) { neuralReady = runCatching { hub.neural.available(s.copy(voiceEngine = "auto")) }.getOrDefault(false) }
@@ -42,7 +51,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing),
+  VoiceUiState(s, engines, active, hub.whisper.installed(), voices, level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText),
   VoiceActions(
    back = onBack,
    change = update,

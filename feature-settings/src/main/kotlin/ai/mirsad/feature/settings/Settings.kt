@@ -20,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
@@ -44,6 +46,12 @@ fun SettingsScreen(
  onArena: () -> Unit = {},
  onOpenAi: () -> Unit = {},
  version: String = "",
+ voiceLine: String = "",
+ wakeLine: String = "",
+ wakeLive: Boolean = false,
+ brainLine: String = "",
+ missingPermissions: Int = 0,
+ onWakeToggle: (Boolean) -> Unit = { v -> onChange { it.copy(wakeEnabled = v) } },
 ) {
  var query by rememberSaveable { mutableStateOf("") }
  val mode = when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") }
@@ -69,38 +77,94 @@ fun SettingsScreen(
    Entry(SettingsPage.DIAGNOSTICS, t("التشخيص", "Diagnostics"), t("الذاكرة والخدمات والشبكة", "Memory, services and network"), MirsadIcons.Phone, Tone.NEUTRAL, "diagnostics network تشخيص شبكة") { onOpen(SettingsPage.DIAGNOSTICS) },
   ),
  )
- LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  item { ScreenHeader(t("الإعدادات", "Settings")) }
+ var searching by rememberSaveable { mutableStateOf(false) }
+ LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
   item {
-   Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-     IconBadge(MirsadIcons.Sparkle, Tone.GOOD, 48)
-     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-      Text(s.assistantName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-      Text(t("قل «${s.wakePhrase}»", "Say “${s.wakePhrase}”") + " · " + mode, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
-     }
-     if (version.isNotBlank()) Text(ltr("v$version"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
+   ScreenHeader(t("الإعدادات", "Settings"), t("ثلاثة أسئلة، وكل شيء تحتها", "Three questions, everything beneath them")) {
+    IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(if (searching) MirsadIcons.Close else MirsadIcons.Search, t("ابحث", "Search")) }
    }
   }
-  item {
+  if (searching) item {
    OutlinedTextField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) },
-    placeholder = { Text(t("ابحث في الإعدادات", "Search settings")) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge)
+    placeholder = { Text(t("ابحث: صوت، مفتاح، سجل…", "Search: voice, key, history…")) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge)
   }
   val q = query.trim().lowercase()
   if (q.isNotEmpty()) {
    val hits = groups.flatMap { it.second }.filter { e -> listOf(e.title, e.subtitle, e.keywords).any { it.lowercase().contains(q) } }
    if (hits.isEmpty()) item { EmptyState(MirsadIcons.Search, t("لا نتائج", "No results"), t("جرّب كلمة أخرى مثل: صوت، مفتاح، سجل.", "Try another word like: voice, key, history.")) }
    else item { SectionCard { hits.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } } }
-  } else groups.forEach { (title, entries) ->
-   item(key = title) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-     Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
-     SectionCard { entries.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } }
+  } else {
+   item {
+    QuestionCard(t("كيف يسمع ويتكلم", "How it hears and speaks"), BrandConfig.Violet, onOpen = { onOpen(SettingsPage.VOICE) }) {
+     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      MiniTile(t("الصوت", "Voice"), voiceLine.ifBlank { s.neuralVoice }, Modifier.weight(1f))
+      MiniTile(t("التنبيه", "Wake"), wakeLine.ifBlank { if (s.wakeEnabled) t("مفعّل", "On") else t("متوقف", "Off") }, Modifier.weight(1f), live = wakeLive)
+     }
+     ToggleRow(t("«${s.wakePhrase}» يعمل دائماً", "“${s.wakePhrase}” always on"), null, s.wakeEnabled) { onWakeToggle(it) }
+    }
+   }
+   item {
+    QuestionCard(t("كيف يفكر", "How it thinks"), BrandConfig.Aqua, onOpen = onOpenAi) {
+     if (brainLine.isNotBlank()) Text(brainLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     val modes = listOf(AiMode.LOCAL, AiMode.HYBRID, AiMode.CLOUD)
+     SegmentedTabs(listOf(t("محلي", "Local"), t("هجين", "Hybrid"), t("سحابي", "Cloud")), modes.indexOf(s.aiMode)) { i -> onChange { it.copy(aiMode = modes[i]) } }
+     NavRow(t("طريقة التفكير والمعاينة", "Thinking and preview"), null, MirsadIcons.Chip, Tone.GOOD) { onOpen(SettingsPage.AI_PRIVACY) }
+    }
+   }
+   item {
+    QuestionCard(t("ماذا يُسمح له", "What it may do"), BrandConfig.Orchid, badge = if (missingPermissions > 0) t("ينقص $missingPermissions", "$missingPermissions missing") else null, onOpen = { onOpen(SettingsPage.PERMISSIONS) }) {
+     ToggleRow(t("ثقة كاملة بما أطلبه", "Full trust in what I ask"), t("ما تطلبه بكلماتك يُنفّذ دون سؤال. الدفع وكلمات المرور ممنوعة دائماً.", "What you ask in your own words runs without asking. Payments and passwords are always blocked."), s.trustAll) { v -> onChange { it.copy(trustAll = v) } }
+     NavRow(t("مركز الأمان", "Security center"), null, MirsadIcons.Shield, Tone.WARN) { onOpen(SettingsPage.SECURITY) }
+    }
+   }
+   item {
+    val more = listOf(
+     Triple(t("المساعد والمظهر", "Assistant and look"), MirsadIcons.Sparkle) { onOpen(SettingsPage.ASSISTANT) },
+     Triple(t("الذاكرة", "Memory"), MirsadIcons.Memory) { onOpen(SettingsPage.MEMORY) },
+     Triple(t("الخصوصية", "Privacy"), MirsadIcons.Lock) { onOpen(SettingsPage.PRIVACY) },
+     Triple(t("الأداء", "Performance"), MirsadIcons.Bolt) { onOpen(SettingsPage.SYSTEM) },
+     Triple(t("فهم الشاشة", "Screen"), MirsadIcons.Screen) { onOpen(SettingsPage.SCREEN) },
+     Triple(t("التشخيص", "Diagnostics"), MirsadIcons.Phone) { onOpen(SettingsPage.DIAGNOSTICS) },
+     Triple(t("ميدان الاختبار", "Test arena"), MirsadIcons.Play, onArena),
+    )
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+     more.forEach { (label, icon, go) ->
+      Row(Modifier.heightIn(min = 44.dp).glass(androidx.compose.foundation.shape.RoundedCornerShape(50)).pressable(onClick = go).padding(horizontal = 14.dp, vertical = 10.dp),
+       verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+       Icon(icon, null, Modifier.size(16.dp), tint = BrandConfig.Lilac); Text(label, style = MaterialTheme.typography.labelLarge)
+      }
+     }
     }
    }
   }
-  item { Text("${BrandConfig.NAME_EN} · ${BrandConfig.NAME_AR}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp)) }
+  item { Text("${BrandConfig.NAME_EN} · ${BrandConfig.NAME_AR}" + (if (version.isNotBlank()) " · " + ltr("v$version") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp)) }
+ }
+}
+
+/** بطاقة سؤال كبيرة بتدرج لوني خفيف، ورأسها يفتح صفحتها الكاملة. */
+@Composable
+private fun QuestionCard(title: String, accent: androidx.compose.ui.graphics.Color, badge: String? = null, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+ Column(
+  Modifier.fillMaxWidth().glass(MaterialTheme.shapes.extraLarge)
+   .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), androidx.compose.ui.graphics.Color.Transparent)))
+   .padding(16.dp),
+  verticalArrangement = Arrangement.spacedBy(12.dp),
+ ) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).pressable(onClick = onOpen), verticalAlignment = Alignment.CenterVertically) {
+   Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+   if (badge != null) StatusChip(badge, tone = Tone.WARN)
+   Icon(MirsadIcons.Forward, null, Modifier.padding(start = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  content()
+ }
+}
+
+@Composable
+private fun MiniTile(label: String, value: String, modifier: Modifier = Modifier, live: Boolean = false) {
+ Column(modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.background.copy(alpha = 0.45f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+  Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Text(value, style = MaterialTheme.typography.titleSmall, color = if (live) BrandConfig.Aqua else MaterialTheme.colorScheme.onSurface, maxLines = 1)
  }
 }
 

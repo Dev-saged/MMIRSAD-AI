@@ -58,12 +58,15 @@ class WakeService : Service() {
 
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
   if (intent?.action == ACTION_STOP) { scope.launch { graph.settings.update { it.copy(wakeEnabled = false) } }; stopSelf(); return START_NOT_STICKY }
-  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED || !graph.voice.whisper.available()) { stopSelf(); return START_NOT_STICKY }
+  // لا توقف صامت: السبب يظهر في الرئيسية وشاشة الصوت مع زر الإصلاح
+  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { WakeStatus.state.value = WakeStatus.Kind.NO_MIC; stopSelf(); return START_NOT_STICKY }
+  if (!graph.voice.whisper.available()) { WakeStatus.state.value = WakeStatus.Kind.NO_MODEL; stopSelf(); return START_NOT_STICKY }
   val n = notification(listening = true)
   try {
    if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(ID, n)
-  } catch (e: RuntimeException) { stopSelf(); return START_NOT_STICKY }
+  } catch (e: RuntimeException) { WakeStatus.state.value = WakeStatus.Kind.FAILED; stopSelf(); return START_NOT_STICKY }
   if (loop?.isActive != true) loop = scope.launch { run() }
+  WakeStatus.state.value = WakeStatus.Kind.LISTENING
   _running.value = true
   return START_NOT_STICKY
  }
@@ -71,21 +74,23 @@ class WakeService : Service() {
  private suspend fun run() {
   val hub = graph.voice
   while (scope.isActive) {
-   if (!screenOn.value) { screenOn.first { it }; continue }
    if (hub.listening.value) { hub.listening.first { !it }; delay(400); continue }
    val s = graph.settings.settings.first()
-   if (!s.wakeEnabled) { stopSelf(); return }
+   if (!s.wakeEnabled) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
    val heard = capture() ?: continue
    if (heard.isBlank()) continue
    val busy = graph.agent.state.value.phase in BUSY
    if (busy && StopWords.matches(heard, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; hub.say(if (s.arabic) "أوقفت المهمة." else "Task stopped.", s); continue }
    val rest = WakeMatcher.match(heard, s.wakePhrase, s.assistantName, s.wakeSensitivity) ?: continue
    if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; continue }
+   WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
-    hub.say(if (s.arabic) "نعم؟" else "Yes?", s); delay(700)
+    hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); delay(900)
     capture().orEmpty()
    }.trim()
-   if (command.isBlank()) continue
+   WakeStatus.state.value = WakeStatus.Kind.LISTENING
+   if (command.isBlank()) { hub.say(if (s.arabic) "لم أسمع شيئاً، نادني متى شئت." else "I didn't catch that. Call me anytime.", s); continue }
+   if (rest.isNotBlank()) hub.say(if (s.arabic) "حاضر." else "On it.", s)
    handle(command, s)
   }
  }
@@ -144,6 +149,7 @@ class WakeService : Service() {
 
  override fun onDestroy() {
   _running.value = false
+  if (WakeStatus.state.value == WakeStatus.Kind.LISTENING || WakeStatus.state.value == WakeStatus.Kind.HEARD) WakeStatus.state.value = WakeStatus.Kind.OFF
   runCatching { unregisterReceiver(receiver) }
   scope.cancel()
   super.onDestroy()
@@ -169,4 +175,10 @@ class WakeService : Service() {
    }
   }
  }
+}
+
+/** حالة عبارة التنبيه كما يراها المستخدم، مع سبب التوقف إن توقفت. */
+object WakeStatus {
+ enum class Kind { OFF, LISTENING, HEARD, NO_MIC, NO_MODEL, FAILED }
+ val state = kotlinx.coroutines.flow.MutableStateFlow(Kind.OFF)
 }
