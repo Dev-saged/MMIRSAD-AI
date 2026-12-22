@@ -1,11 +1,18 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-22, 1.12)
-- Published: 1.8.0 (Presence UI + atlas), 1.9.0 shift, 1.9.1 text colour fix, 1.9.2 black box, 1.10.0 survival, 1.11.0 account safety, 1.12.0 wake phonetic + teach name + local speed test.
-- Plan source: council deliberation 2026-12-22 → order 1.9.2 black box → 1.10 survive → 1.11 protect account → 1.12 hear → 1.13 one brain only after device measurement.
-- Not verified on a real phone: everything since 1.7. Sajed must run a short shift and send the diagnostic report (it now includes shift journal, localBench, wakeHeard).
-- Wake evidence: Whisper tiny/base mis-transcribe «مرصاد»; English KWS 2/15; MFCC+DTW no separation; skeleton matcher 14/44 on real transcripts (synthetic Kareem voice).
-- CI: test → lintRelease → assembleRelease → sign → E2E API 29/34 → publish. Never push while a release run publishes (cancel-in-progress). `dependencies` job always fails.
+## State (2026-12-23, 1.14.1)
+- Published: 1.13.0 (resumable foreground downloads for models + updates, settings «التطبيق» card with update check, models maintenance), 1.14.0 (Arabic-only voice, draw-phase animations, PrimaryButton, compatibility shots, new README, compose-ui-motion gate), 1.14.1 (tile wrap at large font, voice copy).
+- Sajed added the `compose-ui-motion` skill, `tools/ui_audit.py` and a UI quality gate + token rules in CLAUDE.md (2026-12-22). Follow them: audit first, motion kit in `core-ui/.../ui/motion` (pristine files), gate per screen.
+- Audit after 1.14: flat 1 (arena, intentionally), colors 0, emoji 0, fixed heights 8 (decorative), spinners 11 (action/progress only).
+- Compatibility shots: release assets `shot-<home|settings|voice|models|shift>-<100|130|200>.png`; reviewed by eye for 1.14 (fixed settings tiles).
+- Not verified on a real phone: download resume across real network loss, update worker install path, Kareem auto-download, all UI since 1.7.
+
+## Added in 1.13–1.14
+- `core-models/Resume.kt` `ResumePlan` (+ `ResumeTest`), `ModelDownloadWorker` rewrite, `DownloadLeftovers`, `ModelStore.verify/repair`, models module manifest (dataSync).
+- `app/UpdateWorker.kt` `UpdateDownloadWorker`, `Updater.observe/pause/download`, `UpdatePolicy.apkUrl`.
+- `Voice.kt` chain without device TTS (`Speaker` removed), `VoiceHub.ensureArabicVoice/voicePending`.
+- `Presence.kt` draw-phase reads, `CappedFont`, `PrimaryButton`; `MirsadMotion.kt` (`ProvideStagger`, `entrance`, `smoothSize`); `ShotsActivity` + `tools/e2e.sh` shots.
+- README: `docs/media/banner.svg` (Alexandria text as paths), `docs/media/icons/*.svg` from Icons.kt.
 
 ## Added in 1.9.2–1.12
 - Black box: `ShiftJournal` (`Shift.kt`), `ShiftController.log/shot/alert/report`, journal card + export in `ShiftScreen`.
@@ -36,4 +43,4 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Read Sajed's diagnostic report from a real shift. Then 1.13 «عقل واحد»: Gemma 4 with audio/image input as preferred local brain only if `LocalBench` shows ≥ 1.5 words/s and memory fits; keep Whisper + OCR as fallback. Deferred: AI product images, Google Play flavor, Instinct reading sajed-brain sessions.
+- Sajed tests 1.14.1 on his phone (download with network cut, «حدّث نماذجي», «افحص التحديث», Kareem) and sends the diagnostic report. Then 1.15: shared-element card→detail (gate item 4), animated KPI numbers, Gemma 4 one brain if LocalBench allows.
