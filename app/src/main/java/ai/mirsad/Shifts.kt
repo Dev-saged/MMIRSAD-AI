@@ -4,6 +4,7 @@ import ai.mirsad.agent.Achievement
 import ai.mirsad.agent.ApprovalBox
 import ai.mirsad.agent.JournalEntry
 import ai.mirsad.agent.ShiftJournal
+import ai.mirsad.agent.ShiftGuard
 import ai.mirsad.agent.Ledger
 import ai.mirsad.agent.PendingApproval
 import ai.mirsad.agent.ShiftLibrary
@@ -17,6 +18,7 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,7 @@ data class ShiftUi(
  val approvals: List<PendingApproval> = emptyList(),
  val issue: String? = null,
  val journal: List<JournalEntry> = emptyList(),
+ val guard: String? = null,
 )
 
 /**
@@ -59,6 +62,8 @@ class ShiftController(private val app: android.app.Application, private val grap
  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
  private val planKey = stringPreferencesKey("plan")
  private val armedKey = booleanPreferencesKey("armed")
+ private val indexKey = intPreferencesKey("index")
+ private var held = ShiftGuard.Reason.NONE
  private val ledgerFile = File(app.filesDir, "ledger.json")
  private val ledgerCodec = ListSerializer(Achievement.serializer())
  val ledger = Ledger()
@@ -85,7 +90,10 @@ class ShiftController(private val app: android.app.Application, private val grap
   val p = app.shiftStore.data.first()
   val plan = p[planKey]?.let { runCatching { json.decodeFromString(ShiftPlan.serializer(), it) }.getOrNull() } ?: defaultPlan()
   _ui.value = _ui.value.copy(plan = plan, armed = p[armedKey] == true, today = today(), journal = journal.since(startOfToday()))
-  if (p[armedKey] == true) { log(JournalEntry.RESUME, "عادت الوردية للعمل بعد إعادة تشغيل التطبيق"); loop() }
+  if (p[armedKey] == true) {
+   log(JournalEntry.RESUME, "عادت الوردية للعمل بعد إعادة تشغيل التطبيق، من المهمة ${(p[indexKey] ?: 0) + 1}")
+   service(true); loop(p[indexKey] ?: 0)
+  }
  }
 
  fun save(plan: ShiftPlan) = graph.scope.launch {
@@ -98,16 +106,44 @@ class ShiftController(private val app: android.app.Application, private val grap
   _ui.value = _ui.value.copy(armed = on, paused = false)
   paused = false
   log(if (on) JournalEntry.ARMED else JournalEntry.DISARMED, if (on) "فُعّلت الوردية" else "أُنهيت الوردية")
-  if (on) loop() else { job?.cancel(); job = null; graph.templates.stop(); release(); _ui.value = _ui.value.copy(active = false, task = null, now = null) }
+  if (on) { service(true); loop(0) } else { service(false); job?.cancel(); job = null; graph.templates.stop(); release(); _ui.value = _ui.value.copy(active = false, task = null, now = null) }
  }
 
  private fun startOfToday() = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
  private fun today() = ledger.since(startOfToday())
 
- private fun loop() {
+ private fun service(on: Boolean) {
+  if (!on) { ShiftService.stop(app); return }
+  if (!ShiftService.start(app)) log(JournalEntry.GUARD, "لم يسمح النظام بتشغيل إشعار الوردية الدائم؛ افتح التطبيق مرة ليعمل، وأعطه استثناء البطارية")
+ }
+
+ /** حالة البطارية والحرارة الآن من النظام نفسه. */
+ private fun battery(): Triple<Int, Boolean, Float> {
+  val i = app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+  val level = i?.let { val l = it.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val sc = it.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100); if (l < 0) -1 else l * 100 / sc.coerceAtLeast(1) } ?: -1
+  val plugged = (i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+  val temp = (i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+  return Triple(level, plugged, temp)
+ }
+
+ /** يعيد true إن كان على الوردية أن تنتظر الآن لأجل الجهاز. */
+ private suspend fun guarded(): Boolean {
+  val (level, charging, temp) = battery()
+  val r = ShiftGuard.check(level, charging, temp, held)
+  if (r != held) {
+   val ar = graph.settings.settings.first().arabic
+   val text = ShiftGuard.explain(r, level, temp, ar)
+   if (r == ShiftGuard.Reason.NONE) log(JournalEntry.RESUME, text) else { graph.templates.stop(); log(JournalEntry.GUARD, text); alert(text) }
+   held = r
+   _ui.value = _ui.value.copy(guard = if (r == ShiftGuard.Reason.NONE) null else text)
+  }
+  return r != ShiftGuard.Reason.NONE
+ }
+
+ private fun loop(from: Int) {
   if (job?.isActive == true) return
   job = graph.scope.launch {
-   var index = 0
+   var index = from
    while (true) {
     try {
     val plan = _ui.value.plan
@@ -120,12 +156,14 @@ class ShiftController(private val app: android.app.Application, private val grap
      _ui.value = _ui.value.copy(active = next != null, task = null, now = null, approvals = box.all())
      delay(if (paused) 5_000 else 30_000); continue
     }
+    if (guarded()) { release(); delay(60_000); continue }
     awake(plan.minutesLeft(now))
     val (i, task) = next
     val tpl = template(task.templateId)
     if (tpl == null) { index = i + 1; delay(1_000); continue }
     runTask(plan, task, tpl)
     index = i + 1
+    app.shiftStore.edit { it[indexKey] = index }
     delay(3_000)
     } catch (e: kotlinx.coroutines.CancellationException) { throw e
     } catch (e: Throwable) {

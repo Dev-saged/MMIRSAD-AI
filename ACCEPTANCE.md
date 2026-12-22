@@ -1,4 +1,4 @@
-# MIRSAD AI 1.9.2 — تقرير القبول
+# MIRSAD AI 1.10.0 — تقرير القبول
 
 القاعدة: PASS فقط مع CI أخضر واختبار يغطي البند. PARTIAL حين يوجد التنفيذ مع حدود أو دون اختبار حي. NOT IMPLEMENTED حين لا يوجد. BLOCKED حين يتوقف على شيء خارج المستودع.
 
@@ -72,3 +72,4 @@
 | Dim and keep screen on for the whole shift | PARTIAL | screen dim wake lock; on-device check pending |
 | AI-generated product images and publishing | NOT IMPLEMENTED | needs a design provider |
 | Shift black box (journal, stop reasons, screenshots, alerts, export) | PARTIAL | `ShiftJournal` + `ShiftJournalTest`; on-device check pending |
+| Shift survival (foreground service, resume from index, battery/heat guard, readiness) | PARTIAL | `ShiftGuard` + `ShiftGuardTest`; real-phone kill/heat check pending |

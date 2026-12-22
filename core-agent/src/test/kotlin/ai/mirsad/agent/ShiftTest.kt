@@ -89,3 +89,22 @@ class ShiftJournalTest {
   assertEquals("t3 TASK رسائل\nt4 DONE رسائل: أرسل 3 ردود", r)
  }
 }
+
+class ShiftGuardTest {
+ @Test fun batteryWithHysteresis() {
+  val n = ShiftGuard.Reason.NONE; val b = ShiftGuard.Reason.BATTERY
+  assertEquals(b, ShiftGuard.check(19, false, 30f, n))
+  assertEquals(n, ShiftGuard.check(19, true, 30f, n))
+  assertEquals(b, ShiftGuard.check(22, false, 30f, b))
+  assertEquals(n, ShiftGuard.check(25, false, 30f, b))
+  assertEquals(n, ShiftGuard.check(22, false, 30f, n))
+ }
+
+ @Test fun heatWithHysteresis() {
+  val n = ShiftGuard.Reason.NONE; val h = ShiftGuard.Reason.HEAT
+  assertEquals(h, ShiftGuard.check(80, true, 43f, n))
+  assertEquals(h, ShiftGuard.check(80, true, 41f, h))
+  assertEquals(n, ShiftGuard.check(80, true, 39f, h))
+  assertEquals(n, ShiftGuard.check(80, true, 41f, n))
+ }
+}

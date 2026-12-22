@@ -190,3 +190,25 @@ class ShiftJournal(private val max: Int = 600) {
  /** نص التقرير: سطر لكل حدث بوقته المحلي. */
  fun render(since: Long, time: (Long) -> String): String = since(since).joinToString("\n") { e -> "${time(e.at)} ${e.kind} ${e.text}" + (e.shot?.let { " [shot]" } ?: "") }
 }
+
+/** حارس الجهاز: يوقف الوردية مؤقتاً عند انخفاض البطارية أو ارتفاع الحرارة ويكملها حين تتحسن، بهامش يمنع التذبذب. */
+object ShiftGuard {
+ const val LOW = 20; const val RESUME_LEVEL = 25
+ const val HOT = 43f; const val COOL = 39f
+
+ enum class Reason { NONE, BATTERY, HEAT }
+
+ fun check(level: Int, charging: Boolean, tempC: Float, held: Reason): Reason = when {
+  tempC >= HOT -> Reason.HEAT
+  held == Reason.HEAT && tempC > COOL -> Reason.HEAT
+  !charging && level in 0 until LOW -> Reason.BATTERY
+  held == Reason.BATTERY && !charging && level in 0 until RESUME_LEVEL -> Reason.BATTERY
+  else -> Reason.NONE
+ }
+
+ fun explain(r: Reason, level: Int, tempC: Float, ar: Boolean): String = when (r) {
+  Reason.BATTERY -> if (ar) "توقفت مؤقتاً: البطارية $level% وليست على الشاحن. أكمل عند الشحن أو حين تصل $RESUME_LEVEL%." else "Paused: battery at $level% and not charging. Resuming when charging or at $RESUME_LEVEL%."
+  Reason.HEAT -> if (ar) "توقفت مؤقتاً: حرارة الهاتف ${tempC.toInt()}°. أكمل حين يبرد." else "Paused: phone at ${tempC.toInt()}°. Resuming when it cools down."
+  Reason.NONE -> if (ar) "تحسنت حالة الهاتف، مكمّل." else "Phone is fine again, carrying on."
+ }
+}

@@ -39,7 +39,12 @@ data class ShiftView(
  val issue: String?,
  val library: List<ShiftLibrary.Entry>,
  val journal: List<ai.mirsad.agent.JournalEntry> = emptyList(),
+ val guard: String? = null,
+ val readiness: List<ReadyItem> = emptyList(),
 )
+
+/** شرط لتصمد الوردية؛ ok = null يعني أن النظام لا يخبرنا وعلى صاحبه التحقق. */
+class ReadyItem(val label: String, val why: String, val ok: Boolean?, val fix: () -> Unit)
 
 class ShiftActions(
  val back: () -> Unit,
@@ -92,7 +97,23 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
      TextButton(onClick = a.report) { Icon(MirsadIcons.Speaker, null); Spacer(Modifier.width(6.dp)); Text(t("شو أنجزت؟", "What's done?")) }
      if (v.armed) TextButton(onClick = { a.pause(!v.paused) }) { Text(if (v.paused) t("كمّل", "Resume") else t("توقف مؤقتاً", "Pause")) }
     }
+    v.guard?.let { Text(it, color = BrandConfig.Orchid, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
     v.issue?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+   }
+  }
+
+  val missing = v.readiness.filter { it.ok != true }
+  if (missing.isNotEmpty()) item {
+   SectionCard(t("ليصمد ساعات", "To last for hours"), MirsadIcons.Bolt) {
+    missing.forEach { r ->
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+       Text(r.label, style = MaterialTheme.typography.titleSmall)
+       Text(r.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      TextButton(onClick = r.fix) { Text(if (r.ok == null) t("تحقق", "Check") else t("فعّل", "Enable")) }
+     }
+    }
    }
   }
 
