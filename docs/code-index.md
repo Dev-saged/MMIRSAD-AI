@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 206 ملفاً · 16395 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Runtime.kt 331 · Mission.kt 324 · Shifts.kt 316 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250
+> 206 ملفاً · 16511 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 378 · Shifts.kt 358 · Mission.kt 346 · Runtime.kt 331 · AndroidPorts.kt 278 · Agent.kt 257 · Home.kt 250
 
 ### ./
-- ACCEPTANCE.md (76)
+- ACCEPTANCE.md (77)
 - CHANGELOG.md (39)
 - CLAUDE.md (27)
 - README.md (50)
@@ -45,11 +45,11 @@
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
 - Root.kt (226): Tab, MirsadRoot
 - Routes.kt (167): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
-- ShiftRoute.kt (88): ShiftRoute, ShiftReadiness
+- ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
-- Shifts.kt (316): ShiftUi, ShiftController
+- Shifts.kt (358): ShiftUi, ShiftController
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
-- Templates.kt (186): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
+- Templates.kt (189): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
 - UpdateCard.kt (77): UpdateCard
 - Updates.kt (221): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
@@ -98,19 +98,19 @@
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Gate.kt (73): GateContext, GateDecision, SecurityGate
-- Mission.kt (324): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +2
+- Mission.kt (346): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +3
 - MissionPrompt.kt (76): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
 - Runtime.kt (331): AgentPhase, StepReport, AgentState, Settle, ScreenPort, ActionPort, ApprovalPort +3
-- Shift.kt (215): TaskCategory, TaskPermissions, ShiftTask, ShiftPlan, Achievement, Ledger, PendingApproval +6
+- Shift.kt (230): TaskCategory, TaskPermissions, ShiftTask, ShiftPlan, Achievement, Ledger, PendingApproval +8
 - Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - AtlasTest.kt (69): AtlasTest
 - DecisionTest.kt (29): DecisionTest
-- MissionTest.kt (98): MissionTest
+- MissionTest.kt (107): MissionTest
 - RuntimeTest.kt (162): RuntimeTest
-- ShiftTest.kt (111): ShiftTest, ShiftJournalTest, ShiftGuardTest
+- ShiftTest.kt (132): ShiftTest, ShiftJournalTest, ShiftGuardTest, AccountSafetyTest
 - StagesTest.kt (69): StagesTest
 ### core-ai/
 - build.gradle.kts (12)
@@ -264,7 +264,7 @@
 - build.gradle.kts (13)
 ### feature-mission/src/main/kotlin/ai/mirsad/feature/mission/
 - MissionScreen.kt (179): AppChoice, MissionActions, MissionScreen
-- ShiftScreen.kt (241): ShiftView, ReadyItem, ShiftActions, ShiftScreen
+- ShiftScreen.kt (243): ShiftView, ReadyItem, ShiftActions, ShiftScreen
 - Templates.kt (172): StageView, StageRunCard, appLabel, TemplateActions, TemplateStudio
 ### feature-models/
 - build.gradle.kts (14)
