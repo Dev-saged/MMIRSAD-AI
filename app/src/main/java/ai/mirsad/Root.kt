@@ -25,6 +25,7 @@ import ai.mirsad.ui.MirsadIcons
 import ai.mirsad.ui.MirsadTheme
 import ai.mirsad.ui.SectionCard
 import ai.mirsad.ui.t
+import ai.mirsad.ui.motion.ProvideStagger
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -108,7 +109,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
     if (reduce) fadeIn(tween(90)) togetherWith fadeOut(tween(90))
     else (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(120))
    }, label = "tabs") { current ->
-    tabs.SaveableStateProvider(current.name) { ai.mirsad.ui.motion.ProvideStagger(current) {
+    tabs.SaveableStateProvider(current.name) { ProvideStagger(current) {
      when (current) {
       Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
