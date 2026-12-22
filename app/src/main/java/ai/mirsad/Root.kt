@@ -10,6 +10,8 @@ import ai.mirsad.feature.settings.SettingsPage
 import ai.mirsad.feature.settings.SettingsScreen
 import ai.mirsad.feature.settings.SettingsSubPage
 import ai.mirsad.ui.LocalMirsad
+import ai.mirsad.ui.DockItem
+import ai.mirsad.ui.GlassDock
 import ai.mirsad.ui.NavHost
 import ai.mirsad.ui.NavStack
 import ai.mirsad.ui.rememberNavStack
@@ -88,11 +90,11 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  Scaffold(
   containerColor = androidx.compose.ui.graphics.Color.Transparent,
   bottomBar = {
-   ai.mirsad.ui.GlassDock(listOf(
-    ai.mirsad.ui.DockItem(MirsadIcons.Home, t("الرئيسية", "Home"), tab == Tab.HOME) { select(Tab.HOME) },
-    ai.mirsad.ui.DockItem(MirsadIcons.Tasks, t("المهام", "Tasks"), tab == Tab.TASKS) { select(Tab.TASKS) },
-    ai.mirsad.ui.DockItem(MirsadIcons.Chip, t("العقل", "Brain"), tab == Tab.AI) { select(Tab.AI) },
-    ai.mirsad.ui.DockItem(MirsadIcons.Settings, t("الإعدادات", "Settings"), tab == Tab.SETTINGS) { select(Tab.SETTINGS) },
+   GlassDock(listOf(
+    DockItem(MirsadIcons.Home, t("الرئيسية", "Home"), tab == Tab.HOME) { select(Tab.HOME) },
+    DockItem(MirsadIcons.Tasks, t("المهام", "Tasks"), tab == Tab.TASKS) { select(Tab.TASKS) },
+    DockItem(MirsadIcons.Chip, t("العقل", "Brain"), tab == Tab.AI) { select(Tab.AI) },
+    DockItem(MirsadIcons.Settings, t("الإعدادات", "Settings"), tab == Tab.SETTINGS) { select(Tab.SETTINGS) },
    ), Modifier.navigationBarsPadding())
   },
  ) { pad ->
