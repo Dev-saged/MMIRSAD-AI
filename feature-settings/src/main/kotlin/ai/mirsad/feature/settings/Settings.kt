@@ -144,7 +144,7 @@ fun SettingsScreen(
        Spacer(Modifier.width(8.dp)); Text(t("افحص التحديث", "Check for update"))
       }
      }
-     NavRow(t("النماذج والمساحة", "Models and storage"), storageLine.ifBlank { null }, MirsadIcons.Brain, Tone.INFO, onClick = onModels)
+     NavRow(t("النماذج والمساحة", "Models and storage"), storageLine.ifBlank { null }, MirsadIcons.Chip, Tone.INFO, onClick = onModels)
     }
    }
    item {
