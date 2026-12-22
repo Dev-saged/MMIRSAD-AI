@@ -148,14 +148,18 @@ object DiagnosticReport {
    m.log.takeLast(40).forEach { appendLine("- $it") }
   }
   appendLine()
+  appendLine("## Shift")
+  appendLine(runCatching { graph.shifts.report() }.getOrDefault("(unavailable)"))
+  appendLine()
   appendLine("## Security log")
   runCatching { graph.security.recent(60).first() }.getOrDefault(emptyList()).forEach { e -> appendLine("${time(e.at)} ${e.kind}: ${e.detail}") }
  }.take(90_000)
 
- suspend fun share(ctx: Context, graph: AppGraph, s: AppSettings) {
-  val text = build(ctx, graph, s)
+ suspend fun share(ctx: Context, graph: AppGraph, s: AppSettings) = shareText(ctx, "MIRSAD AI diagnostic report", build(ctx, graph, s))
+
+ fun shareText(ctx: Context, subject: String, text: String) {
   val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-   .putExtra(android.content.Intent.EXTRA_SUBJECT, "MIRSAD AI diagnostic report")
+   .putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
    .putExtra(android.content.Intent.EXTRA_TEXT, text)
   ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
  }

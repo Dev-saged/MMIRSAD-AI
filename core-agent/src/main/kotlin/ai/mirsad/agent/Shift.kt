@@ -166,3 +166,27 @@ object ShiftLibrary {
 
  fun find(id: String): Entry? = all.firstOrNull { it.template.id == id }
 }
+
+/** حدث في الصندوق الأسود للوردية. */
+@Serializable
+data class JournalEntry(val at: Long, val kind: String, val text: String, val shot: String? = null) {
+ companion object {
+  const val ARMED = "ARMED"; const val DISARMED = "DISARMED"; const val WINDOW = "WINDOW"; const val TASK = "TASK"; const val DONE = "DONE"
+  const val FAILED = "FAILED"; const val PAY = "PAY"; const val PAUSE = "PAUSE"; const val RESUME = "RESUME"; const val CRASH = "CRASH"; const val GUARD = "GUARD"
+ }
+}
+
+/** الصندوق الأسود: كل ما حدث في الوردية بوقته وسببه، ليُعرف لماذا توقف دون تخمين. */
+class ShiftJournal(private val max: Int = 600) {
+ private val items = ArrayList<JournalEntry>()
+ @Synchronized fun add(e: JournalEntry) { items += e.copy(text = TextSafety.clean(e.text, 400)); while (items.size > max) items.removeAt(0) }
+ @Synchronized fun all() = items.toList()
+ @Synchronized fun since(at: Long) = items.filter { it.at >= at }
+ @Synchronized fun restore(list: List<JournalEntry>) { items.clear(); items += list.takeLast(max) }
+
+ /** آخر توقف غير طبيعي بعد آخر بدء مهمة، إن وُجد. */
+ fun lastProblem(): JournalEntry? = all().lastOrNull { it.kind == JournalEntry.FAILED || it.kind == JournalEntry.CRASH || it.kind == JournalEntry.GUARD }
+
+ /** نص التقرير: سطر لكل حدث بوقته المحلي. */
+ fun render(since: Long, time: (Long) -> String): String = since(since).joinToString("\n") { e -> "${time(e.at)} ${e.kind} ${e.text}" + (e.shot?.let { " [shot]" } ?: "") }
+}

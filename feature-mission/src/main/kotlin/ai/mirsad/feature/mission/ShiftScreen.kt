@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -36,6 +38,7 @@ data class ShiftView(
  val approvals: List<PendingApproval>,
  val issue: String?,
  val library: List<ShiftLibrary.Entry>,
+ val journal: List<ai.mirsad.agent.JournalEntry> = emptyList(),
 )
 
 class ShiftActions(
@@ -45,6 +48,7 @@ class ShiftActions(
  val pause: (Boolean) -> Unit,
  val report: () -> Unit,
  val respond: (Long, Boolean) -> Unit,
+ val export: () -> Unit = {},
 )
 
 private fun step(v: String, by: Int): String {
@@ -139,6 +143,16 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
   }
 
   item {
+   SectionCard(t("الصندوق الأسود", "Black box"), MirsadIcons.History) {
+    Text(t("كل ما حدث اليوم بوقته وسببه، ولقطة للشاشة عند كل توقف. يبقى على هاتفك.", "Everything that happened today with its time and reason, and a screen capture at every stop. Stays on your phone."),
+     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (v.journal.isEmpty()) Text(t("لا أحداث بعد.", "No events yet."), style = MaterialTheme.typography.bodySmall)
+    v.journal.takeLast(30).reversed().forEach { e -> JournalRow(e) }
+    OutlinedButton(onClick = a.export, modifier = Modifier.fillMaxWidth()) { Icon(MirsadIcons.Forward, null); Spacer(Modifier.width(8.dp)); Text(t("صدّر تقرير الوردية", "Export shift report")) }
+   }
+  }
+
+  item {
    SectionCard(t("إنجازات اليوم", "Today's work"), MirsadIcons.Check) {
     if (v.today.isEmpty()) Text(t("لا شيء بعد. كل ما ينجزه فعلاً يظهر هنا بأرقامه.", "Nothing yet. Everything it actually does shows up here with its numbers."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     v.today.takeLast(20).reversed().forEach { x ->
@@ -184,6 +198,22 @@ private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onToggle: (Boolean
       label = { Text(when (k) { "offer" -> t("المنتجات والأسعار والتوصيل", "Products, prices and delivery"); "user" -> t("اسم حسابك على GitHub", "Your GitHub username"); else -> t("ملاحظات لأسلوب الرد", "Notes for the replies") }) })
     }
    }
+  }
+ }
+}
+
+@Composable
+private fun JournalRow(e: ai.mirsad.agent.JournalEntry) {
+ val bad = e.kind == ai.mirsad.agent.JournalEntry.FAILED || e.kind == ai.mirsad.agent.JournalEntry.CRASH || e.kind == ai.mirsad.agent.JournalEntry.GUARD
+ Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+   Text(ltr(clock(e.at)), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+   Text(e.text, style = MaterialTheme.typography.bodyMedium, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+  }
+  val path = e.shot
+  if (path != null) {
+   val img = remember(path) { runCatching { android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+   if (img != null) androidx.compose.foundation.Image(img, t("لقطة الشاشة عند التوقف", "Screen at the stop"), Modifier.fillMaxWidth(0.55f).clip(MaterialTheme.shapes.medium))
   }
  }
 }

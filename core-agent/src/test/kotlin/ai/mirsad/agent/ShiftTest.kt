@@ -75,3 +75,17 @@ class ShiftTest {
   assertNotNull(ShiftLibrary.find("shift.ig.stories"))
  }
 }
+
+class ShiftJournalTest {
+ @Test fun keepsOrderCapAndLastProblem() {
+  val j = ShiftJournal(max = 3)
+  j.add(JournalEntry(1, JournalEntry.TASK, "قصص"))
+  j.add(JournalEntry(2, JournalEntry.FAILED, "طلب تحقق"))
+  j.add(JournalEntry(3, JournalEntry.TASK, "رسائل"))
+  j.add(JournalEntry(4, JournalEntry.DONE, "رسائل: أرسل 3 ردود"))
+  assertEquals(3, j.all().size)
+  assertEquals("طلب تحقق", j.lastProblem()?.text)
+  val r = j.render(3) { "t$it" }
+  assertEquals("t3 TASK رسائل\nt4 DONE رسائل: أرسل 3 ردود", r)
+ }
+}

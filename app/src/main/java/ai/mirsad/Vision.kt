@@ -33,7 +33,7 @@ class VisionReader(private val ctx: Context) {
  fun installed(): Boolean = model?.files?.all { f -> ModelFiles.file(ctx, "tessdata", f.name).let { it.exists() && it.length() == f.size } } == true
  fun available() = installed() && (Build.VERSION.SDK_INT >= 30 || ProjectionHub.active.value)
 
- private suspend fun screenshot(): Bitmap? {
+ internal suspend fun screenshot(): Bitmap? {
   if (Build.VERSION.SDK_INT < 30) return ProjectionHub.capture()
   val svc = AccessibilityHub.service.value ?: return null
   return withTimeoutOrNull(3000) {

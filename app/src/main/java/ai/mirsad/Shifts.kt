@@ -2,6 +2,8 @@ package ai.mirsad
 
 import ai.mirsad.agent.Achievement
 import ai.mirsad.agent.ApprovalBox
+import ai.mirsad.agent.JournalEntry
+import ai.mirsad.agent.ShiftJournal
 import ai.mirsad.agent.Ledger
 import ai.mirsad.agent.PendingApproval
 import ai.mirsad.agent.ShiftLibrary
@@ -46,6 +48,7 @@ data class ShiftUi(
  val today: List<Achievement> = emptyList(),
  val approvals: List<PendingApproval> = emptyList(),
  val issue: String? = null,
+ val journal: List<JournalEntry> = emptyList(),
 )
 
 /**
@@ -60,6 +63,11 @@ class ShiftController(private val app: android.app.Application, private val grap
  private val ledgerCodec = ListSerializer(Achievement.serializer())
  val ledger = Ledger()
  val box = ApprovalBox()
+ val journal = ShiftJournal()
+ private val journalFile = File(app.filesDir, "shift-journal.json")
+ private val journalCodec = ListSerializer(JournalEntry.serializer())
+ private val shots = File(app.filesDir, "shift-shots").apply { mkdirs() }
+ private var inWindow = false
  private val _ui = MutableStateFlow(ShiftUi(defaultPlan()))
  val ui: StateFlow<ShiftUi> = _ui
  private var job: Job? = null
@@ -73,10 +81,11 @@ class ShiftController(private val app: android.app.Application, private val grap
 
  fun restore() = graph.scope.launch {
   runCatching { if (ledgerFile.exists()) ledger.restore(json.decodeFromString(ledgerCodec, ledgerFile.readText())) }
+  runCatching { if (journalFile.exists()) journal.restore(json.decodeFromString(journalCodec, journalFile.readText())) }
   val p = app.shiftStore.data.first()
   val plan = p[planKey]?.let { runCatching { json.decodeFromString(ShiftPlan.serializer(), it) }.getOrNull() } ?: defaultPlan()
-  _ui.value = _ui.value.copy(plan = plan, armed = p[armedKey] == true, today = today())
-  if (p[armedKey] == true) loop()
+  _ui.value = _ui.value.copy(plan = plan, armed = p[armedKey] == true, today = today(), journal = journal.since(startOfToday()))
+  if (p[armedKey] == true) { log(JournalEntry.RESUME, "عادت الوردية للعمل بعد إعادة تشغيل التطبيق"); loop() }
  }
 
  fun save(plan: ShiftPlan) = graph.scope.launch {
@@ -88,6 +97,7 @@ class ShiftController(private val app: android.app.Application, private val grap
   app.shiftStore.edit { it[armedKey] = on }
   _ui.value = _ui.value.copy(armed = on, paused = false)
   paused = false
+  log(if (on) JournalEntry.ARMED else JournalEntry.DISARMED, if (on) "فُعّلت الوردية" else "أُنهيت الوردية")
   if (on) loop() else { job?.cancel(); job = null; graph.templates.stop(); release(); _ui.value = _ui.value.copy(active = false, task = null, now = null) }
  }
 
@@ -99,9 +109,12 @@ class ShiftController(private val app: android.app.Application, private val grap
   job = graph.scope.launch {
    var index = 0
    while (true) {
+    try {
     val plan = _ui.value.plan
     val now = LocalDateTime.now()
     val next = plan.next(index, now)
+    val open = plan.activeAt(now)
+    if (open != inWindow) { inWindow = open; log(JournalEntry.WINDOW, if (open) "بدأت ساعات الوردية" else "انتهت ساعات الوردية") }
     if (next == null || paused) {
      if (next == null) release()
      _ui.value = _ui.value.copy(active = next != null, task = null, now = null, approvals = box.all())
@@ -114,6 +127,15 @@ class ShiftController(private val app: android.app.Application, private val grap
     runTask(plan, task, tpl)
     index = i + 1
     delay(3_000)
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e
+    } catch (e: Throwable) {
+     // خطأ غير متوقع لا يُنهي الوردية: يُسجَّل ويُبلَّغ ثم تكمل بعد قليل
+     val why = "خطأ غير متوقع: " + (e.message ?: e.javaClass.simpleName).take(160)
+     log(JournalEntry.CRASH, why, shot())
+     alert(why)
+     index++
+     delay(10_000)
+    }
    }
   }
  }
@@ -123,6 +145,7 @@ class ShiftController(private val app: android.app.Application, private val grap
  private suspend fun runTask(plan: ShiftPlan, task: ShiftTask, tpl: TaskTemplate) {
   val ar = graph.settings.settings.first().arabic
   _ui.value = _ui.value.copy(active = true, task = tpl.name, now = null, issue = null)
+  log(JournalEntry.TASK, "بدأ «${tpl.name}» لمدة ${task.minutes} دقيقة")
   val limits = ShiftLimits(task.permissions.typing, task.permissions.send && plan.fullControl, task.permissions.maxSends, task.minutes) { step, what -> approvePay(step, what, ar) }
   val terminal = setOf(RunPhase.DONE, RunPhase.FAILED, RunPhase.STOPPED)
   withContext(Dispatchers.Main) { graph.templates.start(tpl, tpl.params + task.params.filterValues { it.isNotBlank() }, 0, limits) }
@@ -130,29 +153,88 @@ class ShiftController(private val app: android.app.Application, private val grap
   val end = withTimeoutOrNull(task.minutes * 60_000L + 60_000L) { graph.templates.run.first { it.phase in terminal && it.template?.id == tpl.id } }
    ?: run { graph.templates.stop(); graph.templates.run.value }
   watch.cancel()
-  record(task, tpl, end, ar)
+  val problem = record(task, tpl, end, ar)
+  if (problem != null) {
+   val why = "«${tpl.name}» توقف: " + problem
+   log(JournalEntry.FAILED, why, shot())
+   alert(why)
+  }
  }
 
- private fun record(task: ShiftTask, tpl: TaskTemplate, r: TemplateRun, ar: Boolean) {
+ /** يسجّل الإنجاز ويعيد سبب التوقف إن فشلت المهمة. */
+ private fun record(task: ShiftTask, tpl: TaskTemplate, r: TemplateRun, ar: Boolean): String? {
   val done = r.stages.count { it == StageStatus.DONE }
   val parts = buildList {
    if (r.sends > 0) add(if (ar) "أرسل ${r.sends} رداً" else "sent ${r.sends} replies")
    if (done > 0 && r.sends == 0) add(if (ar) "أنهى $done من ${r.stages.size} مراحل" else "finished $done of ${r.stages.size} stages")
    r.answer?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let { add(it.take(140)) }
   }
-  if (parts.isEmpty()) { _ui.value = _ui.value.copy(issue = r.failure?.lineSequence()?.firstOrNull()); return }
+  val failure = r.failure?.lineSequence()?.firstOrNull()?.takeIf { r.phase == RunPhase.FAILED }
+  if (parts.isEmpty()) {
+   _ui.value = _ui.value.copy(issue = failure)
+   if (failure == null) log(JournalEntry.DONE, "«${tpl.name}» انتهى دون إنجاز يُسجَّل")
+   return failure
+  }
   ledger.add(Achievement(System.currentTimeMillis(), task.category, tpl.name + ": " + parts.joinToString(if (ar) "، " else ", ")))
   runCatching { ledgerFile.writeText(json.encodeToString(ledgerCodec, ledger.all())) }
-  _ui.value = _ui.value.copy(today = today(), issue = if (r.phase == RunPhase.FAILED) r.failure?.lineSequence()?.firstOrNull() else null)
+  _ui.value = _ui.value.copy(today = today(), issue = failure)
+  log(JournalEntry.DONE, tpl.name + ": " + parts.joinToString("، "))
+  return failure
+ }
+
+ private fun log(kind: String, text: String, shot: String? = null) {
+  journal.add(JournalEntry(System.currentTimeMillis(), kind, text, shot))
+  runCatching { journalFile.writeText(json.encodeToString(journalCodec, journal.all())) }
+  _ui.value = _ui.value.copy(journal = journal.since(startOfToday()))
+ }
+
+ /** لقطة مصغرة للشاشة عند التوقف؛ تبقى على الهاتف وتُحفظ آخر 30 فقط. */
+ private suspend fun shot(): String? = runCatching {
+  val bmp = graph.vision.screenshot() ?: return null
+  val w = 540; val h = (bmp.height * w / bmp.width.toFloat()).toInt().coerceAtLeast(1)
+  val small = android.graphics.Bitmap.createScaledBitmap(bmp, w, h, true)
+  val f = File(shots, "shot-${System.currentTimeMillis()}.jpg")
+  f.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, it) }
+  shots.listFiles()?.sortedBy { it.name }?.dropLast(30)?.forEach { it.delete() }
+  f.absolutePath
+ }.getOrNull()
+
+ private fun alert(text: String) {
+  val nm = app.getSystemService(android.app.NotificationManager::class.java) ?: return
+  if (!nm.areNotificationsEnabled()) return
+  nm.createNotificationChannel(android.app.NotificationChannel("shift_alerts", "تنبيهات الوردية", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+  val open = android.app.PendingIntent.getActivity(app, 51, android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+  val n = android.app.Notification.Builder(app, "shift_alerts").setSmallIcon(R.drawable.ic_notification)
+   .setContentTitle("الوردية · " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()))
+   .setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(text))
+   .setContentIntent(open).setAutoCancel(true).build()
+  runCatching { nm.notify(52, n) }
+ }
+
+ /** تقرير الوردية لليوم: الأحداث بأسبابها ثم الإنجازات. */
+ fun report(): String = buildString {
+  val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+  appendLine("MIRSAD AI shift report — " + LocalDate.now())
+  val p = _ui.value.plan
+  appendLine("plan=${p.start}-${p.end} days=${p.days.sorted()} fullControl=${p.fullControl} tasks=${p.tasks.joinToString { it.templateId + ":" + it.minutes }}")
+  appendLine("armed=${_ui.value.armed} paused=${_ui.value.paused} shots=${journal.since(startOfToday()).count { it.shot != null }}")
+  appendLine()
+  appendLine("## Journal")
+  appendLine(journal.render(startOfToday()) { fmt.format(java.util.Date(it)) })
+  appendLine()
+  appendLine("## Ledger")
+  today().forEach { appendLine(fmt.format(java.util.Date(it.at)) + " " + it.category + " " + it.text) }
  }
 
  private suspend fun approvePay(step: ai.mirsad.tools.PlannedStep, what: String, ar: Boolean): Boolean {
   val id = box.open(what)
+  log(JournalEntry.PAY, "طلب موافقة دفع: $what")
   _ui.value = _ui.value.copy(approvals = box.all())
   runCatching { graph.voice.say(if (ar) "أحتاج موافقتك على دفع: $what. أنتظرك خمس دقائق." else "I need your approval to pay: $what. I'll wait five minutes.", graph.settings.settings.first()) }
   val ok = ApprovalCenter.ask(step, "payment", what, box.timeoutMs)
   box.resolve(id, ok)
   _ui.value = _ui.value.copy(approvals = box.all())
+  log(JournalEntry.PAY, if (ok) "وافقت على الدفع" else "أُلغي الدفع (لا موافقة خلال 5 دقائق أو رُفض) وأكملت الوردية")
   return ok
  }
 
@@ -163,13 +245,13 @@ class ShiftController(private val app: android.app.Application, private val grap
   return when (ShiftTalk.intent(text)) {
    ShiftTalk.Intent.THANKS -> ShiftTalk.thanksReply(ar, u.task)
    ShiftTalk.Intent.PROGRESS -> summary(ar)
-   ShiftTalk.Intent.PAUSE -> { paused = true; graph.templates.stop(); _ui.value = _ui.value.copy(paused = true); if (ar) "حاضر، توقفت مؤقتاً. قل «كمّل» حين تريد." else "Paused. Say “continue” when ready." }
-   ShiftTalk.Intent.RESUME -> { paused = false; _ui.value = _ui.value.copy(paused = false); if (ar) "مكمّل." else "Carrying on." }
+   ShiftTalk.Intent.PAUSE -> { log(JournalEntry.PAUSE, "إيقاف مؤقت بالصوت"); paused = true; graph.templates.stop(); _ui.value = _ui.value.copy(paused = true); if (ar) "حاضر، توقفت مؤقتاً. قل «كمّل» حين تريد." else "Paused. Say “continue” when ready." }
+   ShiftTalk.Intent.RESUME -> { log(JournalEntry.RESUME, "متابعة بالصوت"); paused = false; _ui.value = _ui.value.copy(paused = false); if (ar) "مكمّل." else "Carrying on." }
    ShiftTalk.Intent.NONE -> null
   }
  }
 
- fun setPaused(on: Boolean) { paused = on; if (on) graph.templates.stop(); _ui.value = _ui.value.copy(paused = on) }
+ fun setPaused(on: Boolean) { log(if (on) JournalEntry.PAUSE else JournalEntry.RESUME, if (on) "إيقاف مؤقت" else "متابعة"); paused = on; if (on) graph.templates.stop(); _ui.value = _ui.value.copy(paused = on) }
 
  /** ملخص اليوم بالصوت: من الدفتر وحده، فلا رقم إلا ما رآه أو فعله فعلاً. */
  suspend fun summary(ar: Boolean): String {
