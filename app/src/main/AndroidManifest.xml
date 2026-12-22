@@ -6,6 +6,7 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
  <queries>
  <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  <package android:name="com.whatsapp"/><package android:name="com.android.chrome"/><package android:name="com.google.android.youtube"/><package android:name="com.android.settings"/><package android:name="com.google.android.apps.maps"/><package android:name="com.google.android.calendar"/>
@@ -18,6 +19,7 @@
  <receiver android:name=".InstallReceiver" android:exported="false"/>
  <receiver android:name=".MissionStopReceiver" android:exported="false"/>
  <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone"/>
+  <service android:name=".ProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
  <activity android:name=".arena.TestArenaActivity" android:exported="false" android:label="Mirsad Arena" android:theme="@style/Theme.Mirsad" android:windowSoftInputMode="adjustResize"/>
  <receiver android:name=".StopReceiver" android:exported="false"/>
  </application>

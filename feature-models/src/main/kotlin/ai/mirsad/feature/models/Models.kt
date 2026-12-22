@@ -18,13 +18,14 @@ import androidx.compose.ui.unit.dp
 private fun gb(b: Long) = "%.2f GB".format(b / 1_073_741_824.0)
 private fun size(b: Long) = if (b >= 1_000_000_000) gb(b) else "%.0f MB".format(b / 1_048_576.0)
 
-enum class ModelGroup { LISTEN, SCREEN, PLAN }
+enum class ModelGroup { LISTEN, VOICE, SCREEN, PLAN }
 
-private fun groupOf(k: ModelKind) = when (k) { ModelKind.LLM -> ModelGroup.PLAN; ModelKind.OCR -> ModelGroup.SCREEN; else -> ModelGroup.LISTEN }
+private fun groupOf(k: ModelKind) = when (k) { ModelKind.LLM -> ModelGroup.PLAN; ModelKind.OCR -> ModelGroup.SCREEN; ModelKind.TTS -> ModelGroup.VOICE; else -> ModelGroup.LISTEN }
 
 /** اختيار تلقائي حسب ذاكرة الجهاز: سماع وقراءة شاشة دائماً، ومخطط محلي فقط حين تتسع الذاكرة. */
 fun recommendedFor(totalMb: Long): Set<String> = buildSet {
  add(if (totalMb >= 5500) "whisper-base-int8" else "whisper-tiny-int8")
+ add("piper-ar-kareem")
  add("tessdata")
  if (totalMb >= 11000) add("gemma-4-e4b") else if (totalMb >= 5500) add("gemma-4-e2b")
 }
@@ -32,6 +33,7 @@ fun recommendedFor(totalMb: Long): Set<String> = buildSet {
 @Composable
 private fun ModelGroup.title() = when (this) {
  ModelGroup.LISTEN -> t("السماع", "Listening")
+ ModelGroup.VOICE -> t("الصوت بلا إنترنت", "Offline voice")
  ModelGroup.SCREEN -> t("قراءة الشاشة بالصورة", "Reading the screen image")
  ModelGroup.PLAN -> t("التخطيط المحلي (اختياري)", "On-device planning (optional)")
 }
@@ -39,12 +41,14 @@ private fun ModelGroup.title() = when (this) {
 @Composable
 private fun ModelGroup.why() = when (this) {
  ModelGroup.LISTEN -> t("يحوّل صوتك إلى أمر دون إنترنت، ويشغّل عبارة التنبيه. تحتاج واحداً فقط.", "Turns your voice into a command offline and powers the wake phrase. You need only one.")
+ ModelGroup.VOICE -> t("صوت عربي بشري يعمل بلا إنترنت، يُستخدم حين لا يتوفر الصوت السحابي بدل صوت الجهاز الآلي.", "A natural Arabic voice that works offline, used instead of the robotic device voice when the cloud voice isn't available.")
  ModelGroup.SCREEN -> t("يقرأ النص من صورة الشاشة حين لا تكشف التطبيقات عناصرها.", "Reads text from the screen image when apps hide their elements.")
  ModelGroup.PLAN -> t("يفهم الأوامر البسيطة بلا إنترنت. المهام الطويلة تحتاج مزوداً سحابياً.", "Understands simple commands offline. Long tasks need a cloud provider.")
 }
 
 @Composable
 private fun arabicTitle(id: String, fallback: String) = when (id) {
+ "piper-ar-kareem" -> t("صوت عربي محلي · كريم", "Local Arabic voice · Kareem")
  "gemma-4-e2b" -> t("العقل المحلي · Gemma 4", "Local brain · Gemma 4")
  "gemma-4-e4b" -> t("العقل المحلي الأقوى · Gemma 4 E4B", "Strongest local brain · Gemma 4 E4B")
  "qwen2.5-1.5b-q8" -> t("مخطِّط سريع · Qwen 2.5", "Fast planner · Qwen 2.5")
@@ -57,6 +61,7 @@ private fun arabicTitle(id: String, fallback: String) = when (id) {
 
 @Composable
 private fun arabicNote(id: String, note: String) = when (id) {
+ "piper-ar-kareem" -> t("صوت رجالي عربي طبيعي يعمل على الهاتف بلا إنترنت، حجمه نحو 64MB.", "A natural Arabic male voice that runs on the phone offline, about 64MB.")
  "gemma-4-e2b" -> t("أحدث نموذج من Google للهاتف: عربية أقوى وفهم أدق للأوامر بلا إنترنت. هاتف بذاكرة 6GB أو أكثر. الأوامر متعددة المراحل تبقى للمزود السحابي.", "Google's newest phone model: better Arabic and command understanding offline. 6GB+ phone. Multi-stage tasks still use a cloud provider.")
  "gemma-4-e4b" -> t("أذكى عقل محلي متاح، لكنه يحتاج هاتفاً بذاكرة 12GB وأبطأ قليلاً.", "The smartest local brain available; needs a 12GB phone and is a bit slower.")
  "qwen2.5-1.5b-q8" -> t("الأفضل للأوامر اليومية بلا إنترنت: افتح، ابحث، اكتب. يحتاج هاتفاً بذاكرة 6GB.", "Best for everyday offline commands: open, search, type. Needs a 6GB phone.")
@@ -74,7 +79,7 @@ private fun ModelCard(
 ) {
  val m = st.model
  val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
- SectionCard(arabicTitle(m.id, m.name), when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; else -> MirsadIcons.Wave }) {
+ SectionCard(arabicTitle(m.id, m.name), when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; ModelKind.TTS -> MirsadIcons.Speaker; else -> MirsadIcons.Wave }) {
   Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
    if (recommended) StatusChip(t("موصى به لجهازك", "Recommended"), MirsadIcons.Sparkle, Tone.GOOD)
    if (!fits && m.kind == ModelKind.LLM) StatusChip(t("أكبر من ذاكرة جهازك", "Too big for this phone"), tone = Tone.WARN)

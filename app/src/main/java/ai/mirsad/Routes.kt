@@ -11,6 +11,7 @@ import ai.mirsad.ui.StatusChip
 import ai.mirsad.ui.Tone
 import ai.mirsad.ui.ltr
 import ai.mirsad.ui.t
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.app.ActivityManager
 import android.app.NotificationManager
@@ -105,5 +106,57 @@ object Diagnostics {
    tx("التعرف على الكلام على الجهاز", "On-device speech") to if (onDevice) tx("متاح", "Available") else tx("غير متاح", "Unavailable"),
    tx("خدمة الوصول", "Accessibility") to if (ai.mirsad.accessibility.AccessibilityHub.connected) tx("متصلة", "Connected") else tx("غير متصلة", "Disconnected"),
   )
+ }
+}
+
+/** تقرير تشخيص نصي يُشارك بنقرة: حالة الجهاز، آخر مهمة بخطواتها، المراحل والمهمة الطويلة، وسجل الأمان. لا مفاتيح ولا نصوص مشفرة. */
+object DiagnosticReport {
+ private fun time(at: Long) = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(at))
+
+ suspend fun build(ctx: Context, graph: AppGraph, s: AppSettings): String = buildString {
+  appendLine("MIRSAD AI diagnostic report — ${time(System.currentTimeMillis())}")
+  appendLine("version=" + runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull())
+  appendLine("device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+  appendLine("aiMode=${s.aiMode} trustAll=${s.trustAll} voiceEngine=${s.voiceEngine} stt=${s.sttEngine}")
+  Diagnostics.read(ctx, s).forEach { (k, v) -> appendLine("$k: $v") }
+  appendLine()
+  appendLine("## Providers (no keys)")
+  runCatching { graph.providers.enabled() }.getOrDefault(emptyList()).forEach { p ->
+   appendLine("- ${p.kind} model=${p.modelId} status=${p.lastStatus} keys=${graph.providers.keys(p.id).size} cooling=${ai.mirsad.ai.Cooldown.cooling(p.id)}")
+  }
+  appendLine("working=${ai.mirsad.ai.Router.working.value}")
+  appendLine()
+  val last = runCatching { graph.history.recent(1).first().firstOrNull() }.getOrNull()
+  appendLine("## Last task")
+  if (last == null) appendLine("(none)") else {
+   appendLine("status=${last.status} stop=${last.stopReason} error=${last.error} model=${last.model} attempts=${last.attempts} app=${last.targetApp}")
+   appendLine("started=${time(last.startedAt)} ended=${last.endedAt?.let(::time)}")
+   runCatching { graph.history.steps(last.id).first() }.getOrDefault(emptyList()).takeLast(80).forEach { st ->
+    appendLine("${time(st.at).takeLast(8)} ${st.phase} ${st.action.orEmpty()} risk=${st.risk.orEmpty()} verdict=${st.verdict.orEmpty()} ${st.detail.orEmpty()}".take(400))
+   }
+  }
+  appendLine()
+  val run = graph.templates.run.value
+  appendLine("## Staged run")
+  appendLine("phase=${run.phase} stage=${run.current + 1}/${run.template?.stages?.size ?: 0} failedAt=${run.failedAt}")
+  run.template?.stages?.forEachIndexed { i, st -> appendLine("${i + 1}. [${run.stages.getOrNull(i)}] ${st.app}: ${st.goal}") }
+  run.failure?.let { appendLine("failure=$it") }
+  appendLine()
+  appendLine("## Mission")
+  runCatching { graph.missions.state.value }.getOrNull()?.let { m ->
+   appendLine("phase=${m.phase} message=${m.message} sends=${m.counters.sends} decisions=${m.counters.decisions}")
+   m.log.takeLast(40).forEach { appendLine("- $it") }
+  }
+  appendLine()
+  appendLine("## Security log")
+  runCatching { graph.security.recent(60).first() }.getOrDefault(emptyList()).forEach { e -> appendLine("${time(e.at)} ${e.kind}: ${e.detail}") }
+ }.take(90_000)
+
+ suspend fun share(ctx: Context, graph: AppGraph, s: AppSettings) {
+  val text = build(ctx, graph, s)
+  val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+   .putExtra(android.content.Intent.EXTRA_SUBJECT, "MIRSAD AI diagnostic report")
+   .putExtra(android.content.Intent.EXTRA_TEXT, text)
+  ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
  }
 }

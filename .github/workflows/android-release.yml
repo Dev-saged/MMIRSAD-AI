@@ -163,9 +163,8 @@ jobs:
               gh release upload "v${version}" MIRSAD-AI-Release.apk SIGNATURE.txt version.json RELEASE-NOTES.md --clobber
             fi
             for f in media/*; do [ -f "$f" ] && gh release upload "v${version}" "$f" --clobber || true; done
-            # قناة latest-build القديمة تبقى للنسخ 1.0.0 المثبتة فقط حتى تنتقل إلى releases/latest
+            # القناة الانتقالية latest-build انتهت بعد انتقال كل التثبيتات إلى releases/latest
             gh release delete latest-build --yes --cleanup-tag 2>/dev/null || true
-            gh release create latest-build MIRSAD-AI-Release.apk SIGNATURE.txt version.json --prerelease --latest=false --target "$GITHUB_SHA" --title "قناة انتقالية للنسخة 1.0.0" --notes "للنسخ 1.0.0 المثبتة فقط. الإصدار الحالي: v${version}. سيُحذف بعد الانتقال."
           fi
   dependencies:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

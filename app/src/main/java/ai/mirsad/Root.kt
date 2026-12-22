@@ -162,15 +162,21 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
   SettingsPage.SCREEN -> {
    var snap by remember { mutableStateOf(ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state) }
    val svc by ai.mirsad.accessibility.AccessibilityHub.service.collectAsState()
+   val projecting by ProjectionHub.active.collectAsState()
+   val consent = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+    val data = r.data
+    if (r.resultCode == android.app.Activity.RESULT_OK && data != null) ProjectionService.start(activity, r.resultCode, data)
+   }
    ai.mirsad.feature.screencontrol.ScreenUnderstandingScreen(snap, svc != null, onBack = back,
     onRefresh = { snap = svc?.snapshot()?.state ?: ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state },
+    extra = { if (ProjectionHub.needed) ProjectionCard(projecting, onStart = { runCatching { consent.launch(ProjectionHub.consentIntent(activity)) } }, onStop = { activity.startService(android.content.Intent(activity, ProjectionService::class.java).setAction("stop")) }) },
     onEnable = { runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
   }
   SettingsPage.MEMORY -> MemoryRoute(activity, graph, s, update, onBack = back, toHome = onHome)
   SettingsPage.VOICE -> VoiceRoute(activity, graph, s, update, onBack = back, openModels = onModels, onConnectFree = onQuick)
   SettingsPage.DIAGNOSTICS -> {
    var rows by remember { mutableStateOf(Diagnostics.read(activity, s)) }
-   DiagnosticsScreen(rows, onBack = back) { rows = Diagnostics.read(activity, s) }
+   DiagnosticsScreen(rows, onBack = back, onShare = { graph.scope.launch { DiagnosticReport.share(activity, graph, s) } }) { rows = Diagnostics.read(activity, s) }
   }
  }
 }
@@ -185,3 +191,13 @@ private fun RowScope.TabItem(selected: Boolean, icon: ImageVector, label: String
 }
 
 
+
+/** Android 10 فقط: يسمح لمرصاد بقراءة صورة الشاشة في التطبيقات التي تخفي عناصرها. */
+@Composable
+private fun ProjectionCard(active: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
+ ai.mirsad.ui.SectionCard(t("قراءة صورة الشاشة", "Read the screen image"), MirsadIcons.Screen) {
+  Text(t("هاتفك بنظام Android 10، فتحتاج قراءة الصورة موافقة لكل جلسة. الصور تبقى في الذاكرة ولا تُحفظ.", "Your phone runs Android 10, so reading the image needs consent per session. Images stay in memory and are never stored."), style = MaterialTheme.typography.bodySmall)
+  if (active) OutlinedButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف قراءة الصورة", "Stop reading the image")) }
+  else Button(onClick = onStart, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("اسمح بقراءة الصورة", "Allow reading the image")) }
+ }
+}

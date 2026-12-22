@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * قراءة الشاشة بالصورة عند ضعف شجرة الوصول: لقطة عبر خدمة الوصول (Android 11+)
+ * قراءة الشاشة بالصورة عند ضعف شجرة الوصول: لقطة عبر خدمة الوصول (Android 11+) أو MediaProjection (Android 10)
  * ثم OCR محلي بـ Tesseract (عربي + إنجليزي). الصورة تبقى في الذاكرة ولا تُحفظ ولا تُرسل.
  */
 class VisionReader(private val ctx: Context) {
@@ -31,10 +31,10 @@ class VisionReader(private val ctx: Context) {
  private val model get() = ModelCatalog.byId("tessdata")
 
  fun installed(): Boolean = model?.files?.all { f -> ModelFiles.file(ctx, "tessdata", f.name).let { it.exists() && it.length() == f.size } } == true
- fun available() = Build.VERSION.SDK_INT >= 30 && installed()
+ fun available() = installed() && (Build.VERSION.SDK_INT >= 30 || ProjectionHub.active.value)
 
  private suspend fun screenshot(): Bitmap? {
-  if (Build.VERSION.SDK_INT < 30) return null
+  if (Build.VERSION.SDK_INT < 30) return ProjectionHub.capture()
   val svc = AccessibilityHub.service.value ?: return null
   return withTimeoutOrNull(3000) {
    suspendCancellableCoroutine { cont ->
@@ -79,7 +79,7 @@ class VisionReader(private val ctx: Context) {
       val conf = it.confidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
       val r = it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
       if (text.length >= 2 && conf >= 55f) {
-       val inv = 1f / scale
+       val inv = ctx.resources.displayMetrics.widthPixels.toFloat() / img.width
        out += UiElement(id++, Role.TEXT, text = ai.mirsad.common.TextSafety.clean(text, 120),
         bounds = Bounds((r.left * inv).toInt(), (r.top * inv).toInt(), (r.right * inv).toInt(), (r.bottom * inv).toInt()), clickable = true)
       }

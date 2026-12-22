@@ -282,7 +282,7 @@ fun SecurityCenterScreen(events: List<SecurityEventEntity>, onBack: () -> Unit, 
 }
 
 @Composable
-fun DiagnosticsScreen(rows: List<Pair<String, String>>, onBack: () -> Unit, onRefresh: () -> Unit) {
+fun DiagnosticsScreen(rows: List<Pair<String, String>>, onBack: () -> Unit, onShare: () -> Unit = {}, onRefresh: () -> Unit) {
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
   ScreenHeader(t("التشخيص", "Diagnostics"), t("قيم يقرأها النظام فعلياً فقط", "Only values the system actually reports"), onBack) {
    IconButton(onClick = onRefresh) { Icon(MirsadIcons.Refresh, t("تحديث", "Refresh")) }
@@ -294,6 +294,10 @@ fun DiagnosticsScreen(rows: List<Pair<String, String>>, onBack: () -> Unit, onRe
      Text(v, style = MaterialTheme.typography.bodyMedium)
     }
    }
+  }
+  SectionCard(t("أرسل تقريراً", "Send a report"), MirsadIcons.Forward) {
+   Text(t("يجمع حالة الجهاز وآخر مهمة بخطواتها وسبب توقفها وسجل الأمان، بلا مفاتيح ولا كلمات مرور، لترسله بدل شرح المشكلة.", "Collects device state, the last task with its steps and stop reason, and the security log, without keys or passwords, so you can send it instead of describing the problem."), style = MaterialTheme.typography.bodyMedium)
+   Button(onClick = onShare, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(t("شارك تقرير التشخيص", "Share diagnostic report")) }
   }
  }
 }

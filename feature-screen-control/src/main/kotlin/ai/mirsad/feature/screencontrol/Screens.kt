@@ -21,13 +21,14 @@ import androidx.compose.ui.unit.dp
 
 /** فهم الشاشة: ما يراه الوكيل فعلاً من آخر لقطة، كما يُرسل للمخطط. */
 @Composable
-fun ScreenUnderstandingScreen(state: ScreenState?, connected: Boolean, onBack: () -> Unit, onRefresh: () -> Unit, onEnable: () -> Unit) {
+fun ScreenUnderstandingScreen(state: ScreenState?, connected: Boolean, onBack: () -> Unit, onRefresh: () -> Unit, extra: @Composable () -> Unit = {}, onEnable: () -> Unit) {
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
   item {
    ScreenHeader(t("فهم الشاشة", "Screen understanding"), t("العناصر التي يراها الوكيل من آخر لقطة", "Elements the agent sees in the last snapshot"), onBack) {
     IconButton(onClick = onRefresh) { Icon(MirsadIcons.Refresh, t("تحديث", "Refresh")) }
    }
   }
+  item { extra() }
   if (!connected) item {
    SectionCard(t("خدمة الوصول غير مفعّلة", "Accessibility is off"), MirsadIcons.Screen) {
     Text(t("فعّلها ليقرأ مرصاد عناصر الشاشة وينفذ الخطوات.", "Turn it on so Mirsad can read elements and perform steps."), style = MaterialTheme.typography.bodySmall)

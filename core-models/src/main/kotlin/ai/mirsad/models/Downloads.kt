@@ -52,6 +52,7 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
    for (f in model.files) {
     val target = ModelFiles.file(ctx, id, f.name)
     if (target.exists() && target.length() == f.size) continue
+    target.parentFile?.mkdirs()
     val part = File(target.path + ".part")
     val have = if (part.exists()) part.length() else 0L
     val req = Request.Builder().url(f.url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
