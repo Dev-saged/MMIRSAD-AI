@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 223 ملفاً · 18004 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 223 ملفاً · 18016 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 399 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
@@ -234,9 +234,9 @@
 - PcmPolish.kt (39): PcmPolish
 - Speech.kt (126): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, WakeMatcher
 - SpeechPlayer.kt (79): Speech, SpeechPlayer
-- Tashkeel.kt (206): Tashkeel
+- Tashkeel.kt (215): Tashkeel
 ### core-voice/src/test/kotlin/ai/mirsad/voice/
-- SpeechTest.kt (45): SpeechTest
+- SpeechTest.kt (48): SpeechTest
 - VoiceTest.kt (34): VoiceTest
 ### docs/
 - ACCESSIBILITY.md (7)
