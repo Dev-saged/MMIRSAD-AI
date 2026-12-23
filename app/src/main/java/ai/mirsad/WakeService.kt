@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +76,7 @@ class WakeService : Service() {
   val hub = graph.voice
   while (scope.isActive) {
    if (hub.listening.value) { hub.listening.first { !it }; delay(400); continue }
+   if (hub.speaking.value) { hub.quiet(); continue }
    val s = graph.settings.settings.first()
    if (!s.wakeEnabled) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
    val heard = capture() ?: continue
@@ -86,7 +88,7 @@ class WakeService : Service() {
    if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; continue }
    WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
-    hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); delay(900)
+    hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); hub.quiet()
     capture().orEmpty()
    }.trim()
    WakeStatus.state.value = WakeStatus.Kind.LISTENING
@@ -96,7 +98,7 @@ class WakeService : Service() {
   }
  }
 
- /** مقطع كلام واحد مُفرَّغ، ويُلغى فوراً إذا بدأ التطبيق الاستماع بنفسه. */
+ /** مقطع كلام واحد مُفرَّغ، ويُلغى فوراً إذا بدأ التطبيق الاستماع بنفسه أو تكلم مرصاد. */
  private suspend fun capture(): String? {
   val hub = graph.voice
   val s = graph.settings.settings.first()
@@ -105,7 +107,7 @@ class WakeService : Service() {
    val samples = AudioCapture().utterance(maxMs = 8_000, waitMs = 20_000, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) ?: return@launch
    result = hub.whisper.transcribe(samples, s.speechLocale)
   }
-  val guard = scope.launch { hub.listening.first { it }; job.cancel() }
+  val guard = scope.launch { merge(hub.listening, hub.speaking).first { it }; job.cancel() }
   job.join(); guard.cancel()
   return result
  }

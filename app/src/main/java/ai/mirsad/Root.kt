@@ -193,7 +193,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
    SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },
     onArena = { runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) } },
     onOpenAi = onAi, version = BuildConfigVersion.name(activity),
-    voiceLine = listOfNotNull(voice?.let { (if (s.arabic) it.ar else it.en).substringBefore(" —") }, tone?.let { if (s.arabic) it.ar else it.en }).joinToString(" · "),
+    voiceLine = listOfNotNull(voice?.let { (if (s.arabic) it.ar else it.en).substringBefore(" —") } ?: (if (s.arabic) "كريم" else "Kareem"), tone?.let { if (s.arabic) it.ar else it.en }).joinToString(" · "),
     wakeLine = when (wake) { WakeStatus.Kind.LISTENING, WakeStatus.Kind.HEARD -> if (s.arabic) "يسمع الآن" else "Listening"; WakeStatus.Kind.NO_MIC -> if (s.arabic) "ينقص الميكروفون" else "Needs mic"; WakeStatus.Kind.NO_MODEL -> if (s.arabic) "ينقص نموذج السماع" else "Needs model"; else -> "" },
     wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
     brainLine = brain,

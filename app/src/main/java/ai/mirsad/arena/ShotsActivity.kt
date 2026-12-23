@@ -60,11 +60,11 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.14.1", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.15.0", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
         brainLine = "هجين · Gemini يعمل", updateLine = "أنت على آخر إصدار", storageLine = "النماذج تشغل 2.4 GB")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),
-        VoiceActions({}, {}, {}, {}, {}, {}, {}, {}))
+        VoiceActions({}, {}, {}, {}, {}, {}, {}))
        "models" -> ModelsScreen(
         ModelCatalog.models.take(6).mapIndexed { i, m -> ModelStatus(m, when (i) { 0 -> ModelState.READY; 1 -> ModelState.DOWNLOADING; 2 -> ModelState.QUEUED; else -> ModelState.NOT_DOWNLOADED }, if (i in 1..2) m.size / 3 else 0, null) },
         ModelCatalog.models.firstOrNull()?.id, EngineStatus(), DeviceMemory(8192, 3500, false), false, null,

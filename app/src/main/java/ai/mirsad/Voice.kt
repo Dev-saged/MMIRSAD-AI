@@ -8,24 +8,31 @@ import ai.mirsad.voice.AndroidRecognizer
 import ai.mirsad.voice.AudioCapture
 import ai.mirsad.voice.EngineId
 import ai.mirsad.voice.Recognizer
+import ai.mirsad.voice.SpeechPlayer
 import ai.mirsad.voice.VoiceRouter
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whisper محلي عبر sherpa-onnx: يقرأ ملفات النموذج المنزّلة ويُفرَّغ من الذاكرة بعد الخمول. */
 class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineScope) : Recognizer {
@@ -87,10 +94,14 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
 
 /** مركز الصوت: يختار المحرك، ويحجز الميكروفون لمستخدم واحد، ويدير النطق والمقاطعة. */
 class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, private val graph: () -> AppGraph) {
- val neural = NeuralSpeaker(ctx, scope, graph)
- val local = LocalVoice(ctx, scope)
- /** صار true إذا اضطر لصوت الجهاز لغياب الصوت البشري. */
- val usedDeviceVoice = MutableStateFlow(false)
+ val neural = NeuralSpeaker(ctx, graph)
+ val local = LocalVoice(ctx)
+ private val player = SpeechPlayer(ctx)
+ private var talk: Job? = null
+ @Volatile private var turn = 0
+ private val _speaking = MutableStateFlow(false)
+ /** يتكلم الآن أو يحضّر كلامه؛ الاستماع ينتظر انتهاءه كي لا يسمع مرصاد نفسه. */
+ val speaking: StateFlow<Boolean> = _speaking
  val whisper = WhisperRecognizer(ctx, scope)
  private val androidLocal = AndroidRecognizer(ctx, onDevice = true)
  private val androidOnline = AndroidRecognizer(ctx, onDevice = false)
@@ -109,7 +120,7 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
 
  /** يستمع لعبارة واحدة؛ النتيجة null عند الفشل و"" عند الصمت. */
  fun listen(s: AppSettings, result: (String?) -> Unit) {
-  cancel(); neural.stop(); local.stop()
+  cancel(); stopSpeaking()
   val r = pick(s) ?: run { result(null); return }
   engine = r
   _listening.value = true
@@ -128,19 +139,57 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
  /** صوت كريم غير جاهز بعد: يظهر الرد مكتوباً ويُنزَّل الصوت في الخلفية؛ لا صوت آلي من الجهاز أبداً. */
  val voicePending = MutableStateFlow(false)
 
- fun say(text: String, s: AppSettings, failed: () -> Unit = {}) {
-  scope.launch {
-   if (runCatching { neural.speak(text, s) }.getOrDefault(false)) { usedDeviceVoice.value = false; voicePending.value = false; return@launch }
-   // بلا إنترنت أو بلا مفتاح: الصوت العربي المحلي «كريم»
-   if (runCatching { local.speak(text, s.ttsRate) }.getOrDefault(false)) { usedDeviceVoice.value = false; voicePending.value = false; return@launch }
-   usedDeviceVoice.value = false
-   if (!local.installed()) { voicePending.value = true; ensureArabicVoice(s) }
-   withContext(Dispatchers.Main) { failed() }
+ /** اتصال حقيقي وصل الإنترنت فعلاً، لا مجرد شبكة. */
+ fun online(): Boolean = runCatching {
+  val cm = ctx.getSystemService(ConnectivityManager::class.java)
+  cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+ }.getOrDefault(false)
+
+ @Synchronized private fun begin(block: suspend () -> Unit) {
+  player.mute(); talk?.cancel()
+  val id = ++turn
+  _speaking.value = true
+  talk = scope.launch { try { block() } finally { if (id == turn) _speaking.value = false } }
+ }
+
+ fun say(text: String, s: AppSettings, failed: () -> Unit = {}) = begin {
+  if (speak(text, s)) { voicePending.value = false; return@begin }
+  if (!local.installed()) { voicePending.value = true; ensureArabicVoice(s) }
+  withContext(Dispatchers.Main) { failed() }
+ }
+
+ /** الصوت السحابي إن كان متاحاً، وإلا «كريم»؛ وإن انقطع السحابي في المنتصف أكمل كريم الباقي. */
+ private suspend fun speak(text: String, s: AppSettings): Boolean {
+  val ready = local.installed()
+  val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }
+  var rest = text
+  if (cloud != null) { attempt { player.play(cloud) }; rest = cloud.lost() ?: return true }
+  val kareem = attempt { local.speech(rest, s.ttsRate) } ?: return cloud != null
+  attempt { player.play(kareem) }
+  return true
+ }
+
+ private suspend fun <T> attempt(block: suspend () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
+ enum class Trial { PLAYED, NEEDS_NET, FAILED }
+
+ /** تجربة صوت من شاشة الاختيار، مع سبب واضح إن تعذّر. */
+ fun preview(voice: String, tone: String, s: AppSettings, done: (Trial) -> Unit) {
+  begin {
+   var result = Trial.PLAYED
+   try {
+    val text = sample(s.arabic); val net = online()
+    val speech = if (voice == LocalVoice.ID) attempt { local.speech(text, s.ttsRate) } else attempt { neural.speech(text, s.copy(neuralVoice = voice, voiceTone = tone), net) }
+    if (speech != null) result = if (attempt { player.play(speech) } != null) Trial.PLAYED else Trial.FAILED else result = if (voice != LocalVoice.ID && !net) Trial.NEEDS_NET else Trial.FAILED
+   } finally { withContext(NonCancellable + Dispatchers.Main) { done(result) } }
   }
  }
+
+ /** ينتظر حتى يسكت مرصاد ويهدأ صدى السماعة. */
+ suspend fun quiet() { withTimeoutOrNull(60_000) { speaking.first { !it } }; delay(250) }
 
  /** ينزّل الصوت العربي في الخلفية إن لم يكن موجوداً؛ يكمل من حيث توقف. */
  fun ensureArabicVoice(s: AppSettings) { if (!local.installed()) runCatching { graph().models.download(LocalVoice.ID, false) } }
 
- fun stopSpeaking() { neural.stop(); local.stop() }
+ @Synchronized fun stopSpeaking() { player.mute(); talk?.cancel(); talk = null; turn++; _speaking.value = false }
 }

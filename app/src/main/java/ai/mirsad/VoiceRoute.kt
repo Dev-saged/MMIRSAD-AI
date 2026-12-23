@@ -38,8 +38,11 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val wakeHeard by WakeStatus.heard.collectAsState()
  var teaching by remember { mutableStateOf<String?>(null) }
  val scope = rememberCoroutineScope()
+ var online by remember { mutableStateOf(hub.online()) }
+ var trial by remember { mutableStateOf<Pair<String, String>?>(null) }
+ LaunchedEffect(Unit) { while (true) { online = hub.online(); kotlinx.coroutines.delay(2_500) } }
  LaunchedEffect(s.aiMode, s.voiceEngine) { neuralReady = runCatching { hub.neural.available(s.copy(voiceEngine = "auto")) }.getOrDefault(false) }
- DisposableEffect(Unit) { onDispose { hub.cancel() } }
+ DisposableEffect(Unit) { onDispose { hub.cancel(); hub.stopSpeaking() } }
 
  val engines = hub.engines().map { e ->
   when (e.id) {
@@ -51,22 +54,25 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, hub.local.installed()),
+  VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, hub.local.installed(), online, trial,
+   remember(s.voiceTone, ar, previewing) { if (s.aiMode == ai.mirsad.memory.AiMode.LOCAL) emptySet() else ai.mirsad.ai.CloudVoice.voices.map { it.id }.filter { hub.neural.kept(it, s.voiceTone, ar) }.toSet() }),
   VoiceActions(
    back = onBack,
    change = update,
    testMic = { heard = null; hub.listen(s) { heard = it ?: if (ar) "تعذّر التعرف." else "Recognition failed." } },
    stopTest = { hub.cancel() },
-   testSpeak = { hub.say(if (ar) "أهلاً، أنا ${s.assistantName}. جاهز لمساعدتك." else "Hi, I'm ${s.assistantName}. Ready to help.", s) },
    openModels = openModels,
    toggleWake = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) },
    requestMic = { mic.launch(Manifest.permission.RECORD_AUDIO) },
-   preview = { id, tone ->
-    previewing = id
-    scope.launch {
-     val t = runCatching { ai.mirsad.ai.VoiceTone.valueOf(tone.uppercase()) }.getOrDefault(ai.mirsad.ai.VoiceTone.WARM)
-     runCatching { hub.neural.preview(id, t, ar, s.copy(voiceEngine = "auto")) }
-     previewing = null
+   preview = { id ->
+    previewing = id; trial = null
+    hub.preview(id, s.voiceTone, s) { r ->
+     if (previewing == id) previewing = null
+     when (r) {
+      VoiceHub.Trial.PLAYED -> null
+      VoiceHub.Trial.NEEDS_NET -> if (ar) "هذا الصوت يحتاج إنترنت أول مرة، ثم يبقى معك." else "This voice needs internet the first time, then stays with you."
+      VoiceHub.Trial.FAILED -> if (ar) "لم يعمل هذا الصوت الآن، جرّب بعد قليل." else "This voice didn't work just now; try again shortly."
+     }?.let { trial = id to it }
     }
    },
    connectFree = onConnectFree,

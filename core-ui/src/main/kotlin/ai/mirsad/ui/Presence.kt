@@ -104,7 +104,7 @@ enum class OrbState { IDLE, LISTENING, THINKING, SPEAKING, WORKING }
  * وتسرع حين يفكر أو ينفذ. الضغط يفتح الميكروفون.
  */
 @Composable
-fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.dp, label: String, onClick: () -> Unit) {
+fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.dp, label: String, icon: ImageVector = MirsadIcons.Mic, onClick: () -> Unit) {
  val reduce = LocalMirsad.current.reduceMotion
  val inf = rememberInfiniteTransition(label = "orb")
  val speed = when (state) { OrbState.IDLE -> 16_000; OrbState.LISTENING -> 6_000; OrbState.SPEAKING -> 8_000; else -> 3_200 }
@@ -135,7 +135,7 @@ fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.d
   ) {
    when (state) {
     OrbState.LISTENING, OrbState.SPEAKING -> VoiceBars(reduce)
-    else -> Icon(MirsadIcons.Mic, null, Modifier.size(size * 0.2f), tint = BrandConfig.Moon)
+    else -> Icon(icon, null, Modifier.size(size * 0.2f), tint = BrandConfig.Moon)
    }
   }
  }

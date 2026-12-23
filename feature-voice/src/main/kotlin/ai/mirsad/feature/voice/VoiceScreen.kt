@@ -40,6 +40,11 @@ data class VoiceUiState(
  val wakeHeard: String = "",
  val teaching: String? = null,
  val kareemReady: Boolean = false,
+ val online: Boolean = true,
+ /** نتيجة آخر تجربة تعذّرت: الصوت وسببه. */
+ val trial: Pair<String, String>? = null,
+ /** أصوات سحابية جُرّبت من قبل فتُسمع بلا إنترنت. */
+ val kept: Set<String> = emptySet(),
 )
 
 class VoiceActions(
@@ -47,11 +52,10 @@ class VoiceActions(
  val change: ((AppSettings) -> AppSettings) -> Unit,
  val testMic: () -> Unit,
  val stopTest: () -> Unit,
- val testSpeak: () -> Unit,
  val openModels: () -> Unit,
  val toggleWake: (Boolean) -> Unit,
  val requestMic: () -> Unit,
- val preview: (String, String) -> Unit = { _, _ -> },
+ val preview: (String) -> Unit = {},
  val connectFree: () -> Unit = {},
  val teachName: () -> Unit = {},
  val forgetName: () -> Unit = {},
@@ -68,7 +72,18 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
   item { SegmentedTabs(listOf(t("صوته", "Voice"), t("سماعه", "Hearing"), t("اسمه", "Wake name")), tab) { tab = it } }
   if (tab == 0) {
    item { HumanVoice(st, a) }
-   item { NavRow(t("صوت «كريم» العربي بلا إنترنت", "Offline Arabic voice “Kareem”"), if (st.kareemReady) t("جاهز، ويتكلم به مرصاد حين لا يتوفر الصوت السحابي", "Ready; Mirsad speaks with it when the cloud voice isn't available") else t("يُنزَّل تلقائياً، ويكمل إن انقطع الإنترنت", "Downloads automatically and resumes if the connection drops"), MirsadIcons.Speaker, if (st.kareemReady) Tone.GOOD else Tone.WARN) { a.openModels() } }
+   item {
+    val ar = LocalMirsad.current.arabic
+    val tones = ai.mirsad.ai.VoiceTone.entries
+    val tone = tones.indexOfFirst { it.name.equals(s.voiceTone, true) }.coerceAtLeast(0)
+    MoreSection(t("النبرة والسرعة", "Tone and speed"), (if (ar) tones[tone].ar else tones[tone].en) + " · " + ltr("%.1f×".format(s.ttsRate)), MirsadIcons.Wave) {
+     SegmentedTabs(tones.map { if (ar) it.ar else it.en }, tone) { i -> a.change { it.copy(voiceTone = tones[i].name.lowercase()) } }
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(t("سرعة كريم", "Kareem's speed"), style = MaterialTheme.typography.titleSmall)
+      Slider(s.ttsRate, { r -> a.change { it.copy(ttsRate = r) } }, Modifier.weight(1f).padding(horizontal = 10.dp), valueRange = 0.6f..1.6f)
+     }
+    }
+   }
   }
   if (tab != 0 && !st.micGranted) item {
    SectionCard(t("إذن الميكروفون", "Microphone access"), MirsadIcons.Mic) {
@@ -89,7 +104,7 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
    }
   }
   if (tab == 1) item {
-   SectionCard(t("محرك التعرف", "Recognition engine"), MirsadIcons.Chip) {
+   MoreSection(t("المحرك واللغة", "Engine and language"), (st.engines.firstOrNull { it.key == st.active }?.title ?: t("لا يوجد", "None")) + " · " + ltr(s.speechLocale), MirsadIcons.Chip) {
     EngineChoice(t("تلقائي", "Automatic"), t("أفضل محرك محلي متاح", "Best available on-device engine"), s.sttEngine == "auto", true, MirsadIcons.Sparkle) { a.change { it.copy(sttEngine = "auto") } }
     st.engines.forEach { e ->
      EngineChoice(e.title, e.detail, s.sttEngine == e.key, e.available && (e.offline || (s.onlineVoice && !local)), if (e.offline) MirsadIcons.Lock else MirsadIcons.Cloud) { a.change { it.copy(sttEngine = e.key) } }
@@ -104,29 +119,36 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     }
    }
   }
-  if (tab == 2) item {
-   SectionCard(t("التنبيه بالصوت", "Wake by voice"), MirsadIcons.Bolt) {
-    st.wakeStatus?.let { LivePill(it, st.wakeRunning, if (st.wakeRunning) BrandConfig.Aqua else MaterialTheme.colorScheme.error) }
-    Text(t("قل «${s.wakePhrase}» ثم الأمر، أو «${s.assistantName} توقف» لإيقاف أي مهمة.", "Say “${s.wakePhrase}” then a command, or “${s.assistantName} stop” to stop any task."), style = MaterialTheme.typography.bodyMedium)
-    ToggleRow(t("تشغيل التنبيه", "Enable wake"),
-     if (!st.whisperReady) t("يحتاج نموذج Whisper المحلي", "Needs the local Whisper model") else if (st.wakeRunning) t("يستمع الآن والإشعار ظاهر", "Listening now, notification shown") else null,
-     s.wakeEnabled, enabled = st.whisperReady && st.micGranted, onChange = a.toggleWake)
-    if (st.wakeHeard.isNotBlank()) Text(t("آخر ما سمعته: ", "Last heard: ") + "«${st.wakeHeard}»", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.fillMaxWidth().glass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-     Text(t("علّمني كيف أسمع اسمي", "Teach me how I hear my name"), style = MaterialTheme.typography.titleSmall)
-     Text(t("نادني باسمي ثلاث مرات كما تناديني عادة. أحفظ كيف يصلني صوتك، فأنتبه لك أسرع. يبقى على هاتفك.", "Call my name three times the way you normally do. I keep how your voice reaches me, so I notice you faster. Stays on your phone."),
-      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-     st.teaching?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
-     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = a.teachName, enabled = st.teaching == null && st.whisperReady && st.micGranted) { Icon(MirsadIcons.Mic, null); Spacer(Modifier.width(6.dp)); Text(t("ابدأ", "Start")) }
-      if (s.wakeLearned.isNotEmpty()) TextButton(onClick = a.forgetName) { Text(t("انسَ ما تعلمته", "Forget it") + " (" + ltr("${s.wakeLearned.size}") + ")") }
+  if (tab == 2) {
+   item {
+    SectionCard {
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      st.wakeStatus?.let { LivePill(it, st.wakeRunning, if (st.wakeRunning) BrandConfig.Aqua else MaterialTheme.colorScheme.error, Modifier.weight(1f, fill = false)) }
+      Spacer(Modifier.weight(1f))
+      HelpButton(t("التنبيه بالصوت", "Wake by voice"), t("قل «${s.wakePhrase}» ثم الأمر، أو «${s.assistantName} توقف» لإيقاف أي مهمة.\n\nيستمع والإشعار ظاهر، حتى والشاشة مطفأة، ويصمت سمعه وهو يتكلم. بعد إعادة تشغيل الهاتف يعود عند فتح التطبيق. يُعالَج الصوت على الجهاز ولا يُحفظ.",
+       "Say “${s.wakePhrase}” then a command, or “${s.assistantName} stop” to stop any task.\n\nIt listens while its notification is shown, even with the screen off, and pauses listening while it speaks. After a reboot it resumes when you open the app. Audio is processed on the device and never stored."))
      }
+     ToggleRow(t("ينتبه حين تناديه", "Answers when you call"), if (!st.whisperReady) t("يحتاج نموذج السماع", "Needs the listening model") else "«${s.wakePhrase}»",
+      s.wakeEnabled, enabled = st.whisperReady && st.micGranted, onChange = a.toggleWake)
+     if (!st.whisperReady) NavRow(t("نزّل نموذج السماع", "Download the listening model"), null, MirsadIcons.Download) { a.openModels() }
+     if (st.wakeHeard.isNotBlank()) Text(t("آخر ما سمعته: ", "Last heard: ") + "«${st.wakeHeard}»", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(t("الحساسية", "Sensitivity") + " " + ltr("%.0f%%".format((0.9f - s.wakeSensitivity) / 0.35f * 100)), style = MaterialTheme.typography.titleSmall)
-    Slider(0.9f + 0.55f - s.wakeSensitivity, { v -> a.change { it.copy(wakeSensitivity = 0.9f + 0.55f - v) } }, valueRange = 0.55f..0.9f)
-    Text(t("يستمع والإشعار ظاهر، حتى والشاشة مطفأة. حين يسمع اسمه يرد «نعم؟ أنا أسمعك». يعود للعمل عند فتح التطبيق بعد إعادة التشغيل. يُعالَج الصوت على الجهاز ولا يُحفظ.",
-     "Listens while its notification is shown, even with the screen off. When it hears its name it answers “Yes? I'm listening.” It resumes when you open the app after a reboot. Audio is processed on the device and never stored."),
-     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+   item {
+    SectionCard {
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(t("علّمه صوتك", "Teach it your voice"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+      HelpButton(t("علّمه صوتك", "Teach it your voice"), t("نادِه باسمه ثلاث مرات كما تناديه عادة. يحفظ كيف يصله صوتك فينتبه لك أسرع. يبقى على هاتفك.", "Call its name three times the way you normally do. It keeps how your voice reaches it, so it notices you faster. Stays on your phone."))
+     }
+     st.teaching?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) }
+     PrimaryButton(t("نادِه ثلاث مرات", "Call it three times"), Modifier.fillMaxWidth(), MirsadIcons.Mic, enabled = st.teaching == null && st.whisperReady && st.micGranted, onClick = a.teachName)
+     if (s.wakeLearned.isNotEmpty()) TextButton(onClick = a.forgetName) { Text(t("انسَ ما تعلمته", "Forget it") + " (" + ltr("${s.wakeLearned.size}") + ")") }
+    }
+   }
+   item {
+    MoreSection(t("الحساسية", "Sensitivity"), ltr("%.0f%%".format((0.9f - s.wakeSensitivity) / 0.35f * 100)), MirsadIcons.Bolt) {
+     Slider(0.9f + 0.55f - s.wakeSensitivity, { v -> a.change { it.copy(wakeSensitivity = 0.9f + 0.55f - v) } }, valueRange = 0.55f..0.9f)
+    }
    }
   }
  }
@@ -161,47 +183,55 @@ private fun LevelMeter(level: Float, active: Boolean) {
  }
 }
 
-/** الصوت البشري: صوت واحد في المنتصف تقلّبه، تسمعه بلمسة، ثم تعتمده. */
+private class Speaker(val id: String, val male: Boolean, val name: String, val trait: String)
+
+private const val KAREEM = "piper-ar-kareem"
+
+/** الصوت: صوت واحد في المنتصف تقلّبه، تسمعه بلمسة، ثم تعتمده. «كريم» أولهم لأنه على الهاتف بلا إنترنت. */
 @Composable
 private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
  val s = st.settings
  val ar = LocalMirsad.current.arabic
- val all = ai.mirsad.ai.CloudVoice.voices
- var male by rememberSaveable { mutableStateOf(all.firstOrNull { it.id == s.neuralVoice }?.male ?: true) }
+ val all = remember(ar) {
+  listOf(Speaker(KAREEM, true, if (ar) "كريم" else "Kareem", if (ar) "رجالي عربي" else "Arabic male")) +
+   ai.mirsad.ai.CloudVoice.voices.map { v -> (if (ar) v.ar else v.en).let { Speaker(v.id, v.male, it.substringBefore(" —"), it.substringAfter("— ", "")) } }
+ }
+ // بلا مفتاح أو في «محلي فقط» كريم هو المتكلم فعلاً مهما كان الاختيار
+ val current = if (st.neuralReady) s.neuralVoice else KAREEM
+ var male by rememberSaveable(st.neuralReady) { mutableStateOf(all.firstOrNull { it.id == current }?.male ?: true) }
  val list = all.filter { it.male == male }
- var index by rememberSaveable(male) { mutableIntStateOf(list.indexOfFirst { it.id == s.neuralVoice }.coerceAtLeast(0)) }
+ var index by rememberSaveable(male, st.neuralReady) { mutableIntStateOf(list.indexOfFirst { it.id == current }.coerceAtLeast(0)) }
  val v = list[index.coerceIn(0, list.lastIndex)]
+ val kareem = v.id == KAREEM
+ val playable = if (kareem) st.kareemReady else st.neuralReady || v.id in st.kept
+ val playing = st.previewing == v.id
  Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  if (!st.neuralReady) Column(Modifier.fillMaxWidth().glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-   Text(t("صوت بشري طبيعي معبّر. يحتاج مفتاح Gemini المجاني مرة واحدة، وبلا إنترنت يتكلم مرصاد بصوت «كريم» العربي على هاتفك.", "A natural, expressive human voice. Needs a free Gemini key once; offline Mirsad speaks with the Arabic “Kareem” voice on your phone."), style = MaterialTheme.typography.bodyMedium)
-   Button(onClick = a.connectFree, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(t("اربط Gemini المجاني", "Connect free Gemini")) }
-  }
+  SegmentedTabs(listOf(t("رجالي", "Male"), t("نسائي", "Female")), if (male) 0 else 1, Modifier.fillMaxWidth(0.7f)) { male = it == 0 }
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
    IconButton(onClick = { index = (index - 1 + list.size) % list.size }, modifier = Modifier.size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Back, t("السابق", "Previous")) }
-   PresenceOrb(if (st.previewing == v.id) OrbState.SPEAKING else OrbState.IDLE, size = 170.dp, label = t("اسمع", "Listen") + " " + v.id) {
-    if (st.neuralReady && st.previewing == null) a.preview(v.id, s.voiceTone)
-   }
+   PresenceOrb(if (playing) OrbState.SPEAKING else OrbState.IDLE, size = 170.dp, label = t("اسمع ", "Listen to ") + v.name, icon = MirsadIcons.Play) { if (playable && !playing) a.preview(v.id) }
    IconButton(onClick = { index = (index + 1) % list.size }, modifier = Modifier.size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Forward, t("التالي", "Next")) }
   }
   AnimatedContent(v, label = "voice") { cur ->
    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Text((if (ar) cur.ar else cur.en).substringBefore(" —"), style = MaterialTheme.typography.headlineMedium)
-    Text((if (ar) cur.ar else cur.en).substringAfter("— ", "") + " · " + ltr("${index + 1}/${list.size}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(cur.name, style = MaterialTheme.typography.headlineMedium)
+    Text(cur.trait + " · " + ltr("${index + 1}/${list.size}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
    }
   }
-  SegmentedTabs(listOf(t("رجالي", "Male"), t("نسائي", "Female")), if (male) 0 else 1, Modifier.fillMaxWidth(0.7f)) { male = it == 0 }
-  Column(Modifier.fillMaxWidth().glass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-   val tones = ai.mirsad.ai.VoiceTone.entries
-   SegmentedTabs(tones.map { if (ar) it.ar else it.en }, tones.indexOfFirst { it.name.equals(s.voiceTone, true) }.coerceAtLeast(0)) { i -> a.change { it.copy(voiceTone = tones[i].name.lowercase()) } }
-   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(t("السرعة", "Speed"), style = MaterialTheme.typography.titleSmall)
-    Slider(s.ttsRate, { r -> a.change { it.copy(ttsRate = r) } }, Modifier.weight(1f).padding(horizontal = 10.dp), valueRange = 0.6f..1.6f)
-    Text(ltr("%.1f×".format(s.ttsRate)), style = MaterialTheme.typography.labelLarge)
-   }
+  when {
+   kareem && st.kareemReady -> StatusChip(t("على هاتفك · بلا إنترنت", "On your phone · offline"), MirsadIcons.Phone, Tone.GOOD)
+   kareem -> StatusChip(t("لم يُنزَّل بعد", "Not downloaded yet"), MirsadIcons.Download, Tone.WARN)
+   !st.neuralReady -> StatusChip(t("يحتاج مفتاح Gemini المجاني", "Needs a free Gemini key"), MirsadIcons.Key, Tone.WARN)
+   st.online -> StatusChip(t("سحابي", "Cloud"), MirsadIcons.Cloud, Tone.INFO)
+   v.id in st.kept -> StatusChip(t("تجربته محفوظة عندك", "Its sample is saved"), MirsadIcons.Check, Tone.GOOD)
+   else -> StatusChip(t("يحتاج إنترنت", "Needs internet"), MirsadIcons.Cloud, Tone.WARN)
   }
-  val chosen = s.neuralVoice == v.id
-  Button(onClick = { a.change { it.copy(neuralVoice = v.id) } }, enabled = !chosen, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.large) {
-   Text(if (chosen) t("هذا صوت مرصاد الآن", "This is Mirsad's voice now") else t("اعتمد صوت ", "Use the voice ") + (if (ar) v.ar else v.en).substringBefore(" —"))
+  st.trial?.takeIf { it.first == v.id && !playing }?.let { Text(it.second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+  val chosen = current == v.id
+  when {
+   kareem && !st.kareemReady -> PrimaryButton(t("نزّل كريم", "Download Kareem"), Modifier.fillMaxWidth(), MirsadIcons.Download, onClick = a.openModels)
+   !kareem && !st.neuralReady -> PrimaryButton(t("اربط Gemini المجاني", "Connect free Gemini"), Modifier.fillMaxWidth(), MirsadIcons.Key, onClick = a.connectFree)
+   else -> PrimaryButton(if (chosen) t("هذا صوت مرصاد الآن", "This is Mirsad's voice now") else t("اعتمد صوت ", "Use the voice ") + v.name, Modifier.fillMaxWidth(), if (chosen) MirsadIcons.Check else null, enabled = !chosen) { a.change { it.copy(neuralVoice = v.id) } }
   }
  }
 }
