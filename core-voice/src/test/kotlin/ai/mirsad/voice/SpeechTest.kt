@@ -26,7 +26,10 @@ class SpeechTest {
   assertTrue(out.count { it in Tashkeel.MARKS } > 10)
   assertEquals(src.filter { it !in Tashkeel.MARKS }, out.filter { it !in Tashkeel.MARKS })
   assertEquals("Hello 12", tashkeel.diacritize("Hello 12"))
-  assertTrue(tashkeel.diacritize("مُحَمَّد هنا").startsWith("مُحَمَّد"))
+  assertEquals(1, tashkeel.diacritize("شيئاً").count { it == '\u064B' })
+  assertTrue(tashkeel.diacritize("م\u064Fح\u064Eم\u064E\u0651د هنا").startsWith("م\u064Fح\u064Eم\u0651\u064Eد"))
+  assertTrue(tashkeel.diacritize("أوقفت المهمة.").endsWith("ه."))
+  assertFalse("shadda first", Regex("[\u064B-\u0650]\u0651").containsMatchIn(tashkeel.diacritize("أنهيت كل المهام ورددت على سارة")))
  }
 
  @Test fun polishNeverClipsAndFadesEdges() {

@@ -56,7 +56,7 @@ class LocalVoice(private val ctx: Context) {
   val hz = e.sampleRate()
   return Speech(hz, flow {
    for (p in parts) {
-    val said = tashkeel?.diacritize(p) ?: p
+    val said = tashkeel?.diacritize(p.replace("مرصاد", "مِرْصَاد")) ?: p
     emit(PcmPolish.polish(lock.withLock { e.generate(said, 0, rate.coerceIn(0.6f, 1.6f)) }.samples, hz))
    }
   })

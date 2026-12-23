@@ -47,25 +47,31 @@ class Tashkeel(input: InputStream) {
   return IntArray(t) { i -> var best = 0; for (c in 1 until CLASSES) if (logits[i * CLASSES + c] > logits[i * CLASSES + best]) best = c; best }
  }
 
- /** يشكّل النص؛ ما شكّله صاحبه يبقى كما هو، وما ليس عربياً يمر دون تغيير. */
+ /** يشكّل النص للنطق؛ ما شكّله صاحبه يبقى كما هو، وما ليس عربياً يمر دون تغيير. */
  fun diacritize(text: String): String {
   val sb = StringBuilder()
-  for (part in text.split(BREAK)) sb.append(chunk(part))
+  // تنوين الفتح يُكتب عادة على الألف ومكانه الصحيح الحرف قبلها
+  for (part in text.replace("ا\u064B", "\u064Bا").split(BREAK)) sb.append(chunk(part))
   return sb.toString()
  }
 
  private fun chunk(text: String): String {
   if (text.none { it in LETTERS }) return text
   val base = StringBuilder(); val given = ArrayList<String>()
-  for (c in text) if (c in MARKS) { if (given.isNotEmpty()) given[given.size - 1] += c } else { base.append(c); given += "" }
-  val ids = ArrayList<Int>(); val at = ArrayList<Int>()
+  for (c in text) if (c in MARKS) { if (given.isNotEmpty()) given[given.size - 1] = (given.last() + c).toCharArray().sortedDescending().joinToString("") } else { base.append(c); given += "" }
+  val ids = ArrayList<Int>(); val at = ArrayList<Int>(); val known = ArrayList<Int>()
   base.forEachIndexed { i, c ->
    val id = if (c.isDigit()) ALPHABET.indexOf('#') + 1 else ALPHABET.indexOf(c) + 1
-   if (id > 0) { ids += id; at += i }
+   if (id > 0) { ids += id; at += i; known += TARGETS.lastIndexOf(given[i]).coerceAtLeast(NO_MARK) }
   }
   val marks = arrayOfNulls<String>(base.length)
-  val labels = predict(ids.toIntArray())
+  val labels = predict(ids.toIntArray(), known.toIntArray())
   at.forEachIndexed { k, i -> marks[i] = TARGETS[labels[k]] }
+  // الوقف: آخر الكلمة قبل السكوت بلا حركة، والتاء المربوطة هاء
+  for (i in base.indices) if (base[i] in LETTERS && (i + 1..base.lastIndex).firstOrNull { base[it] != ' ' }.let { it == null || base[it] in STOPS }) {
+   marks[i] = marks[i]?.filter { it == SHADDA }
+   if (base[i] == 'ة') base[i] = 'ه'
+  }
   val sb = StringBuilder()
   base.forEachIndexed { i, c -> sb.append(c); sb.append(given[i].ifEmpty { if (c in LETTERS) marks[i].orEmpty() else "" }) }
   return sb.toString()
@@ -198,7 +204,10 @@ class Tashkeel(input: InputStream) {
   const val ALPHABET = " #!\"()-./:[]«»،؛؟ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي"
   private val LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي".toSet()
   val MARKS = ('\u064B'..'\u0652').toSet()
-  val TARGETS = listOf("", "", "\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651", "\u0652")
+  /** الشدة قبل الحركة دائماً: محرك النطق يخطئ في الترتيب المعكوس. */
+  val TARGETS = listOf("", "", "\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651\u064B", "\u0651\u064C", "\u0651\u064D", "\u0651\u064E", "\u0651\u064F", "\u0651\u0650", "\u0652")
+  private const val SHADDA = '\u0651'
+  private const val STOPS = ".،؛؟!:\n"
   private val BREAK = Regex("(?<=\\n)")
   private fun sigmoid(v: Float) = 1f / (1f + exp(-v))
  }
