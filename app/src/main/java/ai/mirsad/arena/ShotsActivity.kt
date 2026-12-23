@@ -34,6 +34,7 @@ import ai.mirsad.ui.Tone
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,10 +51,10 @@ import androidx.compose.ui.unit.Density
 class ShotsActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  enableEdgeToEdge()
+  enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
   val screen = intent.getStringExtra("screen") ?: "home"
   val scale = intent.getIntExtra("scale", 100) / 100f
-  val s = AppSettings(onboarded = true)
+  val s = AppSettings(onboarded = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
   val now = System.currentTimeMillis()
   setContent {
    val d = LocalDensity.current
@@ -61,8 +62,8 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.16.0", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
-        brainLine = "هجين · Gemini يعمل", updateLine = "أنت على آخر إصدار")
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.16.1", voiceLine = "كريم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
+        brainLine = "Gemini يعمل", updateLine = "أنت على آخر إصدار")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),
         VoiceActions({}, {}, {}, {}, {}, {}, {}))
@@ -81,7 +82,11 @@ class ShotsActivity : ComponentActivity() {
          listOf("افتح يوتيوب", "شو أنجزت اليوم؟", "اقرأ آخر الرسائل"), wakeText = "يسمعك وأنت تناديه", wakeLive = true),
         HomeActions({}, {}, {}, {}, {}, {}, {}, {}, missionLive = "الوردية · رسائل إنستغرام"))
       }
-      LaunchedEffect(screen, scale) { Log.i("MIRSAD_SHOT", "ready $screen $scale") }
+      LaunchedEffect(screen, scale) {
+       Log.i("MIRSAD_SHOT", "ready $screen $scale")
+       // دليل أن التشكيل يعمل داخل نسخة الإصدار بعد التصغير
+       if (screen == "voice") Log.i("MIRSAD_SHOT", "tashkeel " + runCatching { ai.mirsad.voice.Tashkeel(assets.open("tashkeel.bin")).diacritize("أنهيت كل المهام.").count { it in ai.mirsad.voice.Tashkeel.MARKS } }.getOrDefault(0))
+      }
      } }
     }
    }

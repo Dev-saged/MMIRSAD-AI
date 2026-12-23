@@ -15,7 +15,7 @@
 - Staged command → `PlanningService.plan` returns `STAGED` → `TemplateController.compile/start` → `MissionEngine` per stage (`MissionMove.Collect`) → summary via `cloudComplete`.
 - Free provider → `QuickConnectRoute` → `quickConnect` (`FreeProviders.detect/best`, `ProviderTester`); failover `Router.firstSuccess` + `Cooldown`.
 - Update → `Updater.check/download/installNow` → `UpdateCard`; highlights `UpdatePolicy.highlights`.
-- Voice → `VoiceHub.listen/say` (`NeuralSpeaker` Gemini TTS first, device TTS fallback); wake → `WakeService.run` → `WakeMatcher.match`.
+- Voice → `VoiceHub.listen/say` (see Voice 1.15); wake → `WakeService.run` → `WakeMatcher.match`.
 - Skills → `SkillRepository`; teach → `Recorder` → `Demonstration.build` → `TeachSession`.
 - MCP → `McpRegistry` → `McpClient`; verb `AgentAction.McpCall`.
 - Update → `Updater.check/downloadAndInstall` → `UpdatePolicy.signerOk`.
@@ -25,6 +25,12 @@
 - UI identity «حضور» (1.7) → `core-ui/Presence.kt` (`AuroraBackground`, `glass`, `PresenceOrb`, `GlassDock`, `LivePill`, `SegmentedTabs`); palette in `BrandConfig`, font Alexandria in `Theme.kt`. Wake status → `WakeStatus.state`.
 - App atlas (1.8) → `core-agent/Atlas.kt` `AppAtlas` (screen signature, edges, routes, style samples) → fast path in `MissionEngine`; background learning → `app/Learning.kt` `AtlasHub` via `AccessibilityHub.onUserEvent`; saved to `filesDir/atlas.json`. Cloud then local brain → `brainComplete`.
 - Shift (1.9) → `core-agent/Shift.kt` (`ShiftPlan`, `Ledger`, `ApprovalBox`, `ShiftTalk`, `ShiftLibrary`) → `app/Shifts.kt` `ShiftController` (loop, dim wake lock, payment via `ApprovalCenter.ask` 5 min, `summary`) → `TemplateController.start(shift = ShiftLimits)` → `MissionEngine(payApproval)`. UI `feature-mission/ShiftScreen.kt`, route `ShiftRoute`, voice hook in `WakeService.handle`. Black box (1.9.2) → `ShiftJournal`/`JournalEntry` in `Shift.kt`, persisted `filesDir/shift-journal.json`, shots `filesDir/shift-shots` (last 30) via `VisionReader.screenshot`, `ShiftController.alert/report`, section in `DiagnosticReport`. Survival (1.10) → `ShiftService` (specialUse foreground service, ongoing notification), resume index in DataStore `index`, `ShiftGuard` battery/heat with hysteresis, `ShiftReadiness` card (battery exemption, notifications, accessibility, OEM autostart). Account safety (1.11) → `AccountSafety.restricted` (Mission.kt), `MissionEngine(stopOnBlock)` → `TemplateRun.blocked/reason`; `DailyBudget`/`AppDay` per app per day in DataStore `apps`; human rest between tasks; `ShiftController.rehearse` (2 min, no send).
+- Voice (1.15): `VoiceHub.say/preview` → `begin` (one talk at a time, `speaking`, `quiet()`) → `NeuralSpeaker.speech(text, s, online, patience)` → else `LocalVoice.speech` → both return `core-voice/SpeechPlayer.kt` `Speech`, played by the one `SpeechPlayer`. `PcmPolish` (high-pass, peak, 8 ms fades). `Tashkeel` (libtashkeel network in pure Kotlin, weights `core-voice/src/main/assets/tashkeel.bin` half floats in graph order, MIT in docs/licenses). Offline: `VoiceHub.online()` first, cached cloud samples via `NeuralSpeaker.kept`. `neuralVoice = "piper-ar-kareem"` means always Kareem.
+- Home (1.16): orb, one line, composer. `HomeUiState.rows/updateLine` feed the single status pill and its sheet; `work` slot = template run card, `update` slot = `UpdateCard` in the sheet. Recent tasks live in the Tasks tab only.
+- Text budget (1.16): `ScreenHeader` subtitle is a help sheet (`HelpButton`), `ToggleRow(help=)`, `MoreSection` (one line, expands), `TileGrid`. Settings main shows values only; learning + forget moved to AI_PRIVACY page.
+- Light dot (1.16): `AccessibilityHub.beforeTap` awaited in `AndroidPorts.tap`; `PipOverlay` sets it and draws `LightDot`.
+- Motion helpers (1.16): `Swap`, `Reveal`, `LazyItemScope.placed()`, `Modifier.hero(key)` (shared bounds through `NavHost`), all honour `LocalMirsad.reduceMotion` (app switch or system).
+- UI audit: before 1.15 fixed heights 8, spinners 11, reduced motion 19; after 1.16.1 fixed heights 4, spinners 11, reduced motion 13 (the 13 use `LocalMirsad.reduceMotion`, which the audit regex does not know, or only fade colours).
 
 ## Decisions
 - Proven toolchain: AGP 9.1.1 built-in Kotlin 2.2.10, Gradle 9.3.1, SDK 37, minSdk 29, JDK 17. CI is the compiler.
@@ -34,6 +40,8 @@
 - Release signing only from repository secrets; evaluation-signed builds are never published.
 - Payments are never automated: outside a shift they are refused; inside a shift they wait for the owner up to 5 minutes, then are cancelled and the shift continues.
 - The shift summary reads only from the ledger, so it never states a number that wasn't observed.
+- LiteRT-LM stays 0.16.1: 0.17.0 to 0.21.0 depend on kotlin-stdlib 2.4.0 and the AGP built-in Kotlin 2.2.10 refuses it (tried 2026-12-23). onnxruntime-android 1.28.2 is not on Maven, so its JNI cannot share sherpa's library; that is why the diacritizer is pure Kotlin.
+- Kareem noise 0.45/0.6. Pausal endings (no final vowel, ة → ه) measured equal to full endings (4.7% vs 4.6% CER) and kept because spoken Arabic does it.
 
 ## Solved bugs
 - Missing gradle-wrapper.jar broke every CI build (0.2.2).
@@ -52,6 +60,10 @@
 - Wake word silent (until 1.12): Whisper tiny/base transcribe «مرصاد» as «مصر/نسر/مرسة»; exact-ish matcher caught 3/44 real transcripts. English KWS (gigaspeech) caught 2/15; MFCC+DTW did not separate. Consonant skeleton matcher: 14/44, no hits on common words.
 
 - Model downloads failing (until 1.13): non-foreground worker stopped at 10 min; 416 after full part treated as permanent; 20-attempt cap.
+- Kareem sounded distorted: he was trained on diacritized text and got none. Whisper-small CER 23.8% plain, 4.7% with tashkeel. Shadda must come before the vowel (espeak misreads the reverse; 6.9%). «اً» must become «ًا» or tanween doubles.
+- Trying a voice offline was silent: preview only called the cloud, and `pickModel` hit the network before the cache.
+- Clipped last word / clicks: track started before data, no fades, drain loop compared the head with itself. Now `stop()` then wait for the remaining frames.
+- Wake recorded Mirsad's own «نعم؟»: `WakeService` waits for `VoiceHub.quiet()`. Trade-off: no spoken «توقف» while he is talking.
 
 ## Open issues
 - Gemma 4 audio/image input not yet used; Whisper and OCR still handle hearing and screen images. Dedicated wake keyword spotter not yet added.

@@ -81,7 +81,7 @@ private fun ModelBody(
     }, style = MaterialTheme.typography.labelMedium)
     OutlinedButton(onClick = { onPause(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف مؤقت", "Pause")) }
    }
-   ModelState.READY -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+   ModelState.READY -> FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (m.kind == ModelKind.LLM) {
      if (active == m.id) StatusChip(t("مفعّل", "Active"), MirsadIcons.Check, Tone.GOOD)
      else Button(onClick = { onActivate(m.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تفعيل", "Activate")) }

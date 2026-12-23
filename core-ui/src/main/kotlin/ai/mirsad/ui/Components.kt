@@ -183,11 +183,12 @@ fun MoreSection(title: String, value: String? = null, icon: ImageVector? = null,
 
 data class Tile(val label: String, val icon: ImageVector, val open: () -> Unit)
 
-/** أبواب ثانوية متجاورة، اثنان في كل صف. */
+/** أبواب ثانوية متجاورة، اثنان في كل صف، وواحد مع الخط الكبير كي لا تنكسر الكلمات. */
 @Composable
 fun TileGrid(tiles: List<Tile>) {
+ val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f) 1 else 2
  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-  tiles.chunked(2).forEach { pair ->
+  tiles.chunked(columns).forEach { pair ->
    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     pair.forEach { tile ->
      Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).entrance().glass(MaterialTheme.shapes.medium).pressable(onClick = tile.open).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -196,7 +197,7 @@ fun TileGrid(tiles: List<Tile>) {
       Text(tile.label, style = MaterialTheme.typography.labelLarge)
      }
     }
-    if (pair.size == 1) Spacer(Modifier.weight(1f))
+    if (pair.size < columns) Spacer(Modifier.weight(1f))
    }
   }
  }

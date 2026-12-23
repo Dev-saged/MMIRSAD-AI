@@ -173,7 +173,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
    val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
    val voice = ai.mirsad.ai.CloudVoice.voices.firstOrNull { it.id == s.neuralVoice }
    val brain = providers.filter { it.enabled }.let { on -> when {
-    on.isEmpty() -> if (s.arabic) "لا مزود سحابي بعد · محلي فقط" else "No cloud provider yet · local only"
+    on.isEmpty() -> if (s.arabic) "لا مزود سحابي بعد" else "No cloud provider yet"
     else -> (working ?: on.first().name) + (if (on.size > 1) (if (s.arabic) " يعمل · ${on.size - 1} احتياطي" else " working · ${on.size - 1} backup") else (if (s.arabic) " يعمل" else " working"))
    } }
    SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },

@@ -1,11 +1,9 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-23, 1.14.1)
-- Published: 1.13.0 (resumable foreground downloads for models + updates, settings «التطبيق» card with update check, models maintenance), 1.14.0 (Arabic-only voice, draw-phase animations, PrimaryButton, compatibility shots, new README, compose-ui-motion gate), 1.14.1 (tile wrap at large font, voice copy).
-- Sajed added the `compose-ui-motion` skill, `tools/ui_audit.py` and a UI quality gate + token rules in CLAUDE.md (2026-12-22). Follow them: audit first, motion kit in `core-ui/.../ui/motion` (pristine files), gate per screen.
-- Audit after 1.14: flat 1 (arena, intentionally), colors 0, emoji 0, fixed heights 8 (decorative), spinners 11 (action/progress only).
-- Compatibility shots: release assets `shot-<home|settings|voice|models|shift>-<100|130|200>.png`; reviewed by eye for 1.14 (fixed settings tiles).
-- Not verified on a real phone: download resume across real network loss, update worker install path, Kareem auto-download, all UI since 1.7.
+## State (2026-12-23, 1.16.1)
+- Plan 1.15 «صافي» done: 1.15.0/1.15.1 voice, 1.16.0 interface + light dot + shared element, 1.16.1 library upgrades (Compose BOM 2026.12.00, WorkManager 2.12.0, OkHttp 5.5.1). LiteRT-LM pinned at 0.16.1 (needs Kotlin 2.4). Details in repo-map (Voice 1.15, Home 1.16, Text budget, Light dot, Motion helpers).
+- The app can be compiled and unit-tested in the workspace: Android SDK from dl.google.com, Maven Central through maven-central.storage-download.googleapis.com in `~/.gradle/init.d` (never in the repo), JDK 21 toolchain override. `./gradlew :app:compileReleaseKotlin` ≈ 1.5–6 min. CI remains the judge.
+- Not verified on a real phone: everything since 1.7, and above all how Kareem sounds now, offline fallback with the network cut, light dot, wake after «نعم؟».
 
 ## Added in 1.13–1.14
 - `core-models/Resume.kt` `ResumePlan` (+ `ResumeTest`), `ModelDownloadWorker` rewrite, `DownloadLeftovers`, `ModelStore.verify/repair`, models module manifest (dataSync).
@@ -43,4 +41,5 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Sajed tests 1.14.1 on his phone (download with network cut, «حدّث نماذجي», «افحص التحديث», Kareem) and sends the diagnostic report. Then 1.15: shared-element card→detail (gate item 4), animated KPI numbers, Gemma 4 one brain if LocalBench allows.
+- Sajed listens to Kareem on 1.16.1 with the internet off, tries the voices, and says whether the home/settings are calm enough.
+- Deferred by decision: better Arabic voice than Kareem (Levantine VITS needs its own phonemizer), Kotlin 2.4 upgrade to unlock LiteRT-LM 0.21, Gemma 4 as the one brain after LocalBench numbers from his phone, AppFunctions, Play flavor.

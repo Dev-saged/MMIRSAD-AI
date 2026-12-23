@@ -38,6 +38,8 @@ for sc in 100 130 200; do
  done
 done
 adb shell am force-stop ai.mirsad
+adb logcat -d -s MIRSAD_SHOT:I | grep tashkeel | tail -1 | tee "$out/tashkeel.txt"
+grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::Tashkeel did not run in the release build (API $api)"; exit 1; }
 ls "$out/shots" | tee "$out/shots.txt"
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
 summary=$(grep MIRSAD_E2E_SUMMARY "$out/e2e.log" | tail -1)

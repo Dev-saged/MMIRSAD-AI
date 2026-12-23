@@ -98,9 +98,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
  BoxWithConstraints(Modifier.fillMaxSize()) {
  val tall = maxHeight
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = tall).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-   Text(state.assistantName, style = MaterialTheme.typography.headlineSmall)
-   Spacer(Modifier.weight(1f))
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+   Text(state.assistantName, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.headlineSmall)
    // الأهم أولاً: تحديث جاهز، ثم تنبيه متعطل، ثم عمل جارٍ، ثم «يسمعك»
    val broken = state.wakeText != null && !state.wakeLive
    val (line, color) = when {
@@ -110,7 +109,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
     state.wakeText != null -> state.wakeText.orEmpty() to BrandConfig.Aqua
     else -> (state.rows.firstOrNull { it.tone == Tone.WARN }?.let { it.title + " · " + it.value } ?: t("جاهز", "Ready")) to (if (state.rows.any { it.tone == Tone.WARN }) MaterialTheme.colorScheme.error else BrandConfig.Aqua)
    }
-   LivePill(line, live = state.updateLine != null || state.wakeLive || actions.missionLive != null, color = color, modifier = Modifier.weight(4f, fill = false).heightIn(min = 44.dp)) { sheet = true }
+   LivePill(line, live = state.updateLine != null || state.wakeLive || actions.missionLive != null, color = color, modifier = Modifier.weight(1f, fill = false).heightIn(min = 44.dp)) { sheet = true }
   }
 
   Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -25,7 +25,7 @@
 | PARTIAL | محلي فقط / هجين / سحابي | `PlanningService` | لا اختبار تكامل للتوجيه داخل التطبيق |
 | PARTIAL | نماذج محلية LiteRT-LM | `CatalogTest`، `LocalEngine` | استدلال حي غير مختبر في CI |
 | PARTIAL | STT (Whisper، Android، سحابي) والعربية الفلسطينية | `VoiceTest` | Whisper على ARM فقط، دقة اللهجة بحسب النموذج |
-| PARTIAL | TTS بصوت وسرعة ومقاطعة | `Speaker` | غير مختبر آلياً |
+| PARTIAL | TTS بصوت وسرعة ومقاطعة | `SpeechPlayer`، `SpeechTest` | السماع على هاتف حقيقي معلّق |
 | PARTIAL | عبارة التنبيه | `WakeService`، `VoiceTest` | الشاشة مضاءة فقط، لا بدء بعد إعادة التشغيل |
 | PARTIAL | الرؤية/OCR | `VisionReader` | Android 11+ فقط؛ MediaProjection على 10 غير منفّذ |
 | PARTIAL | MCP | `McpTest` بخادم وهمي | لا اختبار مع خادم حقيقي |
@@ -80,3 +80,7 @@
 | Settings update check, models maintenance (verify, repair, resume, clean leftovers) | PARTIAL | on-device check pending |
 | Arabic-only voice (no device TTS), Kareem auto-download | PARTIAL | on-device check pending |
 | Compatibility shots at 100/130/200% font for five main screens | PARTIAL | E2E `shots/`; visual review per release |
+| On-device tashkeel before Kareem speaks | PASS | `SpeechTest` (matches the original network), E2E `tashkeel` check in the release build |
+| Instant offline voice, cached cloud samples, mid-reply takeover | PARTIAL | `VoiceHub.speak/preview`; network cut on a real phone pending |
+| Text budget: one status pill, value-only settings, help sheets | PARTIAL | compatibility shots 100/130/200 reviewed; Sajed's opinion pending |
+| Light dot before each tap | PARTIAL | `LightDot`, `AccessibilityHub.beforeTap`; seen on a real phone pending |
