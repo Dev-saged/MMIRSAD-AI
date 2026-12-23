@@ -85,3 +85,4 @@
 | Text budget: one status pill, value-only settings, help sheets | PARTIAL | compatibility shots 100/130/200 reviewed; Sajed's opinion pending |
 | Light dot before each tap | PARTIAL | `LightDot`, `AccessibilityHub.beforeTap`; seen on a real phone pending |
 | Command field stays above the keyboard | PASS | E2E compares the field with the keyboard top on API 29 and 34 |
+| Opens and stays alive with no network | PASS | `PolicyTest.lostNetworkIsAnIOException`; E2E opens it offline on API 29 and 34 |

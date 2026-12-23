@@ -93,7 +93,7 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check brain >/dev/null 2>&1
  wait_check brain 260
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/brain.txt"
- adb shell dumpsys window | grep -m1 mCurrentFocus | tee -a "$out/brain.txt"
+ adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | tee -a "$out/brain.txt"
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
