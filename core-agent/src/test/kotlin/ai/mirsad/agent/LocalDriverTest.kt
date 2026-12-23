@@ -66,6 +66,12 @@ class LocalDriverTest {
   for (c in listOf("شغل الواي فاي", "أطفئ البلوتوث", "turn off wifi")) assertTrue(c, LocalDriver.parse(tap, s, emptyList(), c) is MissionMove.Act)
  }
 
+ @Test fun reachesSwitchesThatHaveNoText() {
+  val s = screen(UiElement(4, Role.SWITCH, resourceId = "android:id/switch_widget", bounds = Bounds(0, 0, 10, 10), clickable = true))
+  assertEquals(AgentAction.Tap(Selector(id = 4)), (LocalDriver.parse("""{"do":"tap","id":4}""", s, emptyList(), "شغل الواي فاي") as MissionMove.Act).step.action)
+  assertTrue(LocalDriver.parse("""{"do":"tap","id":4}""", s, listOf("اضغط على العنصر رقم 4"), "شغل الواي فاي") is MissionMove.Finish)
+ }
+
  @Test fun findsTheAppTheOwnerNamed() {
   val known = { n: String -> n in setOf("ملفاتي", "الواتساب", "متجر بلاي") }
   assertEquals("ملفاتي", LocalDriver.firstApp(command, known))

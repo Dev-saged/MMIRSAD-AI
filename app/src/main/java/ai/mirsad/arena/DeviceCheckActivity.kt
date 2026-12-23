@@ -68,7 +68,14 @@ class DeviceCheckActivity : ComponentActivity() {
   val ask = "افتح الإعدادات وادخل على Battery"
   log("plan=${graph.planner.plan(ask, null)}")
   log("take=${graph.templates.take(ask, PlanningService.LOCAL_STEPS, true)}")
-  withTimeoutOrNull(400_000) { while (graph.templates.run.value.phase == RunPhase.RUNNING) { log("online=${graph.voice.online()} now=${graph.templates.run.value.now}"); delay(5_000) } }
+  withTimeoutOrNull(400_000) { 
+   var seen = ""
+   while (graph.templates.run.value.phase == RunPhase.RUNNING) {
+    val now = "online=${graph.voice.online()} now=${graph.templates.run.value.now}"
+    if (now != seen) { log(now); seen = now }
+    delay(100)
+   }
+   }
   log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure}")
  }
 }

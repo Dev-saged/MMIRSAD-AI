@@ -86,10 +86,12 @@ if [ "${BRAIN:-0}" = 1 ]; then
  wait_check brain 260
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/brain.txt"
  adb shell dumpsys window | grep -m1 mCurrentFocus | tee -a "$out/brain.txt"
- grep -q "run=DONE" "$out/brain.txt" && grep -q "online=false" "$out/brain.txt" && grep -q "SubSettings" "$out/brain.txt" || { echo "::error::The offline mission did not finish (API $api)"; exit 1; }
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
+ adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
+ adb logcat -d -b crash > "$out/brain-crash.txt"
  adb shell svc wifi enable; adb shell svc data enable
+ grep -q "run=DONE" "$out/brain.txt" && grep -q "online=false" "$out/brain.txt" && grep -q "SubSettings" "$out/brain.txt" || { echo "::error::The offline mission did not finish (API $api)"; exit 1; }
 fi
 ls "$out/shots" | tee "$out/shots.txt"
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }

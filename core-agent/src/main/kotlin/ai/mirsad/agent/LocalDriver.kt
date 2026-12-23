@@ -58,9 +58,9 @@ Rules:
    return "GOAL: ${TextSafety.clean(command, 300)}\nDONE SO FAR: ${done.joinToString("; ") { TextSafety.clean(it, 80) }}\n${screen(s)}"
   }
 
-  /** عنصر بتسمية وحيدة يُستهدف باسمه فيصمد لو تحركت القائمة، وإلا برقمه. */
+  /** عنصر بنص ظاهر وحيد يُستهدف باسمه فيصمد لو تحركت القائمة، وإلا برقمه؛ كثير من المفاتيح بلا نص. */
   private fun selector(e: UiElement, s: ScreenState) =
-   if (e.label.isNotBlank() && s.elements.count { it.label == e.label } == 1) Selector(text = e.label) else Selector(id = e.id)
+   if (listOf(e.text, e.desc).any { !it.isNullOrBlank() } && s.elements.count { it.label == e.label } == 1) Selector(text = e.label) else Selector(id = e.id)
 
   fun parse(raw: String, s: ScreenState, recent: List<String>, command: String): MissionMove? {
    val body = ActionParser.extractJson(raw) ?: return null
@@ -72,7 +72,7 @@ Rules:
     "tap", "click" -> {
      target ?: return null
      // المفتاح الذي قلبناه للتو وصار في وضعه الجديد لا يُقلب مرة ثانية
-     if ((target.role == Role.SWITCH || target.role == Role.CHECKBOX) && recent.takeLast(3).any { !it.startsWith("failed") && it.contains(target.label) && target.label.isNotBlank() }) return MissionMove.Finish("")
+     if ((target.role == Role.SWITCH || target.role == Role.CHECKBOX) && recent.takeLast(3).any { !it.startsWith("failed") && (target.label.isNotBlank() && it.contains(target.label) || it.contains(Describe.action(AgentAction.Tap(selector(target, s)), true))) }) return MissionMove.Finish("")
      // لا يُقلب مفتاح لم يطلب صاحب الهاتف قلبه: وصلنا إلى الشاشة المطلوبة، أو لا نعرف ماذا نفعل
      if (target.role == Role.SWITCH && !asksToToggle(command)) return if (recent.any { !it.startsWith("failed") && !it.startsWith("atlas:") && it != "no decision" }) MissionMove.Finish("") else null
      AgentAction.Tap(selector(target, s))
