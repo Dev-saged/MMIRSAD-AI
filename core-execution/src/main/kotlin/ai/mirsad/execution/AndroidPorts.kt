@@ -176,6 +176,7 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
 
  private suspend fun tap(e: UiElement?, long: Boolean): Boolean {
   e ?: return false
+  AccessibilityHub.beforeTap?.invoke(e.bounds.centerX.toFloat(), e.bounds.centerY.toFloat())
   val n = node(e)
   if (n != null && !n.isPassword) {
    val c = clickableAncestor(n, long)

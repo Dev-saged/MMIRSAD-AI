@@ -2,6 +2,7 @@
 
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.placed
 import ai.mirsad.ai.*
 import ai.mirsad.memory.KeyView
 import ai.mirsad.network.Connection
@@ -42,7 +43,7 @@ fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (Str
   item { top() }
   if (list.isEmpty()) item { EmptyState(MirsadIcons.Cloud, t("لا مزودين", "No providers"), t("أضف مزوداً لاستخدامه في الوضع الهجين أو السحابي.", "Add one to use Hybrid or Cloud mode.")) }
   items(list, key = { it.id }) { p ->
-   SectionCard(modifier = Modifier.animateItem()) {
+   SectionCard(modifier = placed()) {
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).pressable { onOpen(p.id) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
      IconBadge(if (p.connection == Connection.LAN) MirsadIcons.Phone else MirsadIcons.Cloud, if (p.enabled) Tone.INFO else Tone.NEUTRAL)
      Column(Modifier.weight(1f)) {

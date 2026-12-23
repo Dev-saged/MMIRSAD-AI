@@ -111,7 +111,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    }, label = "tabs") { current ->
     tabs.SaveableStateProvider(current.name) { ProvideStagger(current) {
      when (current) {
-      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }) { id -> tab = Tab.TASKS; tasks.popToRoot(); tasks.push("task:$id") }
+      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }, onBrain = { openSettings(SettingsPage.AI_PRIVACY) })
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
       Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME }) }
@@ -140,16 +140,12 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
     scope.launch { graph.history.delete(id) }; stack.pop()
    }
   } else HistoryScreen(tasks, s.historyEnabled, loading = loaded == null, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() } }) {
-   Spacer(Modifier.height(8.dp))
-   SectionCard(t("المهمات المستمرة", "Ongoing missions"), MirsadIcons.Bolt) {
-    ai.mirsad.ui.NavRow(t("الوردية", "Shift"), t("يدير نشاطك اليومي في الساعات التي تحددها، ويخبرك بما أنجز", "Runs your daily activity in the hours you set and tells you what it did"), MirsadIcons.Clock, onClick = { stack.push("shift") })
-    ai.mirsad.ui.NavRow(t("مهمة تعمل لساعات", "A mission that runs for hours"), t("ترد وتبحث وتتواصل حتى تضغط إيقاف", "Replies, searches and reaches out until you stop"), MirsadIcons.Bolt, onClick = { stack.push("mission") })
-   }
-   Spacer(Modifier.height(8.dp))
-   SectionCard(t("المهارات", "Skills"), MirsadIcons.Sparkle) {
-    ai.mirsad.ui.NavRow(t("استوديو القوالب", "Template studio"), t("الصق ما تريد، فيرتبه مراحل جاهزة بمعاملات", "Paste what you want; get runnable stages with parameters"), MirsadIcons.Layers, onClick = { stack.push("templates") })
-    ai.mirsad.ui.NavRow(t("مهاراتك والتعليم بالعرض", "Your skills and teach by showing"), t("خطوات تكررها بعبارة واحدة", "Repeated steps behind one phrase"), MirsadIcons.Hand, onClick = onSkills)
-   }
+   ai.mirsad.ui.TileGrid(listOf(
+    ai.mirsad.ui.Tile(t("الوردية", "Shift"), MirsadIcons.Clock) { stack.push("shift") },
+    ai.mirsad.ui.Tile(t("مهمة لساعات", "Hours-long mission"), MirsadIcons.Bolt) { stack.push("mission") },
+    ai.mirsad.ui.Tile(t("القوالب", "Templates"), MirsadIcons.Layers) { stack.push("templates") },
+    ai.mirsad.ui.Tile(t("المهارات", "Skills"), MirsadIcons.Hand, onSkills),
+   ))
   }
  }
 }
@@ -173,17 +169,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     UpdateState.Unsupported -> t("هذه النسخة لا تُحدَّث تلقائياً", "This build doesn't self-update")
     else -> ""
    }
-   val storage by produceState("", s.localModel) {
-    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-     val root = java.io.File(activity.noBackupFilesDir, "models")
-     val all = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-     val parts = root.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.sumOf { it.length() }
-     val mb = { b: Long -> if (b >= 1L shl 30) "%.1f GB".format(b / 1073741824.0) else "${b / 1_048_576} MB" }
-     (if (s.arabic) "النماذج تشغل " else "Models use ") + mb(all) + (if (parts > 0) (if (s.arabic) " · منها تنزيلات ناقصة " else " · unfinished downloads ") + mb(parts) else "")
-    }
-   }
    val working by ai.mirsad.ai.Router.working.collectAsState()
-   val atlasStats by graph.atlas.stats.collectAsState()
    val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
    val voice = ai.mirsad.ai.CloudVoice.voices.firstOrNull { it.id == s.neuralVoice }
    val brain = providers.filter { it.enabled }.let { on -> when {
@@ -197,15 +183,15 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     wakeLine = when (wake) { WakeStatus.Kind.LISTENING, WakeStatus.Kind.HEARD -> if (s.arabic) "يسمع الآن" else "Listening"; WakeStatus.Kind.NO_MIC -> if (s.arabic) "ينقص الميكروفون" else "Needs mic"; WakeStatus.Kind.NO_MODEL -> if (s.arabic) "ينقص نموذج السماع" else "Needs model"; else -> "" },
     wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
     brainLine = brain,
-    learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
-    onForget = { graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { graph.atlas.clear() } },
     updateLine = updLine, updateBusy = upd is UpdateState.Checking || upd is UpdateState.Downloading,
-    onCheckUpdate = { graph.scope.launch { graph.updater.check(force = true) } },
-    storageLine = storage, onModels = onModels,
-    onWakeToggle = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) })
+    onCheckUpdate = { when (upd) { is UpdateState.Ready -> onHome(); is UpdateState.Available -> graph.scope.launch { graph.updater.download() }; else -> graph.scope.launch { graph.updater.check(force = true) } } },
+    onModels = onModels)
   }
-  SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM ->
-   SettingsSubPage(page, s, update, back) { scope.launch { graph.memory.clear() } }
+  SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM -> {
+    val atlasStats by graph.atlas.stats.collectAsState()
+    SettingsSubPage(page, s, update, back, learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
+     onForget = { graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { graph.atlas.clear() } }, onProviders = onAi) { scope.launch { graph.memory.clear() } }
+  }
   SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic, back)
   SettingsPage.SECURITY -> {
    val eventsFlow = remember { graph.security.recent() }

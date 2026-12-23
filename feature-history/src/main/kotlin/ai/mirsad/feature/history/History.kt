@@ -1,5 +1,7 @@
 package ai.mirsad.feature.history
 
+import ai.mirsad.ui.motion.placed
+import ai.mirsad.ui.motion.hero
 import ai.mirsad.ui.motion.entrance
 import ai.mirsad.ui.motion.shimmer
 import ai.mirsad.database.TaskStepEntity
@@ -57,12 +59,13 @@ fun HistoryScreen(tasks: List<TaskView>, enabled: Boolean, loading: Boolean = fa
     if (tasks.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text(t("مسح الكل", "Clear all")) }
    }
   }
+  item { extra() }
   if (!enabled) item { StatusChip(t("السجل متوقف من الإعدادات", "History is off in Settings"), MirsadIcons.Lock, Tone.WARN) }
   // هيكل وميض أثناء التحميل بدل «لا مهام» الكاذبة
   if (loading) items(4) { i -> SkeletonRow(i) }
   else if (tasks.isEmpty()) item { EmptyState(MirsadIcons.Tasks, t("لا مهام بعد", "No tasks yet"), t("ابدأ من الرئيسية وستظهر هنا.", "Start from Home and they will appear here.")) }
   items(tasks, key = { it.id }) { task ->
-   Row(Modifier.animateItem().entrance().fillMaxWidth().glass().pressable { onOpen(task.id) }.padding(12.dp),
+   Row(placed().hero("task-" + task.id).entrance().fillMaxWidth().glass().pressable { onOpen(task.id) }.padding(12.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     IconBadge(if (task.source == "voice") MirsadIcons.Mic else if (task.dryRun) MirsadIcons.Screen else MirsadIcons.Tasks, tone(task.status), 38)
     Column(Modifier.weight(1f)) {
@@ -72,7 +75,6 @@ fun HistoryScreen(tasks: List<TaskView>, enabled: Boolean, loading: Boolean = fa
     StatusChip(label(task.status), tone = tone(task.status))
    }
   }
-  item { extra() }
  }
  if (confirm) AlertDialog(onDismissRequest = { confirm = false },
   title = { Text(t("مسح كل السجل؟", "Clear all history?")) },
@@ -87,7 +89,7 @@ fun TaskDetailScreen(task: TaskView?, steps: List<TaskStepEntity>, onBack: () ->
   item { ScreenHeader(t("تفاصيل المهمة", "Task details"), onBack = onBack) }
   if (task == null) { item { EmptyState(MirsadIcons.Info, t("المهمة غير موجودة", "Task not found"), "") }; return@LazyColumn }
   item {
-   SectionCard {
+   SectionCard(modifier = Modifier.hero("task-" + task.id)) {
     Text(task.command, style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
      StatusChip(label(task.status), tone = tone(task.status))

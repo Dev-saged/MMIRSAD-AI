@@ -1,5 +1,6 @@
 package ai.mirsad.feature.screencontrol
 
+import ai.mirsad.accessibility.AccessibilityHub
 import ai.mirsad.execution.ApprovalRequest
 import ai.mirsad.tools.Bounds
 import ai.mirsad.ui.BrandConfig
@@ -7,12 +8,19 @@ import ai.mirsad.ui.Mascot
 import ai.mirsad.ui.MascotMood
 import ai.mirsad.ui.MirsadIcons
 import ai.mirsad.ui.MirsadTheme
+import ai.mirsad.ui.motion.rememberMotionEnabled
 import ai.mirsad.ui.t
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +52,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** حالة اللوحة العائمة كما تعرضها الواجهة. */
@@ -88,6 +100,7 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
  private var view: ComposeView? = null
  private var highlight: ComposeView? = null
  private var owner: OverlayOwner? = null
+ private val dot = MutableStateFlow<TapPoint?>(null)
  private val params = WindowManager.LayoutParams(
   WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
   WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -109,7 +122,7 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
   owner = o
   val hl = ComposeView(context).apply {
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
-   setContent { val s by state.collectAsState(); TargetHighlight(s.target) }
+   setContent { val s by state.collectAsState(); TargetHighlight(s.target); LightDot(dot) }
   }
   val v = ComposeView(context).apply {
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -128,14 +141,49 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
   requireNotNull(wm).addView(hl, full)
   wm.addView(v, params)
   highlight = hl; view = v
+  AccessibilityHub.beforeTap = { x, y -> dot.value = TapPoint(x, y, SystemClock.uptimeMillis()); if (ValueAnimator.areAnimatorsEnabled()) delay(TRAVEL_MS + 40L) }
   true
  }.getOrDefault(false)
 
  fun hide() {
+  if (view != null) AccessibilityHub.beforeTap = null
+  dot.value = null
   runCatching { view?.let { wm?.removeViewImmediate(it) } }
   runCatching { highlight?.let { wm?.removeViewImmediate(it) } }
   view = null; highlight = null
   owner?.stop(); owner = null
+ }
+}
+
+private const val TRAVEL_MS = 200
+
+internal data class TapPoint(val x: Float, val y: Float, val at: Long)
+
+/** نقطة ضوء تنتقل إلى حيث سيضغط مرصاد، تتوهج عند الوصول ثم تخفت؛ فيرى صاحبه كل نقرة قبل حدوثها. */
+@Composable
+private fun LightDot(points: StateFlow<TapPoint?>) {
+ val point by points.collectAsState()
+ val motion = rememberMotionEnabled()
+ val pos = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+ val ripple = remember { Animatable(1f) }
+ val alpha = remember { Animatable(0f) }
+ LaunchedEffect(point) {
+  val p = point ?: run { alpha.snapTo(0f); return@LaunchedEffect }
+  val to = Offset(p.x, p.y)
+  if (!motion || alpha.value < 0.05f) pos.snapTo(to)
+  alpha.snapTo(1f); ripple.snapTo(0f)
+  if (motion) { pos.animateTo(to, tween(TRAVEL_MS, easing = FastOutSlowInEasing)); ripple.animateTo(1f, tween(420)) } else ripple.snapTo(1f)
+  delay(900)
+  alpha.animateTo(0f, tween(260))
+ }
+ Canvas(Modifier.fillMaxSize()) {
+  val a = alpha.value
+  if (a <= 0f) return@Canvas
+  val r = 11.dp.toPx()
+  drawCircle(Brush.radialGradient(listOf(BrandConfig.Violet.copy(alpha = 0.55f * a), Color.Transparent), pos.value, r * 3.2f), r * 3.2f, pos.value)
+  drawCircle(BrandConfig.Lilac.copy(alpha = a), r, pos.value)
+  drawCircle(Color.White.copy(alpha = 0.9f * a), r * 0.42f, pos.value)
+  if (ripple.value < 1f) drawCircle(BrandConfig.Lilac.copy(alpha = (1f - ripple.value) * a), r * (1f + 2.6f * ripple.value), pos.value, style = Stroke(2.dp.toPx()))
  }
 }
 

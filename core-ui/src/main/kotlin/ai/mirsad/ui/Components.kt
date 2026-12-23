@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,7 +113,7 @@ fun NavRow(title: String, subtitle: String? = null, icon: ImageVector? = null, t
 }
 
 @Composable
-fun ToggleRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, help: String? = null, onChange: (Boolean) -> Unit) {
  Row(
   Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
    .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -120,7 +123,7 @@ fun ToggleRow(title: String, subtitle: String? = null, checked: Boolean, enabled
    Text(title, style = MaterialTheme.typography.titleSmall)
    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
-  Spacer(Modifier.width(12.dp))
+  if (help != null) HelpButton(title, help) else Spacer(Modifier.width(12.dp))
   Switch(checked, onChange, enabled = enabled)
  }
 }
@@ -175,5 +178,26 @@ fun MoreSection(title: String, value: String? = null, icon: ImageVector? = null,
    Icon(MirsadIcons.Forward, if (open) t("إغلاق", "Close") else t("فتح", "Open"), Modifier.size(18.dp).graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
   }
   if (open) Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+ }
+}
+
+data class Tile(val label: String, val icon: ImageVector, val open: () -> Unit)
+
+/** أبواب ثانوية متجاورة، اثنان في كل صف. */
+@Composable
+fun TileGrid(tiles: List<Tile>) {
+ Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  tiles.chunked(2).forEach { pair ->
+   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    pair.forEach { tile ->
+     Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).entrance().glass(MaterialTheme.shapes.medium).pressable(onClick = tile.open).padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Icon(tile.icon, null, Modifier.size(20.dp), tint = BrandConfig.Lilac)
+      Text(tile.label, style = MaterialTheme.typography.labelLarge)
+     }
+    }
+    if (pair.size == 1) Spacer(Modifier.weight(1f))
+   }
+  }
  }
 }

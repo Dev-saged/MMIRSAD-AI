@@ -1,7 +1,10 @@
 package ai.mirsad.ui
 
+import ai.mirsad.ui.motion.LocalShared
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -57,14 +61,14 @@ fun rememberNavStack(root: String): NavStack = rememberSaveable(
 ) { NavStack(listOf(root)) }
 
 /** يعرض الوجهة الحالية بانتقال يتبع اتجاه القراءة، ويحفظ حال كل وجهة على حدة. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NavHost(stack: NavStack, modifier: Modifier = Modifier, content: @Composable (String) -> Unit) {
  val holder = rememberSaveableStateHolder()
  stack.holder = holder
  val reduce = LocalMirsad.current.reduceMotion
- AnimatedContent(
+ SharedTransitionLayout(modifier) { AnimatedContent(
   targetState = stack.current,
-  modifier = modifier,
   transitionSpec = {
    if (reduce) fadeIn(tween(90)) togetherWith fadeOut(tween(90))
    else {
@@ -74,5 +78,9 @@ fun NavHost(stack: NavStack, modifier: Modifier = Modifier, content: @Composable
    }
   },
   label = "nav",
- ) { key -> holder.SaveableStateProvider(key) { ai.mirsad.ui.motion.ProvideStagger(key) { content(key) } } }
+ ) { key ->
+  CompositionLocalProvider(LocalShared provides (this@SharedTransitionLayout to this@AnimatedContent)) {
+   holder.SaveableStateProvider(key) { ai.mirsad.ui.motion.ProvideStagger(key) { content(key) } }
+  }
+ } }
 }

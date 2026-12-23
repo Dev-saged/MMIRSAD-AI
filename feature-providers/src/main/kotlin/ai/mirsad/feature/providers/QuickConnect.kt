@@ -1,10 +1,10 @@
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.Reveal
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.ai.FreeProvider
 import ai.mirsad.ai.FreeProviders
 import ai.mirsad.ui.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,7 +74,7 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
      FilledTonalButton(onClick = { onOpenPage(fp); open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("١. احصل على مفتاح مجاني", "1. Get a free key")) }
      OutlinedButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("٢. الصق المفتاح", "2. Paste the key")) }
     }
-    AnimatedVisibility(open) {
+    Reveal(open) {
      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(t("سجّل الدخول، اضغط «Create API key»، انسخه ثم عد هنا. سيظهر شريط «وجدت مفتاحاً» تلقائياً.", "Sign in, tap “Create API key”, copy it and come back. A “found a key” bar appears automatically."), style = MaterialTheme.typography.bodySmall)
       OutlinedTextField(key, { key = it.trim().take(300) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("المفتاح", "Key")) },

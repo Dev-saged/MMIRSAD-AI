@@ -5,15 +5,16 @@ import ai.mirsad.agent.AgentPhase
 import ai.mirsad.agent.Describe
 import ai.mirsad.agent.DryRun
 import ai.mirsad.execution.ApprovalCenter
-import ai.mirsad.feature.home.Chip
 import ai.mirsad.feature.home.HomeActions
 import ai.mirsad.feature.home.HomeScreen
 import ai.mirsad.feature.home.HomeUiState
 import ai.mirsad.feature.home.PlanLine
+import ai.mirsad.feature.home.StatusRow
 import ai.mirsad.memory.AiMode
 import ai.mirsad.memory.AppSettings
 import ai.mirsad.tools.AgentAction
 import ai.mirsad.tools.Risk
+import ai.mirsad.ui.MirsadIcons
 import ai.mirsad.ui.Tone
 import ai.mirsad.ui.t
 import android.Manifest
@@ -30,7 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, onShift: () -> Unit = {}, openTask: (String) -> Unit) {
+fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, onShift: () -> Unit = {}, onBrain: () -> Unit = {}) {
  val mission by graph.missions.state.collectAsState()
  val shift by graph.shifts.ui.collectAsState()
  val ar = s.arabic
@@ -42,8 +43,6 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val connected by AccessibilityHub.service.collectAsState()
  val planning by agent.planning.collectAsState()
  val approval by ApprovalCenter.request.collectAsState()
- val recentFlow = remember { graph.history.recent(5) }
- val recent by recentFlow.collectAsState(initial = emptyList())
  var listening by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf<String?>(null) }
  var happyTap by remember { mutableStateOf(false) }
@@ -57,11 +56,13 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   val cm = activity.getSystemService(android.net.ConnectivityManager::class.java)
   if (upd is UpdateState.Available && cm?.isActiveNetworkMetered == false) graph.updater.download()
  }
- val updateText = when (val u = upd) {
-  is UpdateState.Failed -> if (ar) "تعذّر التحديث، أعد المحاولة لاحقاً" else "Update failed, try again later"
+ val updateLine = when (val u = upd) {
+  is UpdateState.Available -> if (ar) "تحديث جديد" else "New update"
+  is UpdateState.Downloading -> (if (ar) "يُنزَّل التحديث" else "Updating") + (if (u.total > 0) " " + ai.mirsad.ui.ltr("${u.done * 100 / u.total}%") else "")
+  is UpdateState.Ready -> if (ar) "التحديث جاهز" else "Update ready"
+  UpdateState.Installing -> if (ar) "يُثبَّت التحديث" else "Installing"
   else -> null
- }
- val updateAction = when (upd) { is UpdateState.Available -> if (ar) "تحديث" else "Update"; is UpdateState.Failed -> if (ar) "إعادة" else "Retry"; else -> null }
+ }.takeIf { laterFor != upd.javaClass.simpleName }
 
  fun submit(value: String, from: String) {
   error = null
@@ -117,11 +118,6 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   st.phase == AgentPhase.UNVERIFIED && connected == null -> t("نفّذت دون تأكيد: خدمة الوصول غير مفعّلة.", "Done without confirmation: the accessibility service is off.")
   else -> AgentController.phaseLabel(st.phase, ar)
  }
- val chips = listOf(
-  when (s.aiMode) { AiMode.LOCAL -> Chip(t("محلي فقط", "Local only"), Tone.GOOD); AiMode.HYBRID -> Chip(t("هجين", "Hybrid"), Tone.INFO); AiMode.CLOUD -> Chip(t("سحابي", "Cloud"), Tone.WARN) },
-  if (connected != null) Chip(t("الوصول متصل", "Accessibility on"), Tone.GOOD) else Chip(t("الوصول غير مفعّل", "Accessibility off"), Tone.NEUTRAL),
-  if (direct) Chip(t("تنفيذ مباشر", "Direct mode"), Tone.WARN) else Chip(t("معاينة أولاً", "Preview first"), Tone.INFO),
- )
  val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "افتح الخرائط ثم افتح التقويم", "اقرأ الشاشة", "دور على حالة الطقس")
  else listOf("Open YouTube and search for lofi", "Open Maps then open Calendar", "Read the screen", "Search for weather")
 
@@ -134,16 +130,25 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   WakeStatus.Kind.FAILED -> if (ar) "التنبيه متوقف · اضغط للإصلاح" else "Wake off · tap to fix"
   WakeStatus.Kind.OFF -> if (s.wakeEnabled) (if (ar) "التنبيه متوقف · اضغط للإصلاح" else "Wake off · tap to fix") else null
  }
+ val missionLive = if (shift.armed) (if (ar) "الوردية · " + (shift.task ?: if (shift.paused) "متوقفة مؤقتاً" else "بانتظار وقتها") else "Shift · " + (shift.task ?: if (shift.paused) "paused" else "waiting for its hours"))
+  else if (mission.active) (if (ar) "مهمة تعمل · رسائل ${mission.counters.sends}" else "Mission running · sent ${mission.counters.sends}") else null
+ val rows = listOfNotNull(
+  StatusRow(t("التنبيه بالصوت", "Wake by voice"), wakeText ?: if (ar) "متوقف" else "Off", MirsadIcons.Mic, if (wakeText != null && wake != WakeStatus.Kind.LISTENING && wake != WakeStatus.Kind.HEARD) Tone.WARN else Tone.INFO, onWake),
+  StatusRow(t("الوردية والمهام الطويلة", "Shift and long missions"), missionLive?.let { if (shift.armed) it + (if (ar) " · إنجازات " else " · done ") + shift.today.size else it } ?: if (ar) "لا شيء يعمل الآن" else "Nothing running", MirsadIcons.Bolt, Tone.INFO, if (shift.armed) onShift else onMission),
+  StatusRow(t("العقل", "Brain"), when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") } + " · " + if (direct) t("تنفيذ مباشر", "Direct mode") else t("معاينة أولاً", "Preview first"), MirsadIcons.Chip, Tone.INFO, onBrain),
+  StatusRow(t("خدمة الوصول", "Accessibility service"), if (connected != null) t("متصلة", "Connected") else t("غير مفعّلة · فعّلها ليتحكم بالتطبيقات", "Off · turn it on so it can control apps"), MirsadIcons.Hand, if (connected != null) Tone.GOOD else Tone.WARN) { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
+  if (upd is UpdateState.Failed) StatusRow(t("التحديث", "Update"), t("تعذّر، اضغط لإعادة المحاولة", "Failed, tap to retry"), MirsadIcons.Refresh, Tone.NEUTRAL) { graph.scope.launch { graph.updater.check(force = true) } } else null,
+ )
  HomeScreen(
   HomeUiState(
    assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
    busy = busy || planning, listening = listening, command = text, plan = lines, consentText = null,
    canRun = previewing, canNext = false,
    progress = if (plan != null && st.stepIndex >= 0 && busy) "${st.stepIndex + 1}/${plan.steps.size}" else "",
-   chips = chips, recent = recent, error = error, suggestions = suggestions,
+   rows = rows, error = error, suggestions = suggestions,
    report = if (previewing) report else emptyList(), answer = st.answer,
    needsAccessibility = needsA11y, canResume = agent.canResume,
-   updateText = updateText, updateAction = updateAction,
+   updateLine = updateLine,
    wakeText = wakeText, wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
@@ -159,32 +164,21 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop") },
    onNext = {},
    onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "الصوت العربي يُنزَّل الآن، والرد مكتوب أمامك." else "The Arabic voice is downloading; the reply is written above." } },
-   onOpenTask = openTask,
    onMascot = { happyTap = !happyTap },
    onEnableAccessibility = { runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } },
    onSaveSkill = { savingSkill = true },
-   onMission = if (shift.armed) onShift else onMission,
-   onWake = onWake,
-   missionLive = if (shift.armed) (if (ar) "الوردية · " + (shift.task ?: if (shift.paused) "متوقفة مؤقتاً" else "بانتظار وقتها") + " · إنجازات ${shift.today.size}" else "Shift · " + (shift.task ?: if (shift.paused) "paused" else "waiting for its hours") + " · done ${shift.today.size}")
-   else if (mission.active) (if (ar) "مهمة تعمل · رسائل ${mission.counters.sends}" else "Mission running · sent ${mission.counters.sends}") else null,
-   onUpdate = {
-    when {
-     upd is UpdateState.Failed -> graph.scope.launch { graph.updater.check(force = true) }
-     !graph.updater.canInstall() -> runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) }
-     else -> graph.scope.launch { graph.updater.downloadAndInstall() }
-    }
-   },
+   missionLive = missionLive,
    onResume = { agent.resume(direct) },
   ),
- ) {
-  if (laterFor != upd.javaClass.simpleName) UpdateCard(upd,
+  update = { if (laterFor != upd.javaClass.simpleName) UpdateCard(upd,
    onDownload = { graph.scope.launch { graph.updater.download() } },
    onInstall = {
     if (!graph.updater.canInstall()) runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) }
     else graph.scope.launch { graph.updater.installNow() }
    },
    onLater = { laterFor = upd.javaClass.simpleName },
-   onPause = { graph.updater.pause() })
+   onPause = { graph.updater.pause() }) },
+ ) {
   TemplateRunCard(graph) { onTemplates() }
  }
 

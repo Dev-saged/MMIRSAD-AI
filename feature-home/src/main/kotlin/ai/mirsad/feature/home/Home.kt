@@ -2,23 +2,9 @@
 
 package ai.mirsad.feature.home
 
-import ai.mirsad.memory.TaskStatus
-import ai.mirsad.memory.TaskView
-import ai.mirsad.ui.BrandConfig
-import ai.mirsad.ui.IconBadge
-import ai.mirsad.ui.LivePill
-import ai.mirsad.ui.OrbState
-import ai.mirsad.ui.PresenceOrb
-import ai.mirsad.ui.glass
-import ai.mirsad.ui.pressable
-import ai.mirsad.ui.MascotMood
-import ai.mirsad.ui.MirsadIcons
-import ai.mirsad.ui.SectionCard
-import ai.mirsad.ui.StatusChip
-import ai.mirsad.ui.Tone
-import ai.mirsad.ui.t
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import ai.mirsad.ui.motion.Swap
+import ai.mirsad.ui.motion.Reveal
+import ai.mirsad.ui.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +15,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -38,15 +27,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-data class Chip(val text: String, val tone: Tone)
+/** سطر في ورقة الحالة: ما هو، وقيمته الآن، وأين يُضبط. */
+data class StatusRow(val title: String, val value: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tone: Tone, val open: () -> Unit)
 
 data class PlanLine(val text: String, val needsApproval: Boolean = false, val done: Boolean = false, val running: Boolean = false)
 
@@ -62,8 +54,7 @@ data class HomeUiState(
  val canRun: Boolean,
  val canNext: Boolean,
  val progress: String,
- val chips: List<Chip>,
- val recent: List<TaskView>,
+ val rows: List<StatusRow>,
  val error: String?,
  val suggestions: List<String>,
  val report: List<String> = emptyList(),
@@ -71,8 +62,8 @@ data class HomeUiState(
  val needsAccessibility: Boolean = false,
  val canResume: Boolean = false,
  val canSaveSkill: Boolean = false,
- val updateText: String? = null,
- val updateAction: String? = null,
+ /** سطر التحديث في الحبة؛ تفاصيله وزره داخل ورقة الحالة. */
+ val updateLine: String? = null,
  val wakeText: String? = null,
  val wakeLive: Boolean = false,
 )
@@ -85,59 +76,60 @@ data class HomeActions(
  val onStop: () -> Unit,
  val onNext: () -> Unit,
  val onSpeak: () -> Unit,
- val onOpenTask: (String) -> Unit,
  val onMascot: () -> Unit,
  val onEnableAccessibility: () -> Unit = {},
  val onResume: () -> Unit = {},
  val onSaveSkill: () -> Unit = {},
- val onUpdate: () -> Unit = {},
- val onMission: () -> Unit = {},
  val missionLive: String? = null,
- val onWake: () -> Unit = {},
 )
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * الرئيسية: الكرة، وجملة حالة واحدة، ومكان الكتابة. كل ما عداها في حبة حالة واحدة تفتح ورقة التفاصيل.
+ * [work] ما يعمل الآن ويحتاج عينك، و[update] بطاقة التحديث داخل الورقة.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable ColumnScope.() -> Unit = {}) {
+fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable ColumnScope.() -> Unit = {}, work: @Composable ColumnScope.() -> Unit = {}) {
  val haptic = LocalHapticFeedback.current
  val orb = when { state.listening -> OrbState.LISTENING; state.busy -> OrbState.WORKING; else -> OrbState.IDLE }
- Column(
-  Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-  verticalArrangement = Arrangement.spacedBy(16.dp),
- ) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-   Text(state.assistantName, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-   state.wakeText?.let { LivePill(it, state.wakeLive, if (state.wakeLive) BrandConfig.Aqua else MaterialTheme.colorScheme.error, onClick = actions.onWake) }
-  }
-  if (state.chips.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-   state.chips.forEach { StatusChip(it.text, tone = it.tone) }
-  }
-  actions.missionLive?.let { LivePill(it, live = true, color = BrandConfig.Lilac, modifier = Modifier.fillMaxWidth(), onClick = actions.onMission) }
-  extra()
-  state.updateText?.let { msg ->
-   Row(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(MirsadIcons.Download, null, tint = MaterialTheme.colorScheme.primary)
-    Text(msg, Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium)
-    state.updateAction?.let { TextButton(onClick = actions.onUpdate, modifier = Modifier.heightIn(min = 48.dp)) { Text(it) } }
+ var sheet by rememberSaveable { mutableStateOf(false) }
+ var typing by remember { mutableStateOf(false) }
+ val orbSize by animateDpAsState(if (typing || state.plan.isNotEmpty()) 150.dp else 244.dp, if (LocalMirsad.current.reduceMotion) snap() else spring(dampingRatio = 0.8f, stiffness = 260f), label = "orbSize")
+ BoxWithConstraints(Modifier.fillMaxSize()) {
+ val tall = maxHeight
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = tall).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+   Text(state.assistantName, style = MaterialTheme.typography.headlineSmall)
+   Spacer(Modifier.weight(1f))
+   // الأهم أولاً: تحديث جاهز، ثم تنبيه متعطل، ثم عمل جارٍ، ثم «يسمعك»
+   val broken = state.wakeText != null && !state.wakeLive
+   val (line, color) = when {
+    state.updateLine != null -> state.updateLine.orEmpty() to BrandConfig.Lilac
+    broken -> state.wakeText.orEmpty() to MaterialTheme.colorScheme.error
+    actions.missionLive != null -> actions.missionLive.orEmpty() to BrandConfig.Lilac
+    state.wakeText != null -> state.wakeText.orEmpty() to BrandConfig.Aqua
+    else -> (state.rows.firstOrNull { it.tone == Tone.WARN }?.let { it.title + " · " + it.value } ?: t("جاهز", "Ready")) to (if (state.rows.any { it.tone == Tone.WARN }) MaterialTheme.colorScheme.error else BrandConfig.Aqua)
    }
+   LivePill(line, live = state.updateLine != null || state.wakeLive || actions.missionLive != null, color = color, modifier = Modifier.weight(4f, fill = false).heightIn(min = 44.dp)) { sheet = true }
   }
 
-  Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-   PresenceOrb(orb, size = 236.dp, label = state.status) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onMic() }
-   AnimatedContent(when { state.listening -> t("أنا أسمعك", "I'm listening"); state.busy -> state.status; else -> t("اضغط وتكلم", "Tap and talk") }, label = "headline") { line ->
+  Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+   PresenceOrb(orb, size = orbSize, label = state.status) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onMic() }
+   Swap(when { state.listening -> t("أنا أسمعك", "I'm listening"); state.busy -> state.status; else -> t("اضغط وتكلم", "Tap and talk") }) { line ->
     Text(line, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
    }
-   Text(if (state.progress.isNotBlank()) state.progress else t("أو اكتب أمرك بالأسفل", "or type your command below"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+   if (state.progress.isNotBlank()) Text(ltr(state.progress), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth(0.6f).clip(CircleShape), color = BrandConfig.Aqua, trackColor = MaterialTheme.colorScheme.outlineVariant)
   }
 
-  if (state.plan.isEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+  work()
+  if (typing && state.command.isBlank() && state.plan.isEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
    state.suggestions.take(4).forEach { s -> GlassChip(s) { actions.onCommand(s) } }
-   if (actions.missionLive == null) GlassChip(t("مهمة لساعات", "Hours-long mission"), MirsadIcons.Bolt, actions.onMission)
   }
 
   Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-   BasicTextField(state.command, actions.onCommand, Modifier.weight(1f).padding(vertical = 12.dp), enabled = !state.listening, maxLines = 3,
+   BasicTextField(state.command, actions.onCommand, Modifier.weight(1f).onFocusChanged { typing = it.isFocused }.padding(vertical = 12.dp), enabled = !state.listening, maxLines = 3,
     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(BrandConfig.Aqua),
     decorationBox = { inner -> Box { if (state.command.isEmpty()) Text(t("اكتب أمرك…", "Type a command…"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); inner() } })
    if (state.busy) IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onStop() }, modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer)) {
@@ -154,15 +146,14 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable Colu
   }
   if (state.needsAccessibility) {
    SectionCard(t("أحتاج خدمة الوصول", "I need the accessibility service"), MirsadIcons.Hand) {
-    Text(t("لأقرأ عناصر الشاشة وأنفذ الخطوات وأتحقق منها. بدونها أفتح التطبيقات فقط ولا أستطيع تأكيد النتيجة.",
-     "To read screen elements, perform steps and verify them. Without it I can only open apps and cannot confirm results."), style = MaterialTheme.typography.bodySmall)
+    Text(t("بدونها أفتح التطبيقات فقط ولا أستطيع تأكيد النتيجة.", "Without it I can only open apps and cannot confirm results."), style = MaterialTheme.typography.bodySmall)
     Button(onClick = actions.onEnableAccessibility, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تفعيل خدمة مرصاد", "Enable Mirsad service")) }
    }
   }
   if (state.canResume) OutlinedButton(onClick = actions.onResume, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("استئناف المهمة من حيث توقفت", "Resume where it stopped")) }
   if (state.canSaveSkill) TextButton(onClick = actions.onSaveSkill, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Sparkle, null); Spacer(Modifier.width(6.dp)); Text(t("احفظها كمهارة", "Save as a skill")) }
 
-  AnimatedVisibility(state.plan.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+  Reveal(state.plan.isNotEmpty()) {
    var consent by remember(state.plan, state.consentText) { mutableStateOf(false) }
    SectionCard(t("الخطة قبل التنفيذ", "Plan before running"), MirsadIcons.Tasks) {
     state.plan.forEachIndexed { i, line ->
@@ -186,9 +177,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable Colu
      }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-     Button(onClick = { actions.onRun(consent) }, enabled = state.canRun && (state.consentText == null || consent), modifier = Modifier.heightIn(min = 52.dp)) {
-      Icon(MirsadIcons.Play, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("تنفيذ", "Run"))
-     }
+     PrimaryButton(t("تنفيذ", "Run"), Modifier.weight(1f), MirsadIcons.Play, enabled = state.canRun && (state.consentText == null || consent)) { actions.onRun(consent) }
      if (state.canNext) OutlinedButton(onClick = actions.onNext, modifier = Modifier.heightIn(min = 52.dp)) { Text(t("الخطوة التالية", "Next step")) }
      TextButton(onClick = actions.onSpeak, modifier = Modifier.heightIn(min = 52.dp)) {
       Icon(MirsadIcons.Speaker, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("انطق الحالة", "Speak status"))
@@ -196,55 +185,21 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, extra: @Composable Colu
     }
    }
   }
-
-  if (state.recent.isNotEmpty()) {
-   SectionCard(t("آخر المهام", "Recent tasks"), MirsadIcons.History) {
-    state.recent.take(3).forEach { task -> RecentRow(task) { actions.onOpenTask(task.id) } }
-   }
   }
-  Spacer(Modifier.height(8.dp))
+ }
+ }
+ if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
+  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+   update()
+   state.rows.forEach { r -> NavRow(r.title, r.value, r.icon, r.tone) { sheet = false; r.open() } }
+  }
  }
 }
 
 @Composable
-private fun GlassChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+private fun GlassChip(text: String, onClick: () -> Unit) {
  Row(Modifier.heightIn(min = 44.dp).glass(RoundedCornerShape(50)).pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
   verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-  if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = BrandConfig.Lilac)
   Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
- }
-}
-
-@Composable
-fun statusTone(s: TaskStatus) = when (s) {
- TaskStatus.COMPLETED -> Tone.GOOD
- TaskStatus.FAILED -> Tone.BAD
- TaskStatus.CANCELLED, TaskStatus.UNVERIFIED -> Tone.WARN
- else -> Tone.INFO
-}
-
-@Composable
-fun statusLabel(s: TaskStatus) = when (s) {
- TaskStatus.IDLE -> t("جاهز", "Idle")
- TaskStatus.LISTENING -> t("يستمع", "Listening")
- TaskStatus.UNDERSTANDING -> t("يفهم", "Understanding")
- TaskStatus.PLANNING -> t("يخطط", "Planning")
- TaskStatus.WAITING_PERMISSION -> t("بانتظار الموافقة", "Waiting for permission")
- TaskStatus.EXECUTING -> t("ينفّذ", "Executing")
- TaskStatus.VERIFYING -> t("يتحقق", "Verifying")
- TaskStatus.RECOVERING -> t("يستعيد", "Recovering")
- TaskStatus.COMPLETED -> t("اكتملت", "Completed")
- TaskStatus.FAILED -> t("فشلت", "Failed")
- TaskStatus.CANCELLED -> t("أُلغيت", "Cancelled")
- TaskStatus.UNVERIFIED -> t("غير مؤكدة", "Unverified")
-}
-
-@Composable
-private fun RecentRow(task: TaskView, onClick: () -> Unit) {
- Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(6.dp),
-  verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-  IconBadge(if (task.source == "voice") MirsadIcons.Mic else MirsadIcons.Tasks, statusTone(task.status), 32)
-  Text(task.command, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-  StatusChip(statusLabel(task.status), tone = statusTone(task.status))
  }
 }

@@ -1,8 +1,8 @@
 package ai.mirsad.feature.voice
 
+import ai.mirsad.ui.motion.Swap
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.AnimatedContent
 import ai.mirsad.memory.AppSettings
 import ai.mirsad.memory.SettingsRules
 import ai.mirsad.ui.*
@@ -212,7 +212,7 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
    PresenceOrb(if (playing) OrbState.SPEAKING else OrbState.IDLE, size = 170.dp, label = t("اسمع ", "Listen to ") + v.name, icon = MirsadIcons.Play) { if (playable && !playing) a.preview(v.id) }
    IconButton(onClick = { index = (index + 1) % list.size }, modifier = Modifier.size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Forward, t("التالي", "Next")) }
   }
-  AnimatedContent(v, label = "voice") { cur ->
+  Swap(v) { cur ->
    Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Text(cur.name, style = MaterialTheme.typography.headlineMedium)
     Text(cur.trait + " · " + ltr("${index + 1}/${list.size}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

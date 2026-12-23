@@ -1,11 +1,12 @@
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.placed
+import ai.mirsad.ui.motion.Reveal
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.MissionPermit
 import ai.mirsad.agent.MissionPhase
 import ai.mirsad.agent.MissionState
 import ai.mirsad.ui.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -57,7 +58,7 @@ fun MissionScreen(
    }
    item { Text(t("آخر الخطوات", "Latest steps"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
    items(state.log.takeLast(20).reversed(), key = { it.hashCode().toString() + it.length }) { line ->
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.animateItem()) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = placed()) {
      Icon(if (line.startsWith("failed") || line.startsWith("denied") || line.startsWith("not permitted")) MirsadIcons.Close else MirsadIcons.Check, null,
       tint = if (line.startsWith("failed") || line.startsWith("denied")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
      Spacer(Modifier.width(8.dp))
@@ -151,7 +152,7 @@ private fun Setup(st: MissionState, goal0: String, profile0: String, permit0: Mi
     apps.forEach { app -> FilterChip(app.key in selected, { selected = if (app.key in selected) selected - app.key else selected + app.key }, { Text(app.label) }) }
    }
    ToggleRow(t("السماح بالإرسال", "Allow sending"), t("إرسال الرسائل والردود والتعليقات", "Send messages, replies and comments"), send) { send = it }
-   AnimatedVisibility(send) {
+   Reveal(send) {
     Column {
      Text(t("سقف المحادثات الجديدة", "New conversations cap") + ": " + ltr("${cap.toInt()}"), style = MaterialTheme.typography.titleSmall)
      Slider(cap, { cap = it }, valueRange = 5f..60f, steps = 10)

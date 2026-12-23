@@ -2,6 +2,8 @@
 
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.Swap
+import ai.mirsad.ui.motion.Reveal
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.Achievement
 import ai.mirsad.agent.PendingApproval
@@ -10,8 +12,6 @@ import ai.mirsad.agent.ShiftPlan
 import ai.mirsad.agent.ShiftTask
 import ai.mirsad.agent.TaskPermissions
 import ai.mirsad.ui.*
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -73,7 +73,7 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
  val plan = v.plan
  val edit: (ShiftPlan) -> Unit = { a.save(it) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  item { ScreenHeader(t("الوردية", "Shift"), t("يدير نشاطك اليومي بدلاً عنك في الوقت الذي تحدده", "Runs your daily activity for you in the hours you set"), a.back) }
+  item { ScreenHeader(t("الوردية", "Shift"), t("يدير نشاطك اليومي بدلاً عنك في الوقت الذي تحدده. اضغط على الدائرة أو قل «شو أنجزت؟» لتسمع ملخص اليوم.", "Runs your daily activity for you in the hours you set. Tap the orb or say “what have you done?” to hear today's summary."), a.back) }
 
   item {
    Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -86,8 +86,8 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
      else -> t("مفعّلة، تبدأ ", "Armed, starts ") + ltr(plan.start)
     }
     LivePill(status, live = working, color = if (v.paused) BrandConfig.Orchid else BrandConfig.Aqua)
-    AnimatedContent(v.now, label = "now") { now ->
-     Text(now ?: t("اضغط على الدائرة أو قل «شو أنجزت؟» لتسمع ملخص اليوم", "Tap the orb or say “what have you done?” to hear today's summary"),
+    Swap(v.now) { now ->
+     if (now != null) Text(now,
       style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
     }
     PrimaryButton(if (v.armed) t("أنهِ الوردية", "End the shift") else t("ابدأ الوردية", "Start the shift"), Modifier.fillMaxWidth(), if (v.armed) MirsadIcons.Stop else MirsadIcons.Play) { a.arm(!v.armed) }
@@ -130,7 +130,31 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
   }
 
   item {
-   SectionCard(t("متى يعمل", "When it works"), MirsadIcons.Clock) {
+   SectionCard {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+     IconBadge(MirsadIcons.Check)
+     Text(t("إنجازات اليوم", "Today's work"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+     Swap(v.today.size) { n -> Text(ltr("$n"), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"), color = BrandConfig.Aqua) }
+    }
+    if (v.today.isEmpty()) Text(t("لا شيء بعد. كل ما ينجزه فعلاً يظهر هنا بأرقامه.", "Nothing yet. Everything it actually does shows up here with its numbers."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    v.today.takeLast(20).reversed().forEach { x ->
+     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Text(ltr(clock(x.at)), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
+      Text(x.text, style = MaterialTheme.typography.bodyMedium)
+     }
+    }
+   }
+  }
+  item { Text(t("مهامه بالترتيب", "Its tasks, in order"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+  items(v.library, key = { it.template.id }) { e ->
+   val task = plan.tasks.firstOrNull { it.templateId == e.template.id }
+   TaskCard(e, task, onRehearse = { a.rehearse(e.template.id) }, onToggle = { on ->
+    edit(plan.copy(tasks = if (on) plan.tasks + ShiftTask(e.template.id, e.category, e.minutes, TaskPermissions(send = e.sends), e.template.params) else plan.tasks.filterNot { it.templateId == e.template.id }))
+   }) { changed -> edit(plan.copy(tasks = plan.tasks.map { if (it.templateId == changed.templateId) changed else it })) }
+  }
+
+  item {
+   MoreSection(t("متى يعمل", "When it works"), ltr(plan.start + "–" + plan.end), MirsadIcons.Clock) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
      TimeStepper(t("من", "From"), plan.start, Modifier.weight(1f)) { edit(plan.copy(start = step(plan.start, it))) }
      TimeStepper(t("إلى", "To"), plan.end, Modifier.weight(1f)) { edit(plan.copy(end = step(plan.end, it))) }
@@ -145,7 +169,7 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
   }
 
   item {
-   SectionCard(t("صلاحياته", "What it may do"), MirsadIcons.Shield) {
+   MoreSection(t("صلاحياته", "What it may do"), if (plan.fullControl) t("تحكم كامل", "Full control") else t("مسودات فقط", "Drafts only"), MirsadIcons.Shield) {
     SegmentedTabs(listOf(t("تحكم كامل", "Full control"), t("مسودات فقط", "Drafts only")), if (plan.fullControl) 0 else 1) { edit(plan.copy(fullControl = it == 0)) }
     Text(if (plan.fullControl) t("يكتب ويرسل باسمك ضمن حدود كل مهمة. الدفع دائماً يحتاج موافقتك.", "Types and sends as you within each task's limits. Payments always need your approval.")
      else t("يكتب الردود ولا يرسل شيئاً. الدفع يحتاج موافقتك.", "Writes replies but sends nothing. Payments need your approval."),
@@ -153,17 +177,9 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
    }
   }
 
-  item { Text(t("مهامه بالترتيب", "Its tasks, in order"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
-  items(v.library, key = { it.template.id }) { e ->
-   val task = plan.tasks.firstOrNull { it.templateId == e.template.id }
-   TaskCard(e, task, onRehearse = { a.rehearse(e.template.id) }, onToggle = { on ->
-    edit(plan.copy(tasks = if (on) plan.tasks + ShiftTask(e.template.id, e.category, e.minutes, TaskPermissions(send = e.sends), e.template.params) else plan.tasks.filterNot { it.templateId == e.template.id }))
-   }) { changed -> edit(plan.copy(tasks = plan.tasks.map { if (it.templateId == changed.templateId) changed else it })) }
-  }
-
   item {
-   SectionCard(t("الصندوق الأسود", "Black box"), MirsadIcons.History) {
-    Text(t("كل ما حدث اليوم بوقته وسببه، ولقطة للشاشة عند كل توقف. يبقى على هاتفك.", "Everything that happened today with its time and reason, and a screen capture at every stop. Stays on your phone."),
+   MoreSection(t("الصندوق الأسود", "Black box"), ltr("${v.journal.size}"), MirsadIcons.History) {
+    Text(t("ما حدث اليوم بوقته، ولقطة عند كل توقف. يبقى على هاتفك.", "Everything that happened today with its time and reason, and a screen capture at every stop. Stays on your phone."),
      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (v.journal.isEmpty()) Text(t("لا أحداث بعد.", "No events yet."), style = MaterialTheme.typography.bodySmall)
     v.journal.takeLast(30).reversed().forEach { e -> JournalRow(e) }
@@ -171,17 +187,6 @@ fun ShiftScreen(v: ShiftView, a: ShiftActions) {
    }
   }
 
-  item {
-   SectionCard(t("إنجازات اليوم", "Today's work"), MirsadIcons.Check) {
-    if (v.today.isEmpty()) Text(t("لا شيء بعد. كل ما ينجزه فعلاً يظهر هنا بأرقامه.", "Nothing yet. Everything it actually does shows up here with its numbers."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    v.today.takeLast(20).reversed().forEach { x ->
-     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(ltr(clock(x.at)), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
-      Text(x.text, style = MaterialTheme.typography.bodyMedium)
-     }
-    }
-   }
-  }
  }
 }
 
@@ -207,7 +212,7 @@ private fun TaskCard(e: ShiftLibrary.Entry, task: ShiftTask?, onRehearse: () -> 
    }
    Switch(checked = task != null, onCheckedChange = onToggle)
   }
-  AnimatedVisibility(task != null) {
+  Reveal(task != null) {
    if (task != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Slider(value = task.minutes.toFloat(), onValueChange = { onChange(task.copy(minutes = it.toInt())) }, valueRange = 5f..120f, steps = 22)
     if (e.sends) ToggleRow(t("يرسل باسمك", "Sends as you"), t("حتى ", "Up to ") + ltr("${task.permissions.maxSends}") + t(" رسالة في كل دورة، و", " per round, ") + ltr("${task.permissions.dailyCap}") + t(" في اليوم حمايةً للحساب", " per day to protect the account"), checked = task.permissions.send) { onChange(task.copy(permissions = task.permissions.copy(send = it))) }

@@ -21,32 +21,12 @@ import androidx.compose.ui.unit.dp
 private fun gb(b: Long) = "%.2f GB".format(b / 1_073_741_824.0)
 private fun size(b: Long) = if (b >= 1_000_000_000) gb(b) else "%.0f MB".format(b / 1_048_576.0)
 
-enum class ModelGroup { LISTEN, VOICE, SCREEN, PLAN }
-
-private fun groupOf(k: ModelKind) = when (k) { ModelKind.LLM -> ModelGroup.PLAN; ModelKind.OCR -> ModelGroup.SCREEN; ModelKind.TTS -> ModelGroup.VOICE; else -> ModelGroup.LISTEN }
-
 /** اختيار تلقائي حسب ذاكرة الجهاز: سماع وقراءة شاشة دائماً، ومخطط محلي فقط حين تتسع الذاكرة. */
 fun recommendedFor(totalMb: Long): Set<String> = buildSet {
  add(if (totalMb >= 5500) "whisper-base-int8" else "whisper-tiny-int8")
  add("piper-ar-kareem")
  add("tessdata")
  if (totalMb >= 11000) add("gemma-4-e4b") else if (totalMb >= 5500) add("gemma-4-e2b")
-}
-
-@Composable
-private fun ModelGroup.title() = when (this) {
- ModelGroup.LISTEN -> t("السماع", "Listening")
- ModelGroup.VOICE -> t("الصوت بلا إنترنت", "Offline voice")
- ModelGroup.SCREEN -> t("قراءة الشاشة بالصورة", "Reading the screen image")
- ModelGroup.PLAN -> t("التخطيط المحلي (اختياري)", "On-device planning (optional)")
-}
-
-@Composable
-private fun ModelGroup.why() = when (this) {
- ModelGroup.LISTEN -> t("يحوّل صوتك إلى أمر دون إنترنت، ويشغّل عبارة التنبيه. تحتاج واحداً فقط.", "Turns your voice into a command offline and powers the wake phrase. You need only one.")
- ModelGroup.VOICE -> t("صوت عربي بشري يعمل بلا إنترنت، يُستخدم حين لا يتوفر الصوت السحابي بدل صوت الجهاز الآلي.", "A natural Arabic voice that works offline, used instead of the robotic device voice when the cloud voice isn't available.")
- ModelGroup.SCREEN -> t("يقرأ النص من صورة الشاشة حين لا تكشف التطبيقات عناصرها.", "Reads text from the screen image when apps hide their elements.")
- ModelGroup.PLAN -> t("يفهم الأوامر البسيطة بلا إنترنت. المهام الطويلة تحتاج مزوداً سحابياً.", "Understands simple commands offline. Long tasks need a cloud provider.")
 }
 
 @Composable
@@ -64,32 +44,32 @@ private fun arabicTitle(id: String, fallback: String) = when (id) {
 
 @Composable
 private fun arabicNote(id: String, note: String) = when (id) {
- "piper-ar-kareem" -> t("صوت رجالي عربي طبيعي يعمل على الهاتف بلا إنترنت، حجمه نحو 64MB.", "A natural Arabic male voice that runs on the phone offline, about 64MB.")
- "gemma-4-e2b" -> t("أحدث نموذج من Google للهاتف: عربية أقوى وفهم أدق للأوامر بلا إنترنت. هاتف بذاكرة 6GB أو أكثر. الأوامر متعددة المراحل تبقى للمزود السحابي.", "Google's newest phone model: better Arabic and command understanding offline. 6GB+ phone. Multi-stage tasks still use a cloud provider.")
- "gemma-4-e4b" -> t("أذكى عقل محلي متاح، لكنه يحتاج هاتفاً بذاكرة 12GB وأبطأ قليلاً.", "The smartest local brain available; needs a 12GB phone and is a bit slower.")
- "qwen2.5-1.5b-q8" -> t("الأفضل للأوامر اليومية بلا إنترنت: افتح، ابحث، اكتب. يحتاج هاتفاً بذاكرة 6GB.", "Best for everyday offline commands: open, search, type. Needs a 6GB phone.")
- "deepseek-r1-qwen-1.5b-q8" -> t("يفكّر قبل الإجابة فيكون أدق لكنه أبطأ. نزّله فقط إن لم يكفك الأول.", "Thinks before answering: more accurate but slower. Get it only if the first isn't enough.")
- "whisper-tiny-int8" -> t("سريع وخفيف، مناسب للأجهزة ذات الذاكرة المحدودة.", "Fast and light, for phones with limited memory.")
- "whisper-base-int8" -> t("يفهم العربية واللهجات أفضل، ويحتاج ذاكرة أكبر قليلاً.", "Understands Arabic and dialects better, needs a little more memory.")
- "tessdata" -> t("صغير جداً (5MB) للعربية والإنجليزية. يعمل على Android 11 فما فوق.", "Tiny (5MB), Arabic and English. Works on Android 11 and later.")
+ "piper-ar-kareem" -> t("يتكلم به مرصاد بلا إنترنت", "Mirsad speaks with it offline")
+ "gemma-4-e2b" -> t("الأوامر البسيطة بلا إنترنت · هاتف 6GB فأكثر", "Simple commands offline · 6GB+ phone")
+ "gemma-4-e4b" -> t("أذكى وأبطأ · هاتف 12GB", "Smarter and slower · 12GB phone")
+ "qwen2.5-1.5b-q8" -> t("سريع للأوامر اليومية · هاتف 6GB", "Fast for daily commands · 6GB phone")
+ "deepseek-r1-qwen-1.5b-q8" -> t("أدق وأبطأ من Qwen", "More careful and slower than Qwen")
+ "whisper-tiny-int8" -> t("خفيف للهواتف محدودة الذاكرة", "Light, for phones with little memory")
+ "whisper-base-int8" -> t("يفهم العربية واللهجات أفضل", "Understands Arabic and dialects better")
+ "tessdata" -> t("يقرأ الشاشات التي تخفي عناصرها", "Reads screens that hide their elements")
  else -> note
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ModelCard(
+private fun ModelBody(
  st: ModelStatus, active: String?, memory: DeviceMemory, recommended: Boolean,
  onDownload: (String) -> Unit, onPause: (String) -> Unit, onDelete: (String) -> Unit, onActivate: (String?) -> Unit,
 ) {
  val m = st.model
  val fits = Limits.fits(m.size, memory.availMb * Limits.MiB + m.size, memory.lowRam) && memory.totalMb >= m.minRamMb
- SectionCard(arabicTitle(m.id, m.name), when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; ModelKind.TTS -> MirsadIcons.Speaker; else -> MirsadIcons.Wave }) {
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-   if (recommended) StatusChip(t("موصى به لجهازك", "Recommended"), MirsadIcons.Sparkle, Tone.GOOD)
-   if (!fits && m.kind == ModelKind.LLM) StatusChip(t("أكبر من ذاكرة جهازك", "Too big for this phone"), tone = Tone.WARN)
+ Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+   IconBadge(when (m.kind) { ModelKind.LLM -> MirsadIcons.Chip; ModelKind.OCR -> MirsadIcons.Screen; ModelKind.TTS -> MirsadIcons.Speaker; else -> MirsadIcons.Wave })
+   Text(arabicTitle(m.id, m.name), style = MaterialTheme.typography.titleMedium)
   }
-  Text(arabicNote(m.id, m.note), style = MaterialTheme.typography.bodyMedium)
-  Text(ltr(size(m.size)) + " · " + t("ذاكرة ", "RAM ") + ltr("%.1f GB".format(m.minRamMb / 1024.0)) + " · " + ltr(m.license), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Text(arabicNote(m.id, m.note) + " · " + ltr(size(m.size)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  if (!fits && m.kind == ModelKind.LLM) StatusChip(t("أكبر من ذاكرة جهازك", "Too big for this phone"), tone = Tone.WARN)
   val pct = if (m.size > 0) (st.done * 100 / m.size).toInt() else 0
   when (st.state) {
    ModelState.DOWNLOADING, ModelState.QUEUED, ModelState.VERIFYING -> {
@@ -146,7 +126,9 @@ fun ModelsScreen(
  var sha by remember { mutableStateOf("") }
  val recommended = remember(memory.totalMb) { recommendedFor(memory.totalMb) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-  item { ScreenHeader(t("النماذج المحلية", "Local models"), t("تعمل دون إنترنت بعد التنزيل", "Work offline once downloaded"), onBack) }
+  item { ScreenHeader(t("النماذج المحلية", "Local models"),
+   t("تعمل دون إنترنت بعد التنزيل: السماع يحوّل صوتك إلى أمر ويكفيك نموذج واحد، و«كريم» صوت مرصاد بلا إنترنت، وقارئ الشاشة للتطبيقات التي تخفي عناصرها، والعقل المحلي للأوامر البسيطة. المهام الطويلة تحتاج مزوداً سحابياً من تبويب «العقل».\n\n«حدّث نماذجي» يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.",
+    "They work offline once downloaded: listening turns your voice into a command and one model is enough, “Kareem” is Mirsad's offline voice, the screen reader is for apps that hide their elements, and the local brain handles simple commands. Long tasks need a cloud provider from the Brain tab.\n\n“Update my models” checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."), onBack) }
   item {
    // صيانة بلمسة: يتحقق من كل نموذج، يصلح التالف، يكمل الناقص، وينظف المخلفات
    Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -158,27 +140,15 @@ fun ModelsScreen(
      }
     }
     PrimaryButton(t("حدّث نماذجي", "Update my models"), Modifier.fillMaxWidth(), MirsadIcons.Refresh, busy = maintaining, onClick = onMaintain)
-    Text(maintenance ?: t("يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.", "Checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."),
-     style = MaterialTheme.typography.bodySmall, color = if (maintenance != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+    maintenance?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
    }
   }
-  item {
-   val missing = statuses.filter { it.model.id in recommended && it.state != ModelState.READY }
-   val bytes = missing.sumOf { it.model.size - it.done }
-   SectionCard(t("الموصى به لجهازك", "Recommended for your phone"), MirsadIcons.Sparkle) {
-    Text(t("ذاكرة جهازك ", "Your phone has ") + ltr("%.1f GB".format(memory.totalMb / 1024.0)) + t(". هذا ما تحتاجه فعلاً:", ". This is what you actually need:"), style = MaterialTheme.typography.bodyMedium)
-    statuses.filter { it.model.id in recommended }.forEach { st ->
-     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Icon(if (st.state == ModelState.READY) MirsadIcons.Check else MirsadIcons.Download, null, tint = if (st.state == ModelState.READY) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(arabicTitle(st.model.id, st.model.name) + " · " + ltr(size(st.model.size)), style = MaterialTheme.typography.bodyMedium)
-     }
-    }
-    Text(t("المهام الطويلة والمعقدة (مثل متابعة الرسائل لساعات) تحتاج مزوداً سحابياً من «الذكاء ← المزودون». النموذج المحلي للأوامر البسيطة بلا إنترنت.",
-     "Long, complex tasks (like handling messages for hours) need a cloud provider under AI → Providers. The local model is for simple offline commands."),
-     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (missing.isEmpty()) StatusChip(t("كل الموصى به جاهز", "Everything recommended is ready"), MirsadIcons.Check, Tone.GOOD)
-    else FilledTonalButton(onClick = { onDownloadMany(missing.map { it.model.id }) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-     Icon(MirsadIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(t("نزّل الموصى به", "Download recommended") + " · " + ltr(size(bytes)))
+  val missing = statuses.filter { it.model.id in recommended && it.state != ModelState.READY }
+  if (missing.isNotEmpty()) item {
+   SectionCard(t("ينقص هاتفك", "Your phone still needs"), MirsadIcons.Sparkle) {
+    missing.forEach { Text(arabicTitle(it.model.id, it.model.name), style = MaterialTheme.typography.bodyMedium) }
+    FilledTonalButton(onClick = { onDownloadMany(missing.map { it.model.id }) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+     Icon(MirsadIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(t("نزّل الموصى به", "Download recommended") + " · " + ltr(size(missing.sumOf { it.model.size - it.done })))
     }
    }
   }
@@ -187,8 +157,7 @@ fun ModelsScreen(
    val extra = statuses.filter { it.model.id !in recommended && (it.state == ModelState.READY || it.done > 0) && it.model.id != active }
    var confirm by remember { mutableStateOf(false) }
    if (extra.isNotEmpty()) SectionCard(t("نظّف المساحة", "Free up space"), MirsadIcons.Trash) {
-    Text(t("نماذج منزّلة لا يحتاجها مرصاد على هاتفك، لأن الموصى به يقوم بعملها:", "Downloaded models Mirsad doesn't need on your phone, because the recommended set covers them:"), style = MaterialTheme.typography.bodyMedium)
-    extra.forEach { Text("· " + arabicTitle(it.model.id, it.model.name) + " · " + ltr(size(maxOf(it.done, if (it.state == ModelState.READY) it.model.size else 0L))), style = MaterialTheme.typography.bodySmall) }
+    extra.forEach { Text(arabicTitle(it.model.id, it.model.name) + " · " + ltr(size(maxOf(it.done, if (it.state == ModelState.READY) it.model.size else 0L))), style = MaterialTheme.typography.bodySmall) }
     OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
      Text(t("احذفها ووفّر ", "Delete them and free ") + ltr(size(extra.sumOf { maxOf(it.done, if (it.state == ModelState.READY) it.model.size else 0L) })))
     }
@@ -208,19 +177,16 @@ fun ModelsScreen(
     Box(Modifier.fillMaxWidth(0.3f).heightIn(min = 44.dp).clip(MaterialTheme.shapes.medium).shimmer(base, shine))
    }
   }
-  ModelGroup.entries.forEach { g ->
-   val inGroup = statuses.filter { groupOf(it.model.kind) == g }
-   if (inGroup.isEmpty()) return@forEach
-   item(key = "g-" + g.name) {
-    Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
-     Text(g.title(), style = MaterialTheme.typography.titleMedium)
-     Text(g.why(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+  // ما على هاتفك أو يحتاجه أولاً، والباقي خلف سطر واحد
+  val (mine, others) = statuses.partition { it.model.id in recommended || it.state != ModelState.NOT_DOWNLOADED }
+  items(mine, key = { it.model.id }) { st -> SectionCard { ModelBody(st, active, memory, st.model.id in recommended, onDownload, onPause, onDelete, onActivate) } }
+  if (others.isNotEmpty()) item {
+   MoreSection(t("نماذج أخرى", "Other models"), ltr("${others.size}"), MirsadIcons.Layers) {
+    others.forEachIndexed { i, st -> if (i > 0) HorizontalDivider(); ModelBody(st, active, memory, false, onDownload, onPause, onDelete, onActivate) }
    }
-   items(inGroup, key = { it.model.id }) { st -> ModelCard(st, active, memory, st.model.id in recommended, onDownload, onPause, onDelete, onActivate) }
   }
   item {
-   SectionCard(t("الجهاز والمحرك", "Device & engine"), MirsadIcons.Chip) {
+   MoreSection(t("الجهاز والمحرك", "Device & engine"), ltr("%.0f GB".format(memory.totalMb / 1024.0)), MirsadIcons.Chip) {
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
     Text(t("المحمّل الآن: ", "Loaded now: ") + (engine.loaded ?: t("لا شيء", "nothing")) + (engine.lastLatencyMs?.let { " · " + ltr("$it ms") } ?: ""), style = MaterialTheme.typography.bodySmall)
     engine.error?.let { Text(t("آخر خطأ: ", "Last error: ") + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -234,7 +200,7 @@ fun ModelsScreen(
    }
   }
   item {
-   SectionCard(t("استيراد نموذج موثوق", "Import a trusted model"), MirsadIcons.Lock) {
+   MoreSection(t("استيراد نموذج موثوق", "Import a trusted model"), null, MirsadIcons.Lock) {
     Text(t("ملف .litertlm من مصدر تثق به، مع بصمة SHA-256 للتحقق.", "A .litertlm file you trust, with its SHA-256 for verification."), style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(sha, { sha = it.trim().take(64) }, Modifier.fillMaxWidth(), label = { Text("SHA-256") }, singleLine = true)
     OutlinedButton(onClick = { onImport(sha) }, enabled = Limits.sha256Hex(sha)) { Text(t("اختيار الملف", "Choose file")) }

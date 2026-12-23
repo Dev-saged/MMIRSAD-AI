@@ -61,31 +61,27 @@ fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettin
 @Composable
 private fun AiHome(s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, total: Int, enabled: Int, open: (String) -> Unit) {
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-  item { ScreenHeader(t("الذكاء", "AI"), t("من أين يأتي عقل مرصاد", "Where Mirsad's brain comes from")) }
+  item { ScreenHeader(t("العقل", "Brain"), t("القواعد المحلية تعمل أولاً دائماً. وأي خطة من نموذج تمر عبر بوابة الأمان قبل التنفيذ.", "Local rules always run first. Any model plan passes the security gate before running.")) }
   item {
    SectionCard(t("مصدر التخطيط", "Planning source"), MirsadIcons.Layers) {
     ai.mirsad.feature.settings.Segmented(listOf(t("محلي فقط", "Local only") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> update { it.copy(aiMode = v) } }
-    Text(t("القواعد المحلية تعمل أولاً دائماً. أي خطة من نموذج تمر عبر بوابة الأمان قبل التنفيذ.", "Local rules always run first. Any model plan passes the security gate before running."),
-     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
    }
   }
   if (enabled == 0 && s.aiMode != AiMode.LOCAL) item {
    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
      Text(t("خطوتك الأولى: أضف مزوداً", "First step: add a provider"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-     Text(t("المهام الطويلة والمعقدة تحتاج عقلاً سحابياً. أضف مفتاح Gemini أو OpenAI أو OpenRouter، وجرّبه بزر واحد.", "Long, complex tasks need a cloud brain. Add a Gemini, OpenAI or OpenRouter key and test it with one tap."),
+     Text(t("المهام الطويلة تحتاج عقلاً سحابياً.", "Long tasks need a cloud brain."),
       style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
      Button(onClick = { open("PROVIDERS"); open("QUICK") }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("اربط مزوداً مجانياً", "Connect a free provider")) }
     }
    }
   }
   item {
-   Text(t("المصادر", "Sources"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
-   Spacer(Modifier.height(6.dp))
    SectionCard {
-    NavRow(t("المزودون السحابيون", "Cloud providers"), if (total == 0) t("لا مزود بعد · للمهام الكبيرة", "None yet · for big tasks") else t("$total مزود · $enabled مفعّل", "$total providers · $enabled enabled"), MirsadIcons.Cloud) { open("PROVIDERS") }
-    NavRow(t("النماذج المحلية", "Local models"), if (s.localModel.isBlank()) t("ماذا أنزّل؟ نوصي لك حسب جهازك", "What to download? We recommend for your phone") else t("مفعّل: ", "Active: ") + s.localModel, MirsadIcons.Chip, Tone.GOOD) { open("MODELS") }
-    NavRow(t("أدوات MCP", "MCP tools"), t("خوادم أدوات خارجية، كل استدعاء بموافقتك", "External tool servers, each call with your approval"), MirsadIcons.Layers, Tone.NEUTRAL) { open("MCP") }
+    NavRow(t("المزودون السحابيون", "Cloud providers"), if (total == 0) t("لا مزود بعد", "None yet") else t("$total مزود · $enabled مفعّل", "$total providers · $enabled enabled"), MirsadIcons.Cloud) { open("PROVIDERS") }
+    NavRow(t("النماذج المحلية", "Local models"), if (s.localModel.isBlank()) t("لا نموذج مفعّل", "None active") else t("مفعّل: ", "Active: ") + s.localModel, MirsadIcons.Chip, Tone.GOOD) { open("MODELS") }
+    NavRow(t("أدوات MCP", "MCP tools"), t("كل استدعاء بموافقتك", "Each call with your approval"), MirsadIcons.Layers, Tone.NEUTRAL) { open("MCP") }
    }
   }
  }

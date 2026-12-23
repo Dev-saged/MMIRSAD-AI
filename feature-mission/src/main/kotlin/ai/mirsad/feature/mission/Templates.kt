@@ -1,10 +1,10 @@
 package ai.mirsad.feature.mission
 
+import ai.mirsad.ui.motion.Reveal
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.agent.Stage
 import ai.mirsad.agent.TaskTemplate
 import ai.mirsad.ui.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -58,7 +58,7 @@ fun StageRunCard(
      }
     }
    }
-   AnimatedVisibility(running && now != null) { Text(t("الآن: ", "Now: ") + now.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 2) }
+   Reveal(running && now != null) { Text(t("الآن: ", "Now: ") + now.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 2) }
    failure?.let { Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium) } }
    answer?.let {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {

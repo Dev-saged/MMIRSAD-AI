@@ -6,10 +6,10 @@ import ai.mirsad.agent.ShiftLibrary
 import ai.mirsad.agent.ShiftPlan
 import ai.mirsad.agent.ShiftTask
 import ai.mirsad.agent.TaskCategory
-import ai.mirsad.feature.home.Chip
 import ai.mirsad.feature.home.HomeActions
 import ai.mirsad.feature.home.HomeScreen
 import ai.mirsad.feature.home.HomeUiState
+import ai.mirsad.feature.home.StatusRow
 import ai.mirsad.feature.mission.ReadyItem
 import ai.mirsad.feature.mission.ShiftActions
 import ai.mirsad.feature.mission.ShiftScreen
@@ -28,6 +28,7 @@ import ai.mirsad.models.ModelState
 import ai.mirsad.models.ModelStatus
 import ai.mirsad.ui.AuroraBackground
 import ai.mirsad.ui.MascotMood
+import ai.mirsad.ui.MirsadIcons
 import ai.mirsad.ui.MirsadTheme
 import ai.mirsad.ui.Tone
 import android.os.Bundle
@@ -60,8 +61,8 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.15.0", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
-        brainLine = "هجين · Gemini يعمل", updateLine = "أنت على آخر إصدار", storageLine = "النماذج تشغل 2.4 GB")
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.16.0", voiceLine = "صوت «كريم» · سرعة 1.0", wakeLine = "يسمعك وأنت تناديه", wakeLive = true,
+        brainLine = "هجين · Gemini يعمل", updateLine = "أنت على آخر إصدار")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),
         VoiceActions({}, {}, {}, {}, {}, {}, {}))
@@ -76,9 +77,9 @@ class ShotsActivity : ComponentActivity() {
          listOf(ReadyItem("بلا قيود بطارية", "كي لا يوقفه النظام في منتصف الوردية", false) {})),
         ShiftActions({}, {}, {}, {}, {}, { _, _ -> }))
        else -> HomeScreen(
-        HomeUiState("مرصاد", MascotMood.IDLE, "جاهز", false, false, "", emptyList(), null, false, false, "", listOf(Chip("هجين", Tone.GOOD), Chip("الوصول مفعّل", Tone.GOOD)), emptyList(), null,
+        HomeUiState("مرصاد", MascotMood.IDLE, "جاهز", false, false, "", emptyList(), null, false, false, "", listOf(StatusRow("العقل", "هجين · معاينة أولاً", MirsadIcons.Chip, Tone.INFO) {}), null,
          listOf("افتح يوتيوب", "شو أنجزت اليوم؟", "اقرأ آخر الرسائل"), wakeText = "يسمعك وأنت تناديه", wakeLive = true),
-        HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}, missionLive = "الوردية · رسائل إنستغرام · إنجازات 6"))
+        HomeActions({}, {}, {}, {}, {}, {}, {}, {}, missionLive = "الوردية · رسائل إنستغرام"))
       }
       LaunchedEffect(screen, scale) { Log.i("MIRSAD_SHOT", "ready $screen $scale") }
      } }

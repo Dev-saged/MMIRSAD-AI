@@ -30,6 +30,8 @@ object AccessibilityHub {
   private set
  var onUserIntervention: ((String) -> Unit)? = null
  var onWindowChanged: ((String) -> Unit)? = null
+ /** يُنادى قبل كل نقرة بموضعها، لتصل إليه نقطة الضوء قبل أن يضغط مرصاد. */
+ @Volatile var beforeTap: (suspend (x: Float, y: Float) -> Unit)? = null
  /** أحداث استخدام المستخدم نفسه حين لا ينفذ الوكيل شيئاً، للتعلم في الخلفية. حقول كلمات المرور لا تمر أبداً. */
  var onUserEvent: ((pkg: String, type: Int, label: String, text: String?) -> Unit)? = null
 

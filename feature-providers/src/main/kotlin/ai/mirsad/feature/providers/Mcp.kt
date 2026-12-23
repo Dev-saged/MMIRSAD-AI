@@ -1,5 +1,6 @@
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.placed
 import ai.mirsad.mcp.McpServer
 import ai.mirsad.mcp.McpTool
 import ai.mirsad.network.Connection
@@ -39,7 +40,7 @@ fun McpScreen(st: McpUiState, a: McpActions) {
   st.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
   if (st.servers.isEmpty()) item { EmptyState(MirsadIcons.Layers, t("لا خوادم بعد", "No servers yet"), t("أضف عنوان خادم MCP يدعم Streamable HTTP.", "Add an MCP server URL that supports Streamable HTTP.")) }
   items(st.servers, key = { it.id }) { s ->
-   SectionCard(modifier = Modifier.animateItem()) {
+   SectionCard(modifier = placed()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      IconBadge(MirsadIcons.Layers, if (s.enabled) Tone.GOOD else Tone.NEUTRAL)
      Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {

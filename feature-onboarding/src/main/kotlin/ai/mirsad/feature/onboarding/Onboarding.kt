@@ -4,6 +4,7 @@ import ai.mirsad.memory.AiMode
 import ai.mirsad.memory.AppSettings
 import ai.mirsad.memory.SettingsRules
 import ai.mirsad.ui.IconBadge
+import ai.mirsad.ui.LocalMirsad
 import ai.mirsad.ui.Mascot
 import ai.mirsad.ui.MascotMood
 import ai.mirsad.ui.MirsadIcons
@@ -49,8 +50,9 @@ fun OnboardingScreen(initial: AppSettings, onLanguage: (Boolean) -> Unit, onFini
      .background(if (i <= page) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant))
    }
   }
+  val still = LocalMirsad.current.reduceMotion
   AnimatedContent(page, Modifier.weight(1f), transitionSpec = {
-   (slideInHorizontally { w -> if (targetState > initialState) w / 4 else -w / 4 } + fadeIn()) togetherWith fadeOut()
+   if (still) fadeIn() togetherWith fadeOut() else (slideInHorizontally { w -> if (targetState > initialState) w / 4 else -w / 4 } + fadeIn()) togetherWith fadeOut()
   }, label = "onboarding") { p ->
    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     when (p) {

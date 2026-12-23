@@ -1,8 +1,8 @@
 package ai.mirsad
 
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.ui.*
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -59,7 +59,7 @@ fun UpdateCard(state: UpdateState, onDownload: () -> Unit, onInstall: () -> Unit
      if (target < 0f) drawArc(ring, if (still) -90f else spin - 90f, 90f, false, style = Stroke(w, cap = StrokeCap.Round))
      else drawArc(ring, -90f, 360f * progress, false, style = Stroke(w, cap = StrokeCap.Round))
     }
-    AnimatedContent(state is UpdateState.Ready, label = "c") { ready ->
+    Swap(state is UpdateState.Ready) { ready ->
      if (ready) Icon(MirsadIcons.Check, null, Modifier.size(26.dp), tint = BrandConfig.Aqua)
      else if (target > 0f) Text(ltr("${(progress * 100).toInt()}%"), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
      else Icon(MirsadIcons.Download, null, Modifier.size(24.dp), tint = cs.primary)
