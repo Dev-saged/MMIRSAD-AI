@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PolicyTest {
+ /** بلا إنترنت: من يعالج IOException يجب أن يلتقط خطأ الشبكة، وإلا سقط التطبيق عند الفتح. */
+ @Test fun lostNetworkIsAnIOException() {
+  val refused = okhttp3.Request.Builder().url("http://127.0.0.1:1/version.json").build()
+  val caught = try { kotlinx.coroutines.runBlocking { Http.client().newCall(refused).await() }; null } catch (e: java.io.IOException) { e }
+  assertTrue(caught.toString(), caught is NetworkException)
+ }
  @Test fun httpsRequired() {
   assertNotNull(EndpointPolicy.validate("https://api.openai.com/v1", Connection.HTTPS))
   assertNull(EndpointPolicy.validate("http://api.openai.com/v1", Connection.HTTPS))

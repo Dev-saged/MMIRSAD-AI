@@ -74,6 +74,14 @@ top=$(adb shell dumpsys window InputMethod | grep -oE "touchable region=SkRegion
 echo "field=$x,$y bottom=$bottom keyboardTop=$top raw=$ime" | tee "$out/ime.txt"
 if [ -n "$top" ] && [ "$bottom" -gt 0 ] && [ "$bottom" -gt "$top" ]; then echo "::error::The keyboard covers the command field (API $api)"; exit 1; fi
 adb shell am force-stop ai.mirsad
+# التطبيق يفتح ويبقى حياً والإنترنت مقطوع
+adb shell svc wifi disable; adb shell svc data disable; sleep 4; adb logcat -b crash -c
+adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 10
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/offline-100.png" >/dev/null 2>&1 || true
+adb logcat -d -b crash > "$out/offline-crash.txt"
+if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pidof ai.mirsad | tr -d '\r')" ]; then head -20 "$out/offline-crash.txt"; echo "::error::The app crashed when opened offline (API $api)"; exit 1; fi
+adb shell svc wifi enable; adb shell svc data enable; sleep 6
+adb shell am force-stop ai.mirsad
 if [ "${BRAIN:-0}" = 1 ]; then
  bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
  # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق

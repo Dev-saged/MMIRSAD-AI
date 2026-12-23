@@ -64,6 +64,7 @@
 - Model downloads failing (until 1.13): non-foreground worker stopped at 10 min; 416 after full part treated as permanent; 20-attempt cap.
 - Kareem sounded distorted: he was trained on diacritized text and got none. Whisper-small CER 23.8% plain, 4.7% with tashkeel. Shadda must come before the vowel (espeak misreads the reverse; 6.9%). «اً» must become «ًا» or tanween doubles.
 - Trying a voice offline was silent: preview only called the cloud, and `pickModel` hit the network before the cache.
+- Crash on opening offline (until 1.17.0): `Call.await` threw `NetworkException`, which was not an `IOException`, so `Updater.check` missed it and the LaunchedEffect killed the app. It is an `IOException` now; E2E opens the app with the network off.
 - Kareem was silent on every phone from 1.6 to 1.16.1: sherpa-onnx 2.x dropped the espeak text frontend and returned zero samples; it looked fine on the desktop because the desktop package was 1.12. Rule: test audio with the same library version as the app, and E2E asserts `PLAYED`.
 - Gemma 4 «IllegalArgumentException» (until 1.16.1): memory rule wanted free RAM > file size; engine too old for the file; strict parser; missions paused offline. Four causes, all fixed in 1.17.0.
 - «افتح X وادخل على Y» became one app name (until 1.17.0): `RulePlanner.goesOn` hands joined commands to the model.

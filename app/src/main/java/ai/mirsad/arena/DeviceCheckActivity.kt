@@ -48,11 +48,14 @@ class DeviceCheckActivity : ComponentActivity() {
   withContext(Dispatchers.Main) { hub.preview(LocalVoice.ID, s.voiceTone, s) { done.complete(it.name) } }
   val result = withTimeoutOrNull(90_000) { done.await() }
   log("kareem installed=${hub.local.installed()} result=$result ms=${System.currentTimeMillis() - started} error=${hub.local.lastError ?: hub.lastError}")
-  val speech = hub.local.speech("افتح الإعدادات", 1f) ?: return log("whisper skipped")
-  val pcm = speech.chunks.toList().flatMap { it.asList() }
-  val step = speech.rate / 16_000.0
-  val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
-  log("whisper heard=${hub.whisper.transcribe(samples, "ar")}")
+  // نطق كريم فيه عشوائية طفيفة؛ ثلاث محاولات تكشف العطل ولا يسقطها حرف واحد
+  repeat(3) {
+   val speech = hub.local.speech("افتح الإعدادات", 1f) ?: return log("whisper skipped")
+   val pcm = speech.chunks.toList().flatMap { it.asList() }
+   val step = speech.rate / 16_000.0
+   val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
+   log("whisper heard=${hub.whisper.transcribe(samples, "ar")}")
+  }
  }
 
  private suspend fun brain(graph: ai.mirsad.AppGraph) {
@@ -68,14 +71,14 @@ class DeviceCheckActivity : ComponentActivity() {
   val ask = "افتح الإعدادات وادخل على Battery"
   log("plan=${graph.planner.plan(ask, null)}")
   log("take=${graph.templates.take(ask, PlanningService.LOCAL_STEPS, true)}")
-  withTimeoutOrNull(400_000) { 
+  withTimeoutOrNull(400_000) {
    var seen = ""
    while (graph.templates.run.value.phase == RunPhase.RUNNING) {
     val now = "online=${graph.voice.online()} now=${graph.templates.run.value.now}"
     if (now != seen) { log(now); seen = now }
     delay(100)
    }
-   }
+  }
   log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure}")
  }
 }
