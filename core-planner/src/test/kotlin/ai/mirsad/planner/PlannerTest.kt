@@ -70,6 +70,15 @@ class PlannerTest {
   assertEquals(listOf(AgentAction.Tap(ai.mirsad.tools.Selector(text = "محمد")), AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN)), (r as ParseResult.Ok).plan.steps.map { it.action })
  }
  @Test fun knowsSamsungFilesByItsArabicName() = assertEquals(listOf(AgentAction.OpenApp("files")), actions("افتح ملفاتي"))
+ /** أمران في جملة واحدة: لا تفتح القواعد التطبيق وتنسى الباقي. */
+ @Test fun joinedCommandsGoToTheModel() {
+  for (t in listOf("افتح ملفاتي وادخل علي سله المحذوفات وقم بحذف اي شيء فيها وافراغها", "افتح الإعدادات وادخل على Battery", "افتح واتساب ورد على سارة", "open settings and tap battery")) {
+   assertNull(t, RulePlanner.plan(t))
+   assertTrue(t, RulePlanner.understand(t).needsModel || RulePlanner.understand(t).risk == Risk.HIGH)
+  }
+  assertEquals("files", RulePlanner.understand("افتح ملفاتي وادخل على التنزيلات").app)
+  assertNotNull(RulePlanner.plan("افتح يوتيوب وابحث عن وصفات"))
+ }
  @Test fun parserRejectsUnknownVerbsAndInjection() {
   for (raw in listOf("""{"steps":[{"verb":"shell","cmd":"rm"}]}""", """{"steps":[{"verb":"type","target":{"id":1},"text":"a\u202eb"}]}""", "no json here", """{"steps":[]}"""))
    assertTrue(raw, ActionParser.parse(raw, PlanSource.CLOUD_MODEL, "x") is ParseResult.Rejected)

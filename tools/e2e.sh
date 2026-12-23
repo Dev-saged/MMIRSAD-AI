@@ -76,12 +76,19 @@ if [ -n "$top" ] && [ "$bottom" -gt 0 ] && [ "$bottom" -gt "$top" ]; then echo "
 adb shell am force-stop ai.mirsad
 if [ "${BRAIN:-0}" = 1 ]; then
  bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
+ # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق
+ adb shell svc wifi disable; adb shell svc data disable
+ adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1
+ adb shell settings put secure enabled_accessibility_services '""'; sleep 2
  adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService
- adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check brain >/dev/null 2>&1
+ adb shell settings put secure accessibility_enabled 1; sleep 5
+ adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check brain >/dev/null 2>&1
  wait_check brain 260
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/brain.txt"
+ adb shell dumpsys window | grep -m1 mCurrentFocus | tee -a "$out/brain.txt"
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
+ adb shell svc wifi enable; adb shell svc data enable
 fi
 ls "$out/shots" | tee "$out/shots.txt"
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
