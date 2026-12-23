@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 223 ملفاً · 18029 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · Settings.kt 368 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 279 · AiRoute.kt 258 · Agent.kt 257
+> 224 ملفاً · 18607 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Settings.kt 368 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 279 · AiRoute.kt 258
 
 ### ./
-- ACCEPTANCE.md (83)
+- ACCEPTANCE.md (87)
 - CHANGELOG.md (39)
 - CLAUDE.md (48)
 - README.md (152)
@@ -58,7 +58,7 @@
 - VoiceRoute.kt (103): VoiceRoute
 - WakeService.kt (192): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
-- ShotsActivity.kt (91): ShotsActivity
+- ShotsActivity.kt (96): ShotsActivity
 - TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
@@ -134,6 +134,8 @@
 - TextTest.kt (25): TextTest
 ### core-database/
 - build.gradle.kts (19)
+### core-database/schemas/ai.mirsad.database.MirsadDatabase/
+- 2.json (555)
 ### core-database/src/main/kotlin/ai/mirsad/database/
 - Daos.kt (75): TaskDao, MemoryDao, SkillDao, ProviderDao, ModelDao, SecurityDao
 - Entities.kt (109): TaskEntity, TaskStepEntity, MemoryEntity, SkillEntity, ProviderEntity, LocalModelEntity, SecurityEventEntity
@@ -213,7 +215,7 @@
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
 - BrandConfig.kt (57): BrandConfig
-- Components.kt (204): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +7
+- Components.kt (205): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +7
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (87): NavStack, rememberNavStack, NavHost
@@ -261,7 +263,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (61)
+- repo-map.md (73)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -273,7 +275,7 @@
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (206): StatusRow, PlanLine, HomeUiState, HomeActions, HomeScreen
+- Home.kt (205): StatusRow, PlanLine, HomeUiState, HomeActions, HomeScreen
 ### feature-memory/
 - build.gradle.kts (13)
 ### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
@@ -312,7 +314,7 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (238): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (47)
+- e2e.sh (49)
 - fetch-native.sh (12)
 - repomap.py (151): files, symbols, build, main
 - sign-release.sh (33)
