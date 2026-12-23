@@ -67,6 +67,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  }
 
  suspend fun transcribe(samples: FloatArray, locale: String): String? = lock.withLock {
+  // المحرك ينهار على تسجيل فارغ.
+  if (samples.size < AudioCapture.RATE / 5) return@withLock ""
   withContext(Dispatchers.Default) {
    val r = open(locale.substringBefore('-').ifBlank { "ar" }) ?: return@withContext null
    val stream = r.createStream()

@@ -14,7 +14,8 @@ class MainActivity : ComponentActivity() {
 
  private val graph get() = (application as MirsadApp).graph
 
- override fun onStop() { graph.voice.stopSpeaking(); graph.voice.cancel(); super.onStop() }
+ // الميكروفون يُغلق عند مغادرة التطبيق، أما كلامه فيكمل لأن المهمة تعمل في تطبيق آخر
+ override fun onStop() { graph.voice.cancel(); super.onStop() }
 
  override fun onResume() { super.onResume(); WakeService.syncFromForeground(this); ai.mirsad.accessibility.Recorder.finishOnReturn() }
 

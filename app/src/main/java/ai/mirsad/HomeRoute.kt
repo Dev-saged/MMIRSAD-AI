@@ -66,11 +66,21 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
 
  fun submit(value: String, from: String) {
   error = null
+  // يردّ بالصوت على من كلّمه بالصوت
+  fun reply(words: String) { if (from == "voice") graph.voice.say(words, s) }
+  fun fail(why: String) { error = why; reply(why) }
+  val review = if (ar) "جاهز. راجع الخطوات ثم اضغط تنفيذ." else "Ready. Review the steps, then tap Run."
   agent.preview(value, from) { p ->
    val note = agent.planNote.value
-   if (p == null && (note == PlanningService.STAGED || note == PlanningService.LOCAL_STEPS)) graph.scope.launch { graph.templates.take(value, note, direct)?.let { error = it } }
-   else if (p == null) error = agent.planNote.value ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet."
+   if (p == null && (note == PlanningService.STAGED || note == PlanningService.LOCAL_STEPS)) graph.scope.launch {
+    val why = graph.templates.take(value, note, direct)
+    if (why != null) fail(why)
+    else if (graph.templates.run.value.phase == RunPhase.READY) reply(review)
+    else { reply(if (ar) "حاضر." else "On it."); graph.templates.outcome()?.let { reply(it) } }
+   }
+   else if (p == null) fail(note ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet.")
    else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
+   else reply(review)
   }
  }
 
