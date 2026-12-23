@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 219 ملفاً · 17512 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 219 ملفاً · 17517 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 399 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
@@ -310,7 +310,7 @@
 ### tools/
 - e2e.sh (47)
 - fetch-native.sh (12)
-- repomap.py (146): files, symbols, build, main
+- repomap.py (151): files, symbols, build, main
 - sign-release.sh (33)
 - ui_audit.py (107): kt_files, audit, top, render, main
 <!-- repomap:auto:end -->
