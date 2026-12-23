@@ -17,8 +17,8 @@ fun TemplateRunCard(graph: AppGraph, onEdit: ((TaskTemplate) -> Unit)? = null) {
  val tpl = r.template ?: return
  val running = r.phase == RunPhase.RUNNING || r.phase == RunPhase.SUMMARIZING
  val phaseText = when (r.phase) {
-  RunPhase.READY -> t("${tpl.stages.size} مراحل جاهزة — راجعها ثم نفّذ", "${tpl.stages.size} stages ready — review, then run")
-  RunPhase.RUNNING -> t("المرحلة ${r.current + 1} من ${tpl.stages.size}", "Stage ${r.current + 1} of ${tpl.stages.size}")
+  RunPhase.READY -> if (tpl.stages.size == 1) t("جاهز · ينفّذ خطوة بخطوة على الشاشة", "Ready · runs step by step on the screen") else t("${tpl.stages.size} مراحل جاهزة — راجعها ثم نفّذ", "${tpl.stages.size} stages ready — review, then run")
+  RunPhase.RUNNING -> if (tpl.stages.size == 1) t("يعمل الآن", "Working") else t("المرحلة ${r.current + 1} من ${tpl.stages.size}", "Stage ${r.current + 1} of ${tpl.stages.size}")
   RunPhase.SUMMARIZING -> t("يلخّص ما جمعه", "Summarizing what it collected")
   RunPhase.DONE -> t("اكتمل", "Done")
   RunPhase.FAILED -> t("توقف قبل الإكمال", "Stopped before finishing")

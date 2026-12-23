@@ -18,7 +18,7 @@ object Apps {
   AppAlias("facebook", "فيسبوك", "Facebook", listOf("فيسبوك", "فيس بوك", "الفيس", "facebook"), listOf("com.facebook.katana")),
   AppAlias("instagram", "إنستغرام", "Instagram", listOf("انستغرام", "انستجرام", "انستا", "instagram"), listOf("com.instagram.android")),
   AppAlias("photos", "الصور", "Photos", listOf("الصور", "المعرض", "الاستوديو", "photos", "gallery"), listOf("com.google.android.apps.photos", "com.sec.android.gallery3d")),
-  AppAlias("files", "الملفات", "Files", listOf("الملفات", "ملفات", "مدير الملفات", "files"), listOf("com.google.android.apps.nbu.files", "com.google.android.documentsui", "com.sec.android.app.myfiles")),
+  AppAlias("files", "الملفات", "Files", listOf("الملفات", "ملفات", "ملفاتي", "مدير الملفات", "files", "my files"), listOf("com.google.android.apps.nbu.files", "com.google.android.documentsui", "com.sec.android.app.myfiles", "com.mi.android.globalFileexplorer", "com.android.fileexplorer", "com.coloros.filemanager", "com.huawei.filemanager", "com.transsion.filemanagerx")),
   AppAlias("clock", "الساعة", "Clock", listOf("الساعه", "المنبه", "clock", "alarm"), listOf("com.google.android.deskclock", "com.sec.android.app.clockpackage")),
   AppAlias("calculator", "الحاسبة", "Calculator", listOf("الحاسبه", "الاله الحاسبه", "calculator"), listOf("com.google.android.calculator", "com.sec.android.app.popupcalculator")),
   AppAlias("store", "متجر Play", "Play Store", listOf("المتجر", "متجر بلاي", "جوجل بلاي", "play store", "store"), listOf("com.android.vending")),

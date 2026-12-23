@@ -4,7 +4,10 @@ import ai.mirsad.ai.TextModel
 import android.app.ActivityManager
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.Engine as Inference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +23,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 
-data class EngineStatus(val loaded: String? = null, val lastLatencyMs: Long? = null, val busy: Boolean = false, val error: String? = null)
+/** سبب فشل المحرك المحلي، تعرضه الواجهة بلغة مفهومة. */
+enum class EngineProblem { MEMORY, MISSING, DEVICE, OPEN, SLOW, OTHER }
+
+class EngineException(val problem: EngineProblem, val detail: String = "", cause: Throwable? = null) : Exception("$problem $detail", cause)
+
+data class EngineStatus(val loaded: String? = null, val lastLatencyMs: Long? = null, val busy: Boolean = false, val problem: EngineProblem? = null, val detail: String = "")
 
 /**
  * محرك LiteRT-LM على المعالج: يُحمَّل عند الحاجة، ويُفرَّغ بعد دقيقة خمول أو عند ضغط الذاكرة،
@@ -42,16 +50,18 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
   engine?.let { if (loadedPath == path) return it }
   unloadNow()
   val f = File(path)
-  require(f.isFile && f.length() > 0) { "model missing" }
+  if (!f.isFile || f.length() == 0L) throw EngineException(EngineProblem.MISSING)
   val am = ctx.getSystemService(ActivityManager::class.java)
   val mem = memory()
-  require(!mem.lowMemory && Limits.fits(f.length(), mem.availMem, am?.isLowRamDevice == true)) { "not enough memory" }
-  require(android.os.Process.is64Bit()) { "64-bit required" }
-  val cfg = EngineConfig(modelPath = path, backend = Backend.CPU(if (lowMemory) 1 else 2), maxNumTokens = if (lowMemory) 1024 else 4096)
-  val e = Inference(cfg)
-  e.initialize()
+  if (mem.lowMemory || !Limits.fits(f.length(), mem.availMem, am?.isLowRamDevice == true))
+   throw EngineException(EngineProblem.MEMORY, "${mem.availMem / Limits.MiB}/${Limits.needed(f.length()) / Limits.MiB}")
+  if (!android.os.Process.is64Bit()) throw EngineException(EngineProblem.DEVICE)
+  val cache = File(ctx.cacheDir, "litertlm").apply { mkdirs() }
+  val threads = if (lowMemory) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+  val e = Inference(EngineConfig(modelPath = path, backend = Backend.CPU(threads), maxNumTokens = if (lowMemory) 2048 else 4096, cacheDir = cache.path))
+  try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw EngineException(EngineProblem.OPEN, t.message.orEmpty().lineSequence().firstOrNull().orEmpty().take(120), t) }
   engine = e; loadedPath = path
-  _status.value = _status.value.copy(loaded = f.parentFile?.name ?: f.name, error = null)
+  _status.value = _status.value.copy(loaded = f.parentFile?.name ?: f.name, problem = null)
   return e
  }
 
@@ -64,18 +74,20 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
    try {
     val e = ensureLoaded(path)
     val out = StringBuilder()
-    e.createConversation().use { conv ->
+    e.createConversation(ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0))).use { conv ->
      try {
-      withTimeout(60_000) {
-       conv.sendMessageAsync("$system\n\n$user").collect { chunk -> out.append(chunk.toString()); if (out.length > 6000) throw IllegalStateException("too long") }
+      withTimeout(120_000) {
+       conv.sendMessageAsync(user).collect { chunk -> out.append(chunk.toString()); if (out.length > 6000) throw IllegalStateException("too long") }
       }
      } catch (t: Throwable) { runCatching { conv.cancelProcess() }; if (out.isEmpty() || t is kotlinx.coroutines.CancellationException) throw t }
     }
     ensureActive()
-    _status.value = _status.value.copy(lastLatencyMs = (System.nanoTime() - started) / 1_000_000, error = null)
+    _status.value = _status.value.copy(lastLatencyMs = (System.nanoTime() - started) / 1_000_000, problem = null)
     out.toString()
    } catch (t: Throwable) {
-    _status.value = _status.value.copy(error = t.javaClass.simpleName)
+    val known = t as? EngineException
+    if (t is kotlinx.coroutines.TimeoutCancellationException) _status.value = _status.value.copy(problem = EngineProblem.SLOW, detail = "")
+    else if (t !is kotlinx.coroutines.CancellationException) _status.value = _status.value.copy(problem = known?.problem ?: EngineProblem.OTHER, detail = known?.detail ?: t.javaClass.simpleName)
     if (t is OutOfMemoryError) unloadNow()
     throw t
    } finally {

@@ -1,0 +1,74 @@
+package ai.mirsad.arena
+
+import ai.mirsad.LocalVoice
+import ai.mirsad.MirsadApp
+import ai.mirsad.PlanningService
+import ai.mirsad.RunPhase
+import ai.mirsad.agent.LocalDriver
+import ai.mirsad.memory.AiMode
+import ai.mirsad.tools.Bounds
+import ai.mirsad.tools.Role
+import ai.mirsad.tools.ScreenState
+import ai.mirsad.tools.UiElement
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * فحص الجهاز في اختبار المحاكي: كريم ينطق فعلاً، وWhisper يفهم ما نطقه، والنموذج المحلي يفتح ويقرر.
+ * غير مُصدَّرة: لا تُفتح إلا من adb على المحاكي.
+ */
+class DeviceCheckActivity : ComponentActivity() {
+ private fun log(line: String) { Log.i("MIRSAD_CHECK", line) }
+
+ override fun onCreate(savedInstanceState: Bundle?) {
+  super.onCreate(savedInstanceState)
+  val graph = (application as MirsadApp).graph
+  val check = intent.getStringExtra("check")
+  graph.scope.launch {
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+    .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
+   log("$check finished")
+  }
+ }
+
+ private suspend fun voice(graph: ai.mirsad.AppGraph) {
+  val hub = graph.voice
+  val s = graph.settings.settings.first().copy(arabic = true)
+  val done = CompletableDeferred<String>()
+  val started = System.currentTimeMillis()
+  withContext(Dispatchers.Main) { hub.preview(LocalVoice.ID, s.voiceTone, s) { done.complete(it.name) } }
+  val result = withTimeoutOrNull(90_000) { done.await() }
+  log("kareem installed=${hub.local.installed()} result=$result ms=${System.currentTimeMillis() - started} error=${hub.local.lastError ?: hub.lastError}")
+  val speech = hub.local.speech("افتح الإعدادات", 1f) ?: return log("whisper skipped")
+  val pcm = speech.chunks.toList().flatMap { it.asList() }
+  val step = speech.rate / 16_000.0
+  val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
+  log("whisper heard=${hub.whisper.transcribe(samples, "ar")}")
+ }
+
+ private suspend fun brain(graph: ai.mirsad.AppGraph) {
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
+  fun el(id: Int, text: String, role: Role = Role.LIST_ITEM) = UiElement(id, role, text = text, bounds = Bounds(0, id * 100, 400, id * 100 + 80), clickable = true)
+  val screen = ScreenState("com.sec.android.app.myfiles", 1, elements = listOf(el(0, "الصور"), el(1, "التنزيلات"), el(2, "سلة المحذوفات")))
+  val command = "افتح ملفاتي وادخل علي سله المحذوفات وقم بحذف اي شيء فيها وافراغها"
+  for (i in 1..2) {
+   val started = System.currentTimeMillis()
+   val raw = ai.mirsad.localComplete(graph, LocalDriver.SYSTEM, LocalDriver.user(command, "ملفاتي", emptyList(), screen))
+   log("brain ms=${System.currentTimeMillis() - started} status=${graph.engine.status.value} raw=${raw?.replace('\n', ' ')}")
+  }
+  val ask = "افتح الإعدادات وادخل على Battery"
+  log("plan=${graph.planner.plan(ask, null)}")
+  log("take=${graph.templates.take(ask, PlanningService.LOCAL_STEPS, true)}")
+  withTimeoutOrNull(400_000) { while (graph.templates.run.value.phase == RunPhase.RUNNING) { log("now=${graph.templates.run.value.now}"); delay(5_000) } }
+  log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure}")
+ }
+}

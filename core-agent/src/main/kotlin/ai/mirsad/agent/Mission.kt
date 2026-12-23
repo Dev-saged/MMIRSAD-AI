@@ -166,6 +166,9 @@ class MissionEngine(
  /** في الوردية: الدفع ينتظر موافقة صاحبه؛ إن لم يوافق في الوقت يُلغى وتكمل المهمة. */
  private val payApproval: (suspend (PlannedStep, String) -> Boolean)? = null,
  private val stopOnBlock: Boolean = false,
+ /** النموذج المحلي يعمل بلا إنترنت، ويحتاج وقتاً أطول لأول قرار. */
+ private val needsNetwork: Boolean = true,
+ private val brainTimeoutMs: Long = 60_000,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
  private var lastReplay: String? = null
@@ -214,7 +217,7 @@ class MissionEngine(
    if (clock() >= endAt) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "time limit") }; return }
    if (st.counters.decisions >= permit.maxDecisions) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "decision budget") }; return }
    if (!screen.unlocked()) { set(gen) { it.copy(phase = MissionPhase.WAITING, message = "device locked") }; delay(5_000); continue }
-   if (!screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
+   if (needsNetwork && !screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
    when (thermal.level()) {
     in 4..Int.MAX_VALUE -> { set(gen) { it.copy(phase = MissionPhase.PAUSED_HOT, message = "device hot") }; delay(60_000); continue }
     3 -> delay(4_000)
@@ -243,7 +246,7 @@ class MissionEngine(
    val remembered = routeText?.let { runCatching { stepJson.decodeFromString(PlannedStep.serializer(), it) }.getOrNull() }
    // لا نكرر نفس الخطوة المحفوظة على نفس الشاشة مرتين متتاليتين؛ الثانية يقررها العقل
    lastReplay = if (remembered != null) sig + routeText else null
-   val move = if (remembered != null) { note(gen, "atlas: ${Describe.action(remembered.action, true).take(60)}"); MissionMove.Act(remembered) } else withTimeoutOrNull(60_000) { brain.next(ctx) }
+   val move = if (remembered != null) { note(gen, "atlas: ${Describe.action(remembered.action, true).take(60)}"); MissionMove.Act(remembered) } else withTimeoutOrNull(brainTimeoutMs) { brain.next(ctx) }
    alive(gen)
    when (move) {
     null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }

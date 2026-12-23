@@ -65,6 +65,11 @@ class PlannerTest {
   val r = ActionParser.parse(raw, PlanSource.CLOUD_MODEL, "open youtube")
   assertTrue(r is ParseResult.Ok); assertEquals(2, (r as ParseResult.Ok).plan.steps.size)
  }
+ @Test fun parserTidiesSmallModelShapes() {
+  val r = ActionParser.parse("""{"goal":"g","app":null,"steps":[{"verb":"tap","target":"محمد"},{"verb":"scroll","direction":"down","target":null}]}""", PlanSource.LOCAL_MODEL, "x")
+  assertEquals(listOf(AgentAction.Tap(ai.mirsad.tools.Selector(text = "محمد")), AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN)), (r as ParseResult.Ok).plan.steps.map { it.action })
+ }
+ @Test fun knowsSamsungFilesByItsArabicName() = assertEquals(listOf(AgentAction.OpenApp("files")), actions("افتح ملفاتي"))
  @Test fun parserRejectsUnknownVerbsAndInjection() {
   for (raw in listOf("""{"steps":[{"verb":"shell","cmd":"rm"}]}""", """{"steps":[{"verb":"type","target":{"id":1},"text":"a\u202eb"}]}""", "no json here", """{"steps":[]}"""))
    assertTrue(raw, ActionParser.parse(raw, PlanSource.CLOUD_MODEL, "x") is ParseResult.Rejected)

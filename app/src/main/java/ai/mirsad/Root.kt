@@ -104,7 +104,8 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    ), Modifier.navigationBarsPadding())
   },
  ) { pad ->
-  Box(Modifier.padding(pad)) {
+  // لوحة المفاتيح تدفع المحتوى فوقها؛ الشريط السفلي يبقى خلفها
+  Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
    AnimatedContent(tab, transitionSpec = {
     if (reduce) fadeIn(tween(90)) togetherWith fadeOut(tween(90))
     else (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(120))

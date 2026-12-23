@@ -1,6 +1,7 @@
 package ai.mirsad.feature.models
 
 import ai.mirsad.ui.motion.smoothSize
+import ai.mirsad.models.EngineProblem
 import ai.mirsad.models.EngineStatus
 import ai.mirsad.models.Limits
 import ai.mirsad.models.ModelKind
@@ -189,7 +190,7 @@ fun ModelsScreen(
    MoreSection(t("الجهاز والمحرك", "Device & engine"), ltr("%.0f GB".format(memory.totalMb / 1024.0)), MirsadIcons.Chip) {
     Text(t("الذاكرة المتاحة: ", "Free RAM: ") + ltr("${memory.availMb} / ${memory.totalMb} MiB") + if (memory.lowRam) t(" · جهاز منخفض الذاكرة", " · low-RAM device") else "", style = MaterialTheme.typography.bodySmall)
     Text(t("المحمّل الآن: ", "Loaded now: ") + (engine.loaded ?: t("لا شيء", "nothing")) + (engine.lastLatencyMs?.let { " · " + ltr("$it ms") } ?: ""), style = MaterialTheme.typography.bodySmall)
-    engine.error?.let { Text(t("آخر خطأ: ", "Last error: ") + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    engine.problem?.let { Text(engineProblem(it, engine.detail, LocalMirsad.current.arabic), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
      OutlinedButton(onClick = onUnload, enabled = engine.loaded != null && !engine.busy) { Text(t("تفريغ من الذاكرة", "Unload")) }
      Button(onClick = onTest, enabled = active != null && !engine.busy) { Text(t("تجربة سريعة", "Quick test")) }
@@ -209,4 +210,15 @@ fun ModelsScreen(
    }
   }
  }
+}
+
+/** سبب تعذّر النموذج المحلي بلغة مفهومة وما الذي يحلّه. */
+fun engineProblem(p: EngineProblem, detail: String, ar: Boolean): String = when (p) {
+ EngineProblem.MEMORY -> { val (free, need) = detail.split('/').let { it.first() to it.last() }
+  if (ar) "ذاكرة الهاتف ممتلئة: المتاح $free م.ب والنموذج يحتاج $need. أغلق بعض التطبيقات وأعد المحاولة." else "Phone memory is full: $free MB free, the model needs $need. Close some apps and try again." }
+ EngineProblem.MISSING -> if (ar) "ملف النموذج غير موجود. اضغط «حدّث نماذجي»." else "The model file is missing. Tap “Update my models”."
+ EngineProblem.DEVICE -> if (ar) "النموذج المحلي يحتاج هاتفاً بمعالج 64 بت." else "The local model needs a 64-bit phone."
+ EngineProblem.OPEN -> if (ar) "المحرك لم يستطع فتح النموذج. اضغط «حدّث نماذجي» ليفحصه. ($detail)" else "The engine couldn't open the model. Tap “Update my models” to check it. ($detail)"
+ EngineProblem.SLOW -> if (ar) "النموذج استغرق أكثر من دقيقتين. أغلق التطبيقات الثقيلة أو استخدم نموذجاً أخف." else "The model took over two minutes. Close heavy apps or use a lighter model."
+ EngineProblem.OTHER -> (if (ar) "تعذّر تشغيل النموذج: " else "The model couldn't run: ") + detail
 }

@@ -45,7 +45,14 @@ private val Context.missionStore by preferencesDataStore("missions")
 
 /** عقل الخطوة: السحابة أولاً للتفكير، وإن غابت أو بلغت حدها يكمل النموذج المحلي فلا تتوقف الوردية. */
 internal suspend fun brainComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? =
- cloudComplete(graph, system, user, maxTokens) ?: runCatching { if (graph.engine.activePath != null) graph.engine.generate(system, user) else null }.getOrNull()
+ cloudComplete(graph, system, user, maxTokens) ?: localComplete(graph, system, user)
+
+/** النموذج المحلي المفعّل، أو null إن لم يوجد أو تعذّر؛ السبب في حالة المحرك. */
+internal suspend fun localComplete(graph: AppGraph, system: String, user: String): String? {
+ val s = graph.settings.settings.first()
+ if (s.aiMode == AiMode.CLOUD || !graph.planner.prepareEngine(s)) return null
+ return try { graph.engine.generate(system, user) } catch (e: kotlinx.coroutines.TimeoutCancellationException) { null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+}
 
 /** استدعاء نصي عبر أول مزود سحابي متاح، مع تجربة المفاتيح والانتقال للمزود التالي عند الفشل. */
 internal suspend fun cloudComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? {

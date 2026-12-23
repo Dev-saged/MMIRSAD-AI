@@ -12,6 +12,11 @@ import ai.mirsad.tools.Selector
 import ai.mirsad.tools.ToolRegistry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 data class ModelPlan(val goal: String = "", val app: String? = null, val steps: List<AgentAction> = emptyList())
@@ -34,10 +39,27 @@ object ActionParser {
   return if (start in 0 until end) raw.substring(start, end + 1) else null
  }
 
+ /**
+  * يوحّد صيغاً تكتبها النماذج الصغيرة: هدف كنص بدل محدد، واتجاه بأحرف صغيرة، وحقول null.
+  * لا يضيف فعلاً ولا يغيّر معنى؛ التحقق الصارم يأتي بعده كما هو.
+  */
+ private fun tidy(e: JsonElement): JsonElement = when (e) {
+  is JsonArray -> JsonArray(e.map { tidy(it) })
+  is JsonObject -> JsonObject(e.filterValues { it !is JsonNull }.mapValues { (k, v) ->
+   when {
+    k in setOf("target", "from", "to") && v is JsonPrimitive && v.isString -> JsonObject(mapOf("text" to v))
+    k == "direction" && v is JsonPrimitive -> JsonPrimitive(v.content.uppercase())
+    k == "role" && v is JsonPrimitive -> JsonPrimitive(v.content.uppercase())
+    else -> tidy(v)
+   }
+  })
+  else -> e
+ }
+
  fun parse(raw: String, source: PlanSource, userCommand: String): ParseResult {
   if (raw.length > 12_000) return ParseResult.Rejected("too long")
   val body = extractJson(raw) ?: return ParseResult.Rejected("no json")
-  val mp = try { json.decodeFromString(ModelPlan.serializer(), body) } catch (e: Exception) { return ParseResult.Rejected("schema") }
+  val mp = try { json.decodeFromJsonElement(ModelPlan.serializer(), tidy(json.parseToJsonElement(body))) } catch (e: Exception) { return ParseResult.Rejected("schema") }
   if (mp.steps.isEmpty() || mp.steps.size > MAX_STEPS) return ParseResult.Rejected("step count")
   for (a in mp.steps) validate(a)?.let { return ParseResult.Rejected(it) }
   val steps = mp.steps.filterNot { it is AgentAction.Done }.map { a -> PlannedStep(a, expectationFor(a), riskFor(a, userCommand), "model") }

@@ -226,6 +226,7 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
    v.id in st.kept -> StatusChip(t("تجربته محفوظة عندك", "Its sample is saved"), MirsadIcons.Check, Tone.GOOD)
    else -> StatusChip(t("يحتاج إنترنت", "Needs internet"), MirsadIcons.Cloud, Tone.WARN)
   }
+  if (playing) Text(t("يحضّر صوته ويتكلم…", "Preparing and speaking…"), style = MaterialTheme.typography.bodyMedium, color = BrandConfig.Aqua)
   st.trial?.takeIf { it.first == v.id && !playing }?.let { Text(it.second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
   val chosen = current == v.id
   when {

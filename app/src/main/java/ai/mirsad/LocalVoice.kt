@@ -26,6 +26,8 @@ class LocalVoice(private val ctx: Context) {
  companion object { const val ID = "piper-ar-kareem" }
  private val lock = Mutex()
  private var tts: OfflineTts? = null
+ /** سبب آخر فشل كما قاله المحرك، يظهر في التشخيص وشاشة الصوت. */
+ @Volatile var lastError: String? = null; private set
  private val cloud = CloudVoice()
  private val tashkeel by lazy { runCatching { Tashkeel(ctx.assets.open("tashkeel.bin")) }.getOrNull() }
 
@@ -45,7 +47,7 @@ class LocalVoice(private val ctx: Context) {
    }
    val cfg = OfflineTtsConfig().apply { model = OfflineTtsModelConfig().apply { this.vits = vits; numThreads = 2 } }
    OfflineTts(null, cfg)
-  }.getOrNull().also { tts = it }
+  }.onFailure { lastError = it.javaClass.simpleName + ": " + it.message.orEmpty().take(140) }.getOrNull().also { tts = it; if (it != null) lastError = null }
  }
 
  /** null إن لم يُنزَّل الصوت أو فشل تحميله. */

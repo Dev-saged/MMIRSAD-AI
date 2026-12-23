@@ -108,7 +108,7 @@ class AgentController(private val app: Application, private val graph: AppGraph)
   graph.scope.launch {
    val out = runCatching { graph.planner.plan(text, null) }.getOrElse { PlanOutcome(null, it.javaClass.simpleName) }
    val p = out.plan
-   if (out.reason != PlanningService.STAGED) runCatching {
+   if (out.reason != PlanningService.STAGED && out.reason != PlanningService.LOCAL_STEPS) runCatching {
     finishOpen(TaskStatus.CANCELLED, "superseded")
     val logged = if (from == "voice" && !graph.settings.settings.first().voiceLog) "[voice]" else text
     taskId = graph.history.start(logged, from, dryRun = true, targetApp = p?.app)

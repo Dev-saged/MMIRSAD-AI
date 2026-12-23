@@ -118,6 +118,12 @@ class WakeService : Service() {
   val agent = graph.agent
   agent.preview(command, "voice") { p ->
    when {
+    p == null && (agent.planNote.value == PlanningService.STAGED || agent.planNote.value == PlanningService.LOCAL_STEPS) -> { val note = agent.planNote.value.orEmpty(); scope.launch {
+     val failed = graph.templates.take(command, note, !s.dryRunFirst)
+     if (failed != null) graph.voice.say(failed, s)
+     else if (graph.templates.run.value.phase == RunPhase.READY) planReady(s.arabic)
+     else graph.templates.outcome()?.let { graph.voice.say(it, s) }
+    } }
     p == null -> graph.voice.say(if (s.arabic) "لم أفهم الأمر." else "I didn't understand.", s)
     !s.dryRunFirst && p.steps.none { it.risk == Risk.HIGH } -> agent.run(true)
     else -> planReady(s.arabic)

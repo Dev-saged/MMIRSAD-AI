@@ -31,10 +31,12 @@ class SpeechPlayer(context: Context) {
   Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO); r.run() }, "mirsad-voice")
  }.asCoroutineDispatcher()
  private val manager = context.getSystemService(AudioManager::class.java)
- private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+ // «وسائط» لا «مساعد»: بعض الهواتف تعطي المساعد مستوى صوت منفصلاً قد يكون صفراً ولا تصله أزرار الصوت
+ private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
  @Volatile private var track: AudioTrack? = null
 
- suspend fun play(speech: Speech) = withContext(thread) {
+ /** يعيد عدد العينات التي خرجت فعلاً؛ صفر يعني أن المصدر لم يعطِ صوتاً. */
+ suspend fun play(speech: Speech): Long = withContext(thread) {
   val rate = speech.rate
   val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
   val t = AudioTrack.Builder().setAudioAttributes(attributes)
@@ -65,6 +67,7 @@ class SpeechPlayer(context: Context) {
     t.stop()
     delay(left.coerceAtLeast(0) * 1000 / rate + 120)
    }
+   written
   } finally {
    runCatching { t.setVolume(0f); t.pause(); t.flush() }
    t.release()
@@ -72,6 +75,9 @@ class SpeechPlayer(context: Context) {
    if (track === t) track = null
   }
  }
+
+ /** مستوى صوت الوسائط على الصفر: سيتكلم ولن يسمعه أحد. */
+ fun muted(): Boolean = manager?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
 
  /** إسكات فوري بلا طقطقة؛ الإغلاق يتم حين تُلغى المهمة. */
  fun mute() { runCatching { track?.setVolume(0f) } }

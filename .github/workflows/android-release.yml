@@ -5,6 +5,11 @@ on:
     tags: ['v*']
     paths-ignore: ['docs/code-index.md', '**.md', 'extras/**']
   workflow_dispatch:
+    inputs:
+      brain:
+        description: Also run Gemma 4 on the emulator (2.4 GB download)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -100,12 +105,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          BRAIN: ${{ inputs.brain && matrix.api == 34 && '1' || '0' }}
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
           disable-animations: true
+          ram-size: ${{ inputs.brain && '7168M' || '4096M' }}
+          disk-size: ${{ inputs.brain && '14G' || '8G' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/e2e.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4

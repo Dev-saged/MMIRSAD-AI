@@ -89,8 +89,12 @@ object ModelCatalog {
 object Limits {
  const val MiB = 1_048_576L
  const val MAX_MODEL = 3_600L * MiB
- const val HEADROOM = 640L * MiB
+ const val HEADROOM = 384L * MiB
+ /**
+  * أوزان النموذج تُقرأ من الملف ويحررها النظام متى احتاج؛ المحجوز فعلاً نحو خُمس الحجم (قياس Gemma 4 E2B: 312 إلى 540 م.ب من 2367).
+  */
+ fun needed(bytes: Long) = bytes / 4 + HEADROOM
  fun fits(bytes: Long, availableRam: Long, lowRamDevice: Boolean): Boolean =
-  bytes in 1..MAX_MODEL && availableRam > bytes + HEADROOM && (!lowRamDevice || bytes <= 700L * MiB)
+  bytes in 1..MAX_MODEL && availableRam > needed(bytes) && (!lowRamDevice || bytes <= 700L * MiB)
  fun sha256Hex(s: String) = s.matches(Regex("[a-fA-F0-9]{64}"))
 }
