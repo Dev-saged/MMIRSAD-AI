@@ -67,6 +67,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  }
 
  suspend fun transcribe(samples: FloatArray, locale: String): String? = lock.withLock {
+  // المحرك ينهار على تسجيل فارغ.
+  if (samples.size < AudioCapture.RATE / 5) return@withLock ""
   withContext(Dispatchers.Default) {
    val r = open(locale.substringBefore('-').ifBlank { "ar" }) ?: return@withContext null
    val stream = r.createStream()
@@ -165,13 +167,15 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
   var rest = text
   if (cloud != null) { attempt { player.play(cloud) }; rest = cloud.lost() ?: return true }
   val kareem = attempt { local.speech(rest, s.ttsRate) } ?: return cloud != null
-  attempt { player.play(kareem) }
-  return true
+  return (attempt { player.play(kareem) } ?: 0L) > 0 || cloud != null
  }
 
- private suspend fun <T> attempt(block: suspend () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+ private suspend fun <T> attempt(block: suspend () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { lastError = e.javaClass.simpleName + ": " + e.message.orEmpty().take(140); null }
 
- enum class Trial { PLAYED, NEEDS_NET, FAILED }
+ /** آخر خطأ صوتي للتشخيص؛ لا فشل صامت. */
+ @Volatile var lastError: String? = null; private set
+
+ enum class Trial { PLAYED, MUTED, NEEDS_NET, FAILED }
 
  /** تجربة صوت من شاشة الاختيار، مع سبب واضح إن تعذّر. */
  fun preview(voice: String, tone: String, s: AppSettings, done: (Trial) -> Unit) {
@@ -180,7 +184,12 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
    try {
     val text = sample(s.arabic); val net = online()
     val speech = if (voice == LocalVoice.ID) attempt { local.speech(text, s.ttsRate) } else attempt { neural.speech(text, s.copy(neuralVoice = voice, voiceTone = tone), net) }
-    if (speech != null) result = if (attempt { player.play(speech) } != null) Trial.PLAYED else Trial.FAILED else result = if (voice != LocalVoice.ID && !net) Trial.NEEDS_NET else Trial.FAILED
+    result = when {
+     speech == null -> if (voice != LocalVoice.ID && !net) Trial.NEEDS_NET else Trial.FAILED
+     player.muted() -> Trial.MUTED
+     (attempt { player.play(speech) } ?: 0L) > 0 -> Trial.PLAYED
+     else -> Trial.FAILED
+    }
    } finally { withContext(NonCancellable + Dispatchers.Main) { done(result) } }
   }
  }

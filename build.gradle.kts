@@ -1,3 +1,8 @@
+buildscript {
+ // AGP 9.1.1 يأتي بـKotlin 2.2؛ محرك LiteRT-LM الذي يفتح Gemma 4 يحتاج 2.4
+ dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}") }
+}
+
 plugins {
  alias(libs.plugins.android.application) apply false
  alias(libs.plugins.android.library) apply false

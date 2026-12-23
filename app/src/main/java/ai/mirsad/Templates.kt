@@ -1,5 +1,7 @@
 package ai.mirsad
 
+import ai.mirsad.accessibility.AccessibilityHub
+import ai.mirsad.agent.LocalDriver
 import ai.mirsad.agent.MissionBrain
 import ai.mirsad.agent.MissionEngine
 import ai.mirsad.agent.MissionPermit
@@ -8,9 +10,11 @@ import ai.mirsad.agent.MissionPrompt
 import ai.mirsad.agent.Stage
 import ai.mirsad.agent.TaskTemplate
 import ai.mirsad.agent.TemplatePrompt
+import ai.mirsad.common.TextSafety
 import ai.mirsad.execution.AndroidActions
 import ai.mirsad.execution.AndroidScreen
 import ai.mirsad.planner.Apps
+import ai.mirsad.planner.RulePlanner
 import ai.mirsad.tools.AgentAction
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -65,6 +69,8 @@ class TemplateController(private val app: android.app.Application, private val g
  private val actions = AndroidActions(app)
  private val screen = AndroidScreen(app) { st -> graph.vision.read(st) }
 
+ private companion object { const val LOCAL = "local-" }
+
  private val browsers = listOf("com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.microsoft.emmx", "com.opera.browser", "com.brave.browser", "com.duckduckgo.mobile.android", "com.google.android.googlequicksearchbox")
 
  val saved: Flow<List<TaskTemplate>> = app.templateStore.data.map { p -> p[key]?.let { runCatching { json.decodeFromString(codec, it) }.getOrNull() }.orEmpty() }
@@ -94,6 +100,25 @@ class TemplateController(private val app: android.app.Application, private val g
   }
  }
 
+ /**
+  * يستلم أمراً لم تكفه القواعد: يرتّبه السحابي في مراحل، أو يقوده النموذج المحلي شاشة بشاشة.
+  * يبدأ فوراً في الوضع المباشر ما لم يكن فيه حذف أو إرسال أو دفع، وإلا ينتظر الضغط على «تنفيذ». يعيد رسالة الخطأ إن تعذّر.
+  */
+ suspend fun take(command: String, note: String, direct: Boolean): String? {
+  val t = if (note == PlanningService.STAGED) when (val c = compile(command)) {
+   is Compile.Ok -> c.template
+   is Compile.Failed -> { val why = _run.value.failure; _run.value = TemplateRun(); return why ?: c.reason }
+  } else {
+   val app = LocalDriver.firstApp(command) { actions.packagesFor(it).isNotEmpty() }
+   TaskTemplate(id = LOCAL + UUID.randomUUID(), name = command.take(80), stages = listOf(Stage(app ?: "any", command)), source = command, allowSend = LocalDriver.asksToSend(command)).also { prepare(it) }
+  }
+  if (direct && !RulePlanner.isSensitive(command) && !t.allowSend) start(t)
+  return null
+ }
+
+ /** ينتظر نهاية التشغيل الجاري ويعيد ما يقال لصاحبه. */
+ suspend fun outcome(): String? = _run.first { it.phase == RunPhase.DONE || it.phase == RunPhase.FAILED || it.phase == RunPhase.STOPPED || it.phase == RunPhase.IDLE }.let { it.answer ?: it.reason ?: it.failure }
+
  fun prepare(t: TaskTemplate) { _run.value = TemplateRun(RunPhase.READY, t, t.stages.map { StageStatus.WAITING }) }
 
  fun clear() { if (_run.value.phase != RunPhase.RUNNING && _run.value.phase != RunPhase.SUMMARIZING) _run.value = TemplateRun() }
@@ -105,19 +130,24 @@ class TemplateController(private val app: android.app.Application, private val g
  private fun packagesFor(stage: Stage): Set<String> = when (stage.app) {
   "browser" -> browsers.toSet()
   "any" -> Apps.known.flatMap { it.packages }.toSet() + browsers
-  else -> (Apps.find(stage.app)?.packages ?: listOf(stage.app)).toSet()
+  else -> actions.packagesFor(stage.app).ifEmpty { setOf(stage.app) }
  }
 
  private var limits: ShiftLimits? = null
+ private var lastSummary: String? = null
 
  fun start(template: TaskTemplate, values: Map<String, String> = template.params, from: Int = 0, shift: ShiftLimits? = null) {
   job?.cancel()
-  limits = shift
+  limits = shift; lastSummary = null
   val t = template.fill(values)
   val statuses = MutableList(t.stages.size) { i -> if (i < from) StageStatus.DONE else StageStatus.WAITING }
   _run.value = TemplateRun(RunPhase.RUNNING, template, statuses.toList())
   job = graph.scope.launch {
    val ar = graph.settings.settings.first().arabic
+   if (AccessibilityHub.service.value == null) {
+    _run.value = _run.value.copy(phase = RunPhase.FAILED, failure = if (ar) "خدمة الوصول متوقفة. فعّلها من حبة الحالة ثم أعد المحاولة." else "The accessibility service is off. Turn it on from the status pill, then try again.")
+    return@launch
+   }
    graph.agent.stop("template")
    val collected = ArrayList<String>()
    for ((i, stage) in t.stages.withIndex()) {
@@ -133,7 +163,7 @@ class TemplateController(private val app: android.app.Application, private val g
     _run.value = _run.value.copy(phase = RunPhase.SUMMARIZING, now = if (ar) "يلخّص ما جمعه…" else "Summarizing…")
     val summary = cloudComplete(graph, TemplatePrompt.summarySystem(ar), TemplatePrompt.summaryUser(t.summaryHint.ifBlank { t.name }, collected), 1200)
     _run.value = _run.value.copy(phase = RunPhase.DONE, answer = summary?.trim() ?: collected.joinToString("\n\n").take(3000), now = null)
-   } else _run.value = _run.value.copy(phase = RunPhase.DONE, now = null, answer = if (t.summarize) (if (ar) "لم أجد نصاً أجمعه من الشاشات." else "Nothing was collected from the screens.") else null)
+   } else _run.value = _run.value.copy(phase = RunPhase.DONE, now = null, answer = if (t.summarize) (if (ar) "لم أجد نصاً أجمعه من الشاشات." else "Nothing was collected from the screens.") else lastSummary)
    runCatching { graph.security.log("template", "done: ${t.name}") }
   }
  }
@@ -157,24 +187,28 @@ class TemplateController(private val app: android.app.Application, private val g
    if (stage.done.isNotBlank()) appendLine("DONE: ${stage.done}")
    if (stage.collect) appendLine("COLLECT: yes — collect every screen with relevant information, then finish.")
   }
-  val brain = MissionBrain { ctx ->
+  val local = t.id.startsWith(LOCAL)
+  // في الأمر المحلي قد يذكر صاحبه أكثر من تطبيق، فيُسمح بكل ما ذكره بالاسم
+  val allowed = if (local) pkgs + Apps.known.filter { a -> a.names.any { n -> " ${TextSafety.normalizeArabic(stage.goal)} ".contains(" ${TextSafety.normalizeArabic(n)} ") } }.flatMap { it.packages } else pkgs
+  val brain = if (local) LocalDriver(stage.goal, stage.app.takeIf { it != "any" }) { sys, user -> localComplete(graph, sys, user) } else MissionBrain { ctx ->
    val raw = brainComplete(graph, MissionPrompt.system(ar), MissionPrompt.user(ctx, "", emptyList(), graph.atlas.atlas.styleSamples()), 500) ?: return@MissionBrain null
    MissionPrompt.parse(raw).move
   }
   val lim = limits
-  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas, payApproval = lim?.pay, stopOnBlock = lim != null)
+  val e = MissionEngine(graph.scope, screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas, payApproval = lim?.pay, stopOnBlock = lim != null, needsNetwork = !local && graph.planner.localPath(graph.settings.settings.first()) == null, brainTimeoutMs = 180_000)
   engine = e
-  val permit = if (lim == null) MissionPermit(apps = pkgs, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = 8, maxDecisions = 60, request = t.source + " " + stage.goal)
+  val permit = if (lim == null) MissionPermit(apps = allowed, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = if (local) 12 else 8, maxDecisions = if (local) 30 else 60, request = t.source + " " + stage.goal)
   else MissionPermit(apps = pkgs, allowTyping = lim.typing, allowSend = t.allowSend && lim.send, maxSends = lim.maxSends, maxMinutes = lim.minutes, maxDecisions = lim.minutes * 40, request = t.source + " " + stage.goal)
-  e.start("stage-$i", goal, permit)
+  e.start("stage-$i", if (local) stage.goal else goal, permit)
   e.state.first { st -> _run.value = _run.value.copy(now = st.last ?: stage.goal); st.phase != MissionPhase.IDLE && !st.active }
   val end = e.state.value
   collected += end.collected
   _run.value = _run.value.copy(sends = _run.value.sends + end.counters.sends)
   // في الوردية انتهاء الوقت المخصص نهاية طبيعية للمهمة لا فشل
-  if (end.phase == MissionPhase.FINISHED && (lim != null || (end.message != "time limit" && end.message != "decision budget"))) return true
+  if (end.phase == MissionPhase.FINISHED && (lim != null || (end.message != "time limit" && end.message != "decision budget"))) { if (local) lastSummary = end.message?.ifBlank { null } ?: if (ar) "تم." else "Done."; return true }
   val why = when {
    end.message == ai.mirsad.agent.AccountSafety.MESSAGE && end.phase == MissionPhase.FAILED -> if (ar) "المنصة أظهرت تقييداً أو طلب تحقق، فتوقفت ولم أحاول تجاوزه." else "The platform showed a restriction or a verification, so I stopped and didn't try to get past it."
+   end.message == "brain unavailable" && local -> graph.engine.status.value.problem?.let { ai.mirsad.feature.models.engineProblem(it, graph.engine.status.value.detail, ar) } ?: if (ar) "النموذج المحلي لم يعرف الخطوة التالية في هذه الشاشة." else "The local model couldn't tell the next step on this screen."
    end.message == "brain unavailable" -> if (ar) "المزود السحابي لم يرد. تحقق من المفتاح أو جرّب مزوداً آخر." else "The cloud provider didn't answer. Check the key or try another provider."
    end.message == "too many failed steps" -> if (ar) "تعثّر عدة مرات في هذه الشاشة." else "It stumbled several times on this screen."
    end.message == "time limit" || end.message == "decision budget" -> if (ar) "استغرقت المرحلة وقتاً أطول من المسموح." else "The stage took longer than allowed."

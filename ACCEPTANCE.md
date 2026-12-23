@@ -50,8 +50,8 @@
 | Free provider quick connect (key page, clipboard detect, live models, auto test) | PARTIAL | `FreeProviders`, `QuickConnect.kt`; unit tests `FreeProvidersTest`; on-device check pending |
 | Provider failover with cooldown | PASS | `Router` + `Cooldown`; `FreeProvidersTest.cooldownMovesProviderLast` |
 | Human voice (Gemini TTS, 20 voices, tones, streaming, cache) | PARTIAL | `CloudVoice`, `NeuralSpeaker`; needs a Gemini key on device |
-| Local neural voice (Piper Arabic Kareem) | PARTIAL | `LocalVoice` + catalog `piper-ar-kareem` (files verified with sherpa-onnx locally); on-device playback pending. Kokoro English not added |
-| Gemma 4 E2B/E4B local models | PARTIAL | catalog + LiteRT-LM 0.16.1; on-device load pending |
+| Local neural voice (Piper Arabic Kareem) | PASS | `ArabicPhonemesTest`; E2E on API 29 and 34: `PLAYED`, and Whisper understands what he said. Sound on a real phone pending |
+| Gemma 4 E2B local model, offline mission | PASS | `LocalDriverTest`; E2E API 34 with network off: opens Settings, enters Battery, finishes. Real phone and E4B pending |
 | Source rule for full trust (user-requested sensitive actions pass; payment never automated) | PASS | `PermitGate.userAsked/isPay`; `MissionTest.sourceRuleAllowsOnlyWhatTheUserAsked` |
 | Screenshots allowed by default, optional protection | PARTIAL | `secureScreen` setting, `MainActivity`; on-device check pending |
 | Update card, background download, install later, delete after install | PARTIAL | `Updater.download/installNow`, `UpdateCard`, `UpdatePolicy.highlights` test |
@@ -84,3 +84,5 @@
 | Instant offline voice, cached cloud samples, mid-reply takeover | PARTIAL | `VoiceHub.speak/preview`; network cut on a real phone pending |
 | Text budget: one status pill, value-only settings, help sheets | PARTIAL | compatibility shots 100/130/200 reviewed; Sajed's opinion pending |
 | Light dot before each tap | PARTIAL | `LightDot`, `AccessibilityHub.beforeTap`; seen on a real phone pending |
+| Command field stays above the keyboard | PASS | E2E compares the field with the keyboard top on API 29 and 34 |
+| Opens and stays alive with no network | PASS | `PolicyTest.lostNetworkIsAnIOException`; E2E opens it offline on API 29 and 34 |

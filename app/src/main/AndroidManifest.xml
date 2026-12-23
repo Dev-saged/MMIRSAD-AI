@@ -28,6 +28,7 @@
  </service>
  <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+ <activity android:name=".arena.DeviceCheckActivity" android:exported="false" android:theme="@style/Theme.Mirsad"/>
  <activity android:name=".arena.ShotsActivity" android:exported="false" android:theme="@style/Theme.Mirsad"/>
  <activity android:name=".arena.TestArenaActivity" android:exported="false" android:label="Mirsad Arena" android:theme="@style/Theme.Mirsad" android:windowSoftInputMode="adjustResize"/>
  <receiver android:name=".StopReceiver" android:exported="false"/>

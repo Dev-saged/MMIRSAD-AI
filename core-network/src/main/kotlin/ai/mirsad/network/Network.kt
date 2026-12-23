@@ -16,7 +16,8 @@ import kotlin.coroutines.resumeWithException
 enum class Connection { HTTPS, LAN }
 
 /** خطأ شبكي مصنّف دون أي تفاصيل حساسة. */
-class NetworkException(val code: ErrorCode, val http: Int = 0, val beforeResponse: Boolean = false, message: String = code.name) : Exception(message)
+/** نوعها IOException عمداً: كل من يعالج انقطاع الشبكة يلتقطها، وإلا سقط التطبيق عند فتحه بلا إنترنت. */
+class NetworkException(val code: ErrorCode, val http: Int = 0, val beforeResponse: Boolean = false, message: String = code.name) : IOException(message)
 
 /**
  * سياسة العناوين: HTTPS إلزامي، وHTTP مسموح فقط لعناوين الشبكة المحلية الخاصة عند اختيار اتصال LAN صراحة.

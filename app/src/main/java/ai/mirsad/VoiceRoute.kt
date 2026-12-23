@@ -71,7 +71,8 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
      when (r) {
       VoiceHub.Trial.PLAYED -> null
       VoiceHub.Trial.NEEDS_NET -> if (ar) "هذا الصوت يحتاج إنترنت أول مرة، ثم يبقى معك." else "This voice needs internet the first time, then stays with you."
-      VoiceHub.Trial.FAILED -> if (ar) "لم يعمل هذا الصوت الآن، جرّب بعد قليل." else "This voice didn't work just now; try again shortly."
+      VoiceHub.Trial.MUTED -> if (ar) "صوت الوسائط في هاتفك على الصفر. ارفعه بزر الصوت ثم جرّب." else "Your media volume is at zero. Raise it, then try again."
+      VoiceHub.Trial.FAILED -> (if (ar) "لم يعمل هذا الصوت. " else "This voice didn't work. ") + (hub.local.lastError ?: hub.lastError ?: "")
      }?.let { trial = id to it }
     }
    },

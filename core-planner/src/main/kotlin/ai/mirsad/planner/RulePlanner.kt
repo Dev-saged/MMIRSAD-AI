@@ -35,6 +35,8 @@ object RulePlanner {
  private val splitter = Regex("\\s+(?:ثم|وبعدين|وبعدها|بعدها|بعد ذلك|بعدين|then|and then|after that)\\s+|\\s*[؛;]\\s*", RegexOption.IGNORE_CASE)
 
  private val open = rx("^(?:افتح|افتحلي|افتح لي|فتح|شغل|شغللي|شغلي|روح على|روح ع|روح ل|ادخل على|ادخل الى|ادخل|open|launch|start|go to)\\s+(?:تطبيق\\s+|برنامج\\s+|the\\s+|app\\s+)?(.{1,40}?)(?:\\s+(?:و|and)\\s*(?:ابحث|دور|فتش|search)\\s+(?:فيه\\s+|فيها\\s+|in it\\s+)?(?:عن|ع|for)\\s+(.{1,120}))?$")
+ /** «افتح الإعدادات وادخل على…» أمران؛ القواعد لا تعرف شاشات ما بعد الفتح فتتركه للنموذج بدل أن تفتح وتسكت. */
+ private val goesOn = rx("(?:^|\\s)(?:و\\s*|and\\s+)(?:ادخل|افتح|روح|اضغط|انقر|اختر|اختار|قم|احذف|امسح|افرغ|فرغ|اكتب|ارسل|ابعث|رد|شغل|شغلي|اطفي|اطفئ|طفي|فعل|عطل|غير|انسخ|اقرا|لخص|احكيلي|اخبرني|خبرني|قلي|ادفع|احجز|انزل|نزل|go|open|tap|press|click|select|choose|delete|remove|empty|clear|type|write|send|reply|turn|enable|disable|change|copy|read|tell|scroll|download)(?:\\s|$)")
  private val searchIn = rx("^(?:ابحث|دور|فتش|search)\\s+(?:في|ب|على|ع|in|on)\\s+(.{1,40}?)\\s+(?:عن|ع|for)\\s+(.{1,120})$")
  private val searchForIn = rx("^(?:search\\s+for|ابحث\\s+عن|دور\\s+على)\\s+(.{1,120}?)\\s+(?:in|on|في|على)\\s+(.{1,40})$")
  private val searchFor = rx("^(?:ابحث|دور|فتش|ابحثلي|دورلي|search|google|look up)\\s*(?:لي\\s+)?(?:عن|ع|على|for)?\\s+(.{1,120})$")
@@ -88,6 +90,7 @@ object RulePlanner {
   val n = TextSafety.normalizeArabic(c)
   return when {
    longPress.matches(n) || doubleTap.matches(n) -> Goal.TAP
+   open.matchEntire(n)?.let { goesOn.containsMatchIn(it.groupValues[1]) } == true -> if (isSensitive(n)) Goal.SENSITIVE else Goal.UNKNOWN
    open.matches(n) -> if (open.matchEntire(n)?.groupValues?.get(2).isNullOrBlank()) Goal.OPEN_APP else Goal.SEARCH_IN_APP
    searchIn.matchEntire(n)?.let { !isWeb(it.groupValues[1]) } == true -> Goal.SEARCH_IN_APP
    searchForIn.matchEntire(n)?.let { Apps.find(it.groupValues[2]) != null } == true -> Goal.SEARCH_IN_APP
@@ -107,7 +110,7 @@ object RulePlanner {
 
  private fun appOf(c: String): String? {
   val n = TextSafety.normalizeArabic(c)
-  open.matchEntire(n)?.let { return appName(it.groupValues[1]) }
+  open.matchEntire(n)?.let { return appName(it.groupValues[1].split(goesOn)[0]) }
   searchIn.matchEntire(n)?.let { if (!isWeb(it.groupValues[1])) return appName(it.groupValues[1]) }
   searchForIn.matchEntire(n)?.let { if (Apps.find(it.groupValues[2]) != null) return appName(it.groupValues[2]) }
   return null
@@ -147,6 +150,7 @@ object RulePlanner {
   longPress.matchEntire(n)?.let { return listOf(PlannedStep(AgentAction.LongPress(label(original(raw, it.groupValues[1]))), Expectation.ScreenChanged, riskOf(it.groupValues[1]))) }
   doubleTap.matchEntire(n)?.let { return listOf(PlannedStep(AgentAction.DoubleTap(label(original(raw, it.groupValues[1]))), Expectation.ScreenChanged, riskOf(it.groupValues[1]))) }
   open.matchEntire(n)?.let { m ->
+   if (goesOn.containsMatchIn(m.groupValues[1])) return null
    val app = appName(m.groupValues[1])
    val q = m.groupValues[2]
    return if (q.isBlank()) listOf(PlannedStep(AgentAction.OpenApp(app), Expectation.AppForeground(app), Risk.LOW, "open"))

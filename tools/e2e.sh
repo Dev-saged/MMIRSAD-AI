@@ -40,6 +40,67 @@ done
 adb shell am force-stop ai.mirsad
 adb logcat -d -s MIRSAD_SHOT:I | grep tashkeel | tail -1 | tee "$out/tashkeel.txt"
 grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::Tashkeel did not run in the release build (API $api)"; exit 1; }
+# كريم ينطق فعلاً على جهاز أندرويد، وWhisper يفهم ما نطقه
+wait_check() { for i in $(seq 1 "$2"); do sleep 3; adb logcat -d -s MIRSAD_CHECK:I | grep -q "$1 finished" && return 0; done; return 1; }
+if bash tools/push-model.sh piper-ar-kareem > "$out/push.txt" 2>&1 && bash tools/push-model.sh whisper-base-int8 >> "$out/push.txt" 2>&1; then
+ adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check voice >/dev/null 2>&1
+ wait_check voice 60
+ adb logcat -d -s MIRSAD_CHECK:I | tee "$out/voice.txt"
+ adb logcat -d | grep -iE "sherpa|onnx|espeak|AudioTrack|mirsad" | tail -80 > "$out/voice-log.txt"
+ adb logcat -d -b crash | tail -40 | tee -a "$out/voice-log.txt"
+ grep -q "result=PLAYED" "$out/voice.txt" || { echo "::error::Kareem did not speak (API $api)"; exit 1; }
+ grep "whisper heard" "$out/voice.txt" | grep -qE "عداد" || { echo "::error::Whisper did not understand Kareem (API $api)"; exit 1; }
+else echo "::warning::voice models could not be fetched"; tail -5 "$out/push.txt"; fi
+# لوحة المفاتيح لا تغطي مكان الكتابة
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check shell >/dev/null 2>&1; sleep 4
+adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 6
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$out/ui0.xml" >/dev/null 2>&1
+center() { python3 - "$1" <<'PY'
+import re,sys
+x=open(sys.argv[1],encoding='utf-8').read()
+m=re.search(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+print(*( [(int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2,m[4]] if m else [0,0,0]))
+PY
+}
+read -r x y _ < <(center "$out/ui0.xml")
+adb shell input tap "$x" "$y"; sleep 3
+adb shell input text "open%ssettings%sand%sthen%sread%sthe%sscreen%splease"; sleep 2
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/typing-100.png" >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$out/ui1.xml" >/dev/null 2>&1
+read -r _ _ bottom < <(center "$out/ui1.xml")
+ime=$(adb shell dumpsys window InputMethod | grep -oE "(touchable region=SkRegion\(\(|mGivenContentInsets=\[0,)[0-9,]+" | head -2 | tr '\n' ' ')
+top=$(adb shell dumpsys window InputMethod | grep -oE "touchable region=SkRegion\(\([0-9]+,[0-9]+" | head -1 | sed 's/.*,//')
+echo "field=$x,$y bottom=$bottom keyboardTop=$top raw=$ime" | tee "$out/ime.txt"
+if [ -n "$top" ] && [ "$bottom" -gt 0 ] && [ "$bottom" -gt "$top" ]; then echo "::error::The keyboard covers the command field (API $api)"; exit 1; fi
+adb shell am force-stop ai.mirsad
+# التطبيق يفتح ويبقى حياً والإنترنت مقطوع
+adb shell svc wifi disable; adb shell svc data disable; sleep 4; adb logcat -b crash -c
+adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 10
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/offline-100.png" >/dev/null 2>&1 || true
+adb logcat -d -b crash > "$out/offline-crash.txt"
+if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pidof ai.mirsad | tr -d '\r')" ]; then head -20 "$out/offline-crash.txt"; echo "::error::The app crashed when opened offline (API $api)"; exit 1; fi
+adb shell svc wifi enable; adb shell svc data enable; sleep 6
+adb shell am force-stop ai.mirsad
+if [ "${BRAIN:-0}" = 1 ]; then
+ bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
+ # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق
+ adb shell svc wifi disable; adb shell svc data disable
+ adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1
+ adb shell settings put secure enabled_accessibility_services '""'; sleep 2
+ adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService
+ adb shell settings put secure accessibility_enabled 1; sleep 5
+ adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check brain >/dev/null 2>&1
+ wait_check brain 260
+ adb logcat -d -s MIRSAD_CHECK:I | tee "$out/brain.txt"
+ adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | tee -a "$out/brain.txt"
+ adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
+ adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
+ adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
+ adb logcat -d -b crash > "$out/brain-crash.txt"
+ adb shell svc wifi enable; adb shell svc data enable
+ grep -q "run=DONE" "$out/brain.txt" && grep -q "online=false" "$out/brain.txt" && grep -q "SubSettings" "$out/brain.txt" || { echo "::error::The offline mission did not finish (API $api)"; exit 1; }
+fi
 ls "$out/shots" | tee "$out/shots.txt"
 test -n "$pid" || { echo "::error::App did not stay alive after cold start (API $api)"; exit 1; }
 summary=$(grep MIRSAD_E2E_SUMMARY "$out/e2e.log" | tail -1)

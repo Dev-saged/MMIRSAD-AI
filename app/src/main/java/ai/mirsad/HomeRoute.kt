@@ -66,16 +66,26 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
 
  fun submit(value: String, from: String) {
   error = null
+  // يردّ بالصوت على من كلّمه بالصوت
+  fun reply(words: String) { if (from == "voice") graph.voice.say(words, s) }
+  fun fail(why: String) { error = why; reply(why) }
+  val review = if (ar) "جاهز. راجع الخطوات ثم اضغط تنفيذ." else "Ready. Review the steps, then tap Run."
   agent.preview(value, from) { p ->
-   if (p == null && agent.planNote.value == PlanningService.STAGED) graph.scope.launch {
-    val c = graph.templates.compile(value)
-    if (c is TemplateController.Compile.Ok && direct) graph.templates.start(c.template)
+   val note = agent.planNote.value
+   if (p == null && (note == PlanningService.STAGED || note == PlanningService.LOCAL_STEPS)) graph.scope.launch {
+    val why = graph.templates.take(value, note, direct)
+    if (why != null) fail(why)
+    else if (graph.templates.run.value.phase == RunPhase.READY) reply(review)
+    else { reply(if (ar) "حاضر." else "On it."); graph.templates.outcome()?.let { reply(it) } }
    }
-   else if (p == null) error = agent.planNote.value ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet."
+   else if (p == null) fail(note ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet.")
    else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
+   else reply(review)
   }
  }
 
+ val run by graph.templates.run.collectAsState()
+ val arranging = run.phase == RunPhase.COMPILING
  val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { agent.run(direct) }
  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   if (!granted) { error = if (ar) "إذن الميكروفون مرفوض. يمكنك الكتابة بدلاً من الكلام." else "Microphone denied. You can type instead."; return@rememberLauncherForActivityResult }
@@ -111,7 +121,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch && it.action !is AgentAction.McpCall }
  val statusText = when {
   listening -> t("أستمع إليك…", "Listening…")
-  planning -> t("أفكر في خطة…", "Thinking of a plan…")
+  planning || arranging -> t("أفكر في خطة…", "Thinking of a plan…")
   previewing -> t("هذه خطتي. راجعها ثم اضغط تنفيذ.", "Here is my plan. Review it, then tap Run.")
   st.phase == AgentPhase.IDLE -> t("جاهز. قل أو اكتب ما تريد.", "Ready. Say or type what you need.")
   st.phase == AgentPhase.CANCELLED -> t("توقفت. ما اكتمل من خطوات لا يُعكس.", "Stopped. Completed steps are not undone.")
@@ -142,7 +152,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  HomeScreen(
   HomeUiState(
    assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
-   busy = busy || planning, listening = listening, command = text, plan = lines, consentText = null,
+   busy = busy || planning || arranging, listening = listening, command = text, plan = lines, consentText = null,
    canRun = previewing, canNext = false,
    progress = if (plan != null && st.stepIndex >= 0 && busy) "${st.stepIndex + 1}/${plan.steps.size}" else "",
    rows = rows, error = error, suggestions = suggestions,
@@ -161,7 +171,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
      notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     else agent.run(direct)
    },
-   onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop") },
+   onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop"); graph.templates.stop() },
    onNext = {},
    onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "الصوت العربي يُنزَّل الآن، والرد مكتوب أمامك." else "The Arabic voice is downloading; the reply is written above." } },
    onMascot = { happyTap = !happyTap },

@@ -62,7 +62,7 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.16.1", voiceLine = "كريم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.17.0", voiceLine = "كريم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
         brainLine = "Gemini يعمل", updateLine = "أنت على آخر إصدار")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),

@@ -30,7 +30,7 @@ data class PlanOutcome(val plan: Plan?, val reason: String?)
  * في «محلي فقط» لا يغادر أي شيء الهاتف ولا تحويل للسحابة عند الفشل.
  */
 class PlanningService(private val graph: AppGraph) {
- companion object { const val STAGED = "staged" }
+ companion object { const val STAGED = "staged"; const val LOCAL_STEPS = "local-steps" }
  fun localPath(s: AppSettings): String? {
   val ctx = graph.app
   val f = when {
@@ -41,7 +41,7 @@ class PlanningService(private val graph: AppGraph) {
   return f?.takeIf { it.isFile }?.path
  }
 
- private fun prepareEngine(s: AppSettings): Boolean {
+ internal fun prepareEngine(s: AppSettings): Boolean {
   val path = localPath(s) ?: return false
   val lowRam = graph.app.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
   graph.engine.activePath = path
@@ -71,33 +71,42 @@ class PlanningService(private val graph: AppGraph) {
    if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text)) RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
   }
   val s = graph.settings.settings.first()
+  val cloud = s.aiMode != AiMode.LOCAL && graph.voice.online() && graph.providers.enabled().isNotEmpty()
+  val local = s.aiMode != AiMode.CLOUD && localPath(s) != null
+  // بلا إنترنت أو في «محلي فقط»: النموذج المحلي يقود الأمر شاشة بشاشة بدل أن يخمّن خطة كاملة لا يرى شاشاتها
+  if (allowRules && !cloud && local) return PlanOutcome(null, LOCAL_STEPS)
   // الأوامر متعددة المراحل تُرتَّب في قالب وتُنفَّذ مرحلة مرحلة على الشاشة الحية
-  if (allowRules && ai.mirsad.agent.TemplatePrompt.looksStaged(text)) {
-   if (s.aiMode != AiMode.LOCAL && graph.providers.enabled().isNotEmpty()) return PlanOutcome(null, STAGED)
-   if (ai.mirsad.agent.TemplatePrompt.needsScreen(text)) return PlanOutcome(null, if (s.arabic) "هذا أمر متعدد المراحل يحتاج مزوداً سحابياً: أضف مفتاحاً من تبويب «الذكاء» واجعل الوضع هجيناً." else "This multi-stage command needs a cloud provider: add a key under AI and switch to Hybrid.")
-  }
+  if (allowRules && cloud && ai.mirsad.agent.TemplatePrompt.looksStaged(text)) return PlanOutcome(null, STAGED)
   val memory = memoryHints(text)
-  if (s.aiMode != AiMode.CLOUD && prepareEngine(s)) {
-   val r = runCatching { ModelPlanner(graph.engine, PlanSource.LOCAL_MODEL).plan(text, screen, memory, s.arabic) }
-   if (r.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw r.exceptionOrNull()!!
-   r.getOrNull()?.planOrNull()?.let { return PlanOutcome(it, null) }
-   if (s.aiMode == AiMode.LOCAL) return PlanOutcome(null, if (s.arabic) "النموذج المحلي لم يستطع التخطيط لهذا الأمر." else "The local model could not plan this command.")
+  if (!cloud) {
+   if (local && prepareEngine(s)) {
+    val r = runCatching { ModelPlanner(graph.engine, PlanSource.LOCAL_MODEL).plan(text, screen, memory, s.arabic) }
+    if (r.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw r.exceptionOrNull()!!
+    r.getOrNull()?.planOrNull()?.let { return PlanOutcome(it, null) }
+   }
+   return PlanOutcome(null, when {
+    s.aiMode == AiMode.LOCAL -> if (s.arabic) "هذا الأمر يحتاج نموذجاً محلياً. نزّله وفعّله من «العقل» ← النماذج المحلية." else "This command needs a local model. Download and activate one under Brain → Local models."
+    graph.providers.enabled().isEmpty() -> if (s.arabic) "هذا الأمر يحتاج عقلاً: اربط مزوداً مجانياً أو نزّل نموذجاً محلياً من «العقل»." else "This command needs a brain: connect a free provider or download a local model under Brain."
+    s.aiMode == AiMode.CLOUD -> if (s.arabic) "لا يوجد إنترنت، والوضع «سحابي فقط». اختر «هجين» ليعمل النموذج المحلي بلا إنترنت." else "You're offline and the mode is Cloud only. Choose Hybrid so the local model works offline."
+    else -> if (s.arabic) "لا يوجد إنترنت ولا نموذج محلي مفعّل. نزّل نموذجاً من «العقل» ليعمل بلا إنترنت." else "You're offline and no local model is active. Download one under Brain to work offline."
+   })
   }
-  if (s.aiMode == AiMode.LOCAL) return PlanOutcome(null, if (s.arabic) "في وضع «محلي فقط» أفهم الأوامر المعروفة. فعّل نموذجاً محلياً من تبويب الذكاء لفهم أوسع." else "In Local-only mode I understand known commands. Activate a local model in the AI tab for broader understanding.")
   val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
-  if (candidates.isEmpty()) return PlanOutcome(null, if (s.arabic) "لا يوجد مزود مفعّل للتخطيط. أضف مزوداً من تبويب الذكاء." else "No provider is enabled for planning. Add one in the AI tab.")
+  // إن خذلنا المزود يكمل النموذج المحلي إن وُجد
+  val fallback = LOCAL_STEPS.takeIf { allowRules && local }
+  if (candidates.isEmpty()) return PlanOutcome(null, fallback ?: if (s.arabic) "لا يوجد مزود مفعّل للتخطيط. أضف مزوداً من تبويب الذكاء." else "No provider is enabled for planning. Add one in the AI tab.")
   val shared = if (s.shareScreenWithCloud) screen else null
   return try {
    val (_, result) = Router.firstSuccess(candidates) { cfg ->
     withKeys(cfg) { key -> ModelPlanner({ sys, user -> graph.chat.complete(cfg, key, sys, user).text }, PlanSource.CLOUD_MODEL).plan(text, shared, memory, s.arabic) }
    }
-   result.planOrNull()?.let { PlanOutcome(it, null) } ?: PlanOutcome(null, (if (s.arabic) "رُفض رد المزود لأنه خارج الأفعال المسموحة: " else "Provider reply rejected (outside allowed actions): ") + (result as ParseResult.Rejected).reason)
+   result.planOrNull()?.let { PlanOutcome(it, null) } ?: PlanOutcome(null, fallback ?: (if (s.arabic) "رُفض رد المزود لأنه خارج الأفعال المسموحة: " else "Provider reply rejected (outside allowed actions): ") + (result as ParseResult.Rejected).reason)
   } catch (e: kotlinx.coroutines.CancellationException) {
    throw e
   } catch (e: ProviderException) {
-   PlanOutcome(null, ErrorText.of(e.code, s.arabic))
+   PlanOutcome(null, fallback ?: ErrorText.of(e.code, s.arabic))
   } catch (e: Exception) {
-   PlanOutcome(null, ErrorText.of(ErrorCode.UNKNOWN, s.arabic))
+   PlanOutcome(null, fallback ?: ErrorText.of(ErrorCode.UNKNOWN, s.arabic))
   }
  }
 

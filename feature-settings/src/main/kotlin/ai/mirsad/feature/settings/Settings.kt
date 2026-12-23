@@ -186,7 +186,7 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
       Segmented(listOf(t("محلي فقط", "Local") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> onChange { it.copy(aiMode = v) } }
       Text(when (s.aiMode) {
        AiMode.LOCAL -> t("لا يغادر أي شيء هاتفك. للأوامر البسيطة.", "Nothing leaves your phone. For simple commands.")
-       AiMode.HYBRID -> t("المحلي أولاً، ثم مزودك للمهام الأكبر.", "Local first, then your provider for bigger tasks.")
+       AiMode.HYBRID -> t("مزودك حين يتوفر الإنترنت، والنموذج المحلي بدونه.", "Your provider when online, the local model when offline.")
        AiMode.CLOUD -> t("كل التخطيط عبر مزودك. الأقوى للمهام الطويلة.", "All planning goes through your provider. Strongest for long tasks.")
       }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       NavRow(t("المزودون والنماذج", "Providers and models"), null, MirsadIcons.Layers, onClick = onProviders)
