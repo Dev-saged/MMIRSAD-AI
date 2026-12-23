@@ -4,13 +4,13 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 219 ملفاً · 17517 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 223 ملفاً · 18004 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · Settings.kt 399 · Shifts.kt 358 · Mission.kt 348 · Runtime.kt 331 · AndroidPorts.kt 278 · AiRoute.kt 262 · Agent.kt 257
 
 ### ./
 - ACCEPTANCE.md (83)
 - CHANGELOG.md (39)
-- CLAUDE.md (38)
+- CLAUDE.md (48)
 - README.md (152)
 - SECURITY.md (16)
 - build.gradle.kts (25)
@@ -32,14 +32,14 @@
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
-- LocalVoice.kt (82): LocalVoice
+- LocalVoice.kt (65): LocalVoice
 - MainActivity.kt (34): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
 - MirsadApp.kt (70): AppGraph, MirsadApp
 - MissionRoute.kt (39): MissionRoute
 - Missions.kt (236): brainComplete, cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
-- NeuralVoice.kt (108): NeuralSpeaker
+- NeuralVoice.kt (100): NeuralSpeaker, sample
 - Planning.kt (114): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
@@ -54,9 +54,9 @@
 - UpdateWorker.kt (115): UpdateDownloadWorker
 - Updates.kt (214): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
-- Voice.kt (147): WhisperRecognizer, VoiceHub
-- VoiceRoute.kt (97): VoiceRoute
-- WakeService.kt (190): WakeService, WakeStatus
+- Voice.kt (196): WhisperRecognizer, VoiceHub
+- VoiceRoute.kt (103): VoiceRoute
+- WakeService.kt (192): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - ShotsActivity.kt (90): ShotsActivity
 - TestArenaActivity.kt (147): TestArenaActivity
@@ -213,7 +213,7 @@
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
 - BrandConfig.kt (57): BrandConfig
-- Components.kt (137): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +3
+- Components.kt (180): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +5
 - Icons.kt (63): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (79): NavStack, rememberNavStack, NavHost
@@ -231,8 +231,12 @@
 - build.gradle.kts (8)
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
 - Audio.kt (86): EnergyVad, AudioCapture
+- PcmPolish.kt (39): PcmPolish
 - Speech.kt (126): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, WakeMatcher
+- SpeechPlayer.kt (79): Speech, SpeechPlayer
+- Tashkeel.kt (206): Tashkeel
 ### core-voice/src/test/kotlin/ai/mirsad/voice/
+- SpeechTest.kt (45): SpeechTest
 - VoiceTest.kt (34): VoiceTest
 ### docs/
 - ACCESSIBILITY.md (7)
@@ -306,11 +310,11 @@
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
-- VoiceScreen.kt (208): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
+- VoiceScreen.kt (238): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
 - e2e.sh (47)
 - fetch-native.sh (12)
 - repomap.py (151): files, symbols, build, main
 - sign-release.sh (33)
-- ui_audit.py (107): kt_files, audit, top, render, main
+- ui_audit.py (110): kt_files, audit, top, render, main
 <!-- repomap:auto:end -->
