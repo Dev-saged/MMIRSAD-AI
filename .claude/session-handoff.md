@@ -1,9 +1,10 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-23, 1.16.1)
-- Plan 1.15 «صافي» done: 1.15.0/1.15.1 voice, 1.16.0 interface + light dot + shared element, 1.16.1 library upgrades (Compose BOM 2026.12.00, WorkManager 2.12.0, OkHttp 5.5.1). LiteRT-LM pinned at 0.16.1 (needs Kotlin 2.4). Details in repo-map (Voice 1.15, Home 1.16, Text budget, Light dot, Motion helpers).
-- The app can be compiled and unit-tested in the workspace: Android SDK from dl.google.com, Maven Central through maven-central.storage-download.googleapis.com in `~/.gradle/init.d` (never in the repo), JDK 21 toolchain override. `./gradlew :app:compileReleaseKotlin` ≈ 1.5–6 min. CI remains the judge.
-- Not verified on a real phone: everything since 1.7, and above all how Kareem sounds now, offline fallback with the network cut, light dot, wake after «نعم؟».
+## State (2026-12-23, 1.17.0)
+- Sajed tried 1.16.1 on his phone: no sound, offline command failed, keyboard covered the field. All three had real root causes (see Solved bugs in repo-map) and are fixed in 1.17.0.
+- Proven on the emulator (API 29/34): Kareem plays, Whisper understands him, the field stays above the keyboard, Gemma 4 E2B finishes a real mission with the network off (API 34, about 25 s after load; 3.5 to 10 s per decision on a CI machine).
+- Not verified on a real phone: all of 1.17.0. His phone reported 2181 MiB free of 7200; first Gemma load writes a cache of about 750 MB.
+- Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin` (mirrors only in `~/.gradle/init.d`). Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
 
 ## Added in 1.13–1.14
 - `core-models/Resume.kt` `ResumePlan` (+ `ResumeTest`), `ModelDownloadWorker` rewrite, `DownloadLeftovers`, `ModelStore.verify/repair`, models module manifest (dataSync).
@@ -41,5 +42,5 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Sajed listens to Kareem on 1.16.1 with the internet off, tries the voices, and says whether the home/settings are calm enough.
-- Deferred by decision: better Arabic voice than Kareem (Levantine VITS needs its own phonemizer), Kotlin 2.4 upgrade to unlock LiteRT-LM 0.21, Gemma 4 as the one brain after LocalBench numbers from his phone, AppFunctions, Play flavor.
+- Sajed installs 1.17.0, plays Kareem, speaks to him, and runs the trash command offline. If anything fails, ask for the reason line shown on screen and the diagnostics screen.
+- Suggested, not started: free offline conversation with Gemma, direct quick toggles (volume, Wi-Fi) as rules, a better Arabic voice than Kareem, removing the unused espeak files from the Kareem download.

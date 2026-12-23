@@ -58,6 +58,14 @@ class LocalDriverTest {
   assertTrue(LocalDriver.screen(s).contains("is on"))
  }
 
+ @Test fun leavesSwitchesNobodyAskedFor() {
+  val s = screen(el(1, "switch_widget", Role.SWITCH, checked = false))
+  val tap = """{"do":"tap","id":1}"""
+  assertTrue(LocalDriver.parse(tap, s, listOf("اضغط على «Battery»"), "افتح الإعدادات وادخل على Battery") is MissionMove.Finish)
+  assertNull(LocalDriver.parse(tap, s, emptyList(), "افتح الإعدادات وادخل على Battery"))
+  for (c in listOf("شغل الواي فاي", "أطفئ البلوتوث", "turn off wifi")) assertTrue(c, LocalDriver.parse(tap, s, emptyList(), c) is MissionMove.Act)
+ }
+
  @Test fun findsTheAppTheOwnerNamed() {
   val known = { n: String -> n in setOf("ملفاتي", "الواتساب", "متجر بلاي") }
   assertEquals("ملفاتي", LocalDriver.firstApp(command, known))

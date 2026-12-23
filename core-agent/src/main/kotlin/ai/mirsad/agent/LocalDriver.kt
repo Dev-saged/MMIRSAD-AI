@@ -73,6 +73,8 @@ Rules:
      target ?: return null
      // المفتاح الذي قلبناه للتو وصار في وضعه الجديد لا يُقلب مرة ثانية
      if ((target.role == Role.SWITCH || target.role == Role.CHECKBOX) && recent.takeLast(3).any { !it.startsWith("failed") && it.contains(target.label) && target.label.isNotBlank() }) return MissionMove.Finish("")
+     // لا يُقلب مفتاح لم يطلب صاحب الهاتف قلبه: وصلنا إلى الشاشة المطلوبة، أو لا نعرف ماذا نفعل
+     if (target.role == Role.SWITCH && !asksToToggle(command)) return if (recent.any { !it.startsWith("failed") && !it.startsWith("atlas:") && it != "no decision" }) MissionMove.Finish("") else null
      AgentAction.Tap(selector(target, s))
     }
     "type" -> {
@@ -91,6 +93,9 @@ Rules:
 
   /** هل طلب صاحب الهاتف إرسال شيء بكلماته؟ */
   fun asksToSend(command: String) = Regex("ارسل|ابعث|ابعت|رد على|رد علي|احكيل|قوليل|قلل[هو]|انشر|علق|\\bsend\\b|\\breply\\b|\\bpost\\b").containsMatchIn(TextSafety.normalizeArabic(command).lowercase())
+
+  /** هل طلب تشغيل شيء أو إطفاءه أو تغييره؟ */
+  fun asksToToggle(command: String) = Regex("شغل|فعل|عطل|اطف|طفي|وقف|الغ[يى]|سكر|حول|غير|كتم|اكتم|\\b(?:turn|enable|disable|switch|toggle|mute|unmute|activate|deactivate|on|off)\\b").containsMatchIn(TextSafety.normalizeArabic(command).lowercase())
 
   /** أول تطبيق يذكره الأمر بعد فعل الفتح: أطول اسم (حتى أربع كلمات) يعرفه الجهاز. */
   fun firstApp(command: String, known: (String) -> Boolean): String? {

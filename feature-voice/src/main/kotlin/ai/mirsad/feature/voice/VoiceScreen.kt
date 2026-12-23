@@ -213,7 +213,7 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
    IconButton(onClick = { index = (index + 1) % list.size }, modifier = Modifier.size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Forward, t("التالي", "Next")) }
   }
   Swap(v) { cur ->
-   Column(horizontalAlignment = Alignment.CenterHorizontally) {
+   Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(cur.name, style = MaterialTheme.typography.headlineMedium)
     Text(cur.trait + " · " + ltr("${index + 1}/${list.size}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
    }

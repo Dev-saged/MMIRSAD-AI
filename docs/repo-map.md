@@ -40,7 +40,9 @@
 - Release signing only from repository secrets; evaluation-signed builds are never published.
 - Payments are never automated: outside a shift they are refused; inside a shift they wait for the owner up to 5 minutes, then are cancelled and the shift continues.
 - The shift summary reads only from the ledger, so it never states a number that wasn't observed.
-- LiteRT-LM stays 0.16.1: 0.17.0 to 0.21.0 depend on kotlin-stdlib 2.4.0 and the AGP built-in Kotlin 2.2.10 refuses it (tried 2026-12-23). onnxruntime-android 1.28.2 is not on Maven, so its JNI cannot share sherpa's library; that is why the diacritizer is pure Kotlin.
+- LiteRT-LM 0.21.0 with Kotlin 2.4.21 (KGP on the root `buildscript` classpath, over AGP's built-in 2.2.10). 0.16.1 and 0.17.1 cannot open the current Gemma 4 E2B file; 0.19.1 and 0.21.0 can. onnxruntime-android 1.28.2 is not on Maven, so the diacritizer is pure Kotlin.
+- Offline brain: `LocalDriver` decides one flat JSON move per screen (`MissionEngine(needsNetwork=false)`); a whole plan from the phone model is unreliable. Hybrid order: provider when online, local model when offline or when the provider fails (`PlanningService.LOCAL_STEPS`). Switches are tapped only when the command asks to toggle.
+- Voice path: `SpokenText` (numbers, time, Latin names → Arabic words) → `Tashkeel` → `ArabicPhonemes` → sherpa `GenerationConfig.phonemeCodepoints`. Measured on sherpa 2.0.4 with Whisper-small: 4.1% CER vs 5.0% for the original espeak phonemes (15 sentences, 4 runs each).
 - Kareem noise 0.45/0.6. Pausal endings (no final vowel, ة → ه) measured equal to full endings (4.7% vs 4.6% CER) and kept because spoken Arabic does it.
 
 ## Solved bugs
@@ -62,6 +64,11 @@
 - Model downloads failing (until 1.13): non-foreground worker stopped at 10 min; 416 after full part treated as permanent; 20-attempt cap.
 - Kareem sounded distorted: he was trained on diacritized text and got none. Whisper-small CER 23.8% plain, 4.7% with tashkeel. Shadda must come before the vowel (espeak misreads the reverse; 6.9%). «اً» must become «ًا» or tanween doubles.
 - Trying a voice offline was silent: preview only called the cloud, and `pickModel` hit the network before the cache.
+- Kareem was silent on every phone from 1.6 to 1.16.1: sherpa-onnx 2.x dropped the espeak text frontend and returned zero samples; it looked fine on the desktop because the desktop package was 1.12. Rule: test audio with the same library version as the app, and E2E asserts `PLAYED`.
+- Gemma 4 «IllegalArgumentException» (until 1.16.1): memory rule wanted free RAM > file size; engine too old for the file; strict parser; missions paused offline. Four causes, all fixed in 1.17.0.
+- «افتح X وادخل على Y» became one app name (until 1.17.0): `RulePlanner.goesOn` hands joined commands to the model.
+- Keyboard covered the command field (until 1.17.0): `imePadding` on the Shell and a composer pinned outside the scroll.
+- Whisper crashes natively on empty audio: `transcribe` returns early under 0.2 s.
 - Clipped last word / clicks: track started before data, no fades, drain loop compared the head with itself. Now `stop()` then wait for the remaining frames.
 - Wake recorded Mirsad's own «نعم؟»: `WakeService` waits for `VoiceHub.quiet()`. Trade-off: no spoken «توقف» while he is talking.
 

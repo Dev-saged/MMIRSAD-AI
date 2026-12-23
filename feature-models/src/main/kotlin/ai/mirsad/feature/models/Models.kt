@@ -134,7 +134,7 @@ fun ModelsScreen(
    // صيانة بلمسة: يتحقق من كل نموذج، يصلح التالف، يكمل الناقص، وينظف المخلفات
    Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-     Column(Modifier.weight(1f)) {
+     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Text(t("نماذجك تشغل ", "Your models use ") + ltr(size(used)), style = MaterialTheme.typography.titleMedium)
       val ready = statuses.count { it.state == ModelState.READY }
       Text(ltr("$ready") + t(" جاهز", " ready") + (if (leftovers > 0) t(" · مخلفات تنزيل ", " · download leftovers ") + ltr(size(leftovers)) else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
