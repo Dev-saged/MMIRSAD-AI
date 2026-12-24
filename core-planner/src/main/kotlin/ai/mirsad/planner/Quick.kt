@@ -8,10 +8,13 @@ import java.math.RoundingMode
 /** أمر فوري ينفَّذ أو يُجاب في لحظته بلا نموذج ولا خطة: صوت، شبكات، كشاف، منبه، بطارية، وقت، حساب. */
 sealed interface Quick {
  enum class Level { UP, DOWN, MUTE, UNMUTE, SET }
- enum class Gadget { WIFI, BLUETOOTH, TORCH }
+ enum class Gadget { WIFI, BLUETOOTH, TORCH, AIRPLANE }
  enum class Media { PLAY, PAUSE, NEXT, PREVIOUS }
 
  data class Volume(val level: Level, val percent: Int? = null) : Quick
+ /** نسبة كما يراها في شريط السطوع، لا قيمة النظام الخام. */
+ data class Brightness(val level: Level, val percent: Int? = null) : Quick
+ data class AutoBrightness(val on: Boolean) : Quick
  data class Silent(val on: Boolean) : Quick
  data class Switch(val gadget: Gadget, val on: Boolean) : Quick
  data class Player(val key: Media) : Quick
@@ -27,6 +30,8 @@ sealed interface Quick {
   private const val WIFI = "(?:شبكه\\s+)?(?:ال)?(?:واي\\s?-?فاي|وايفاي|وأي فاي|wi\\s?-?fi)"
   private const val BLUE = "(?:ال)?(?:بلوتوث|بلوتوس|بلوتوت|bluetooth)"
   private const val TORCH = "(?:ال)?(?:كشاف|فلاش|مصباح|torch|flash\\s?light|flash)"
+  private const val PLANE = "(?:وضع\\s+(?:ال)?(?:طيران|طياره)|الطيران|(?:airplane|aeroplane|flight)\\s+mode)"
+  private const val LIGHT = "(?:(?:مستوي\\s+)?(?:ال)?(?:سطوع|اضاءه|اناره)(?:\\s+(?:ال)?(?:شاشه|هاتف|جوال|موبايل))?|(?:ضو|ضوء|نور)\\s+الشاشه|(?:screen\\s+)?brightness)"
   private const val PHONE = "(?:ال)?(?:هاتف|جوال|موبايل|تلفون|تليفون|جهاز|phone)"
   private const val ON = "(?:شغلي|شغل|افتحلي|افتح|فعل|ولع|ضوي|turn on|switch on|enable|open)"
   private const val OFF = "(?:اطف[يئا]|اطف|طفي|طف|سكر|اقفل|قفل|اغلق|عطل|وقف|اوقف|افصل|turn off|switch off|disable|close)"
@@ -43,9 +48,20 @@ sealed interface Quick {
   private val half = rx("(?:خلي|حط|اضبط|اجعل|set)\\s+(?:the\\s+)?$VOICE\\s+(?:علي|ع|الي|لل|to)?\\s*(?:ال)?(?:نص|نصف|half)")
   private val silentOn = rx("(?:(?:خلي|حط|حول|اجعل|put|set)\\s+(?:my\\s+|the\\s+)?$PHONE\\s+(?:علي|ع|الي|on|to)?\\s*|$ON\\s+)(?:وضع\\s+)?(?:ال)?(?:صامت|صمت|هزاز|رجاج|اهتزاز|silent|vibrate)(?:\\s+mode)?")
   private val silentOff = rx("(?:$OFF|الغي)\\s+(?:وضع\\s+)?(?:ال)?(?:صامت|صمت|هزاز|رجاج|اهتزاز|silent|vibrate)(?:\\s+mode)?|(?:رجع|شغل)\\s+(?:ال)?(?:رنين|رنه)")
-  private val gadgets = listOf(Gadget.WIFI to WIFI, Gadget.BLUETOOTH to BLUE, Gadget.TORCH to TORCH).map { (g, w) ->
+  private val gadgets = listOf(Gadget.WIFI to WIFI, Gadget.BLUETOOTH to BLUE, Gadget.TORCH to TORCH, Gadget.AIRPLANE to PLANE).map { (g, w) ->
    Triple(g, rx("$ON\\s+(?:the\\s+)?$w|turn\\s+(?:the\\s+)?$w\\s+on"), rx("$OFF\\s+(?:the\\s+)?$w|turn\\s+(?:the\\s+)?$w\\s+off"))
   }
+  private val planeOn = rx("(?:خلي|حط|حول|put|set)\\s+(?:my\\s+|the\\s+)?$PHONE\\s+(?:علي|ع|الي|on|in|to)?\\s*$PLANE")
+  private val planeOff = rx("(?:اطلع|اخرج)\\s+من\\s+$PLANE|(?:الغ|الغي)\\s+$PLANE")
+  private val brighter = rx("(?:ارفع|علي|زيد|زد|كبر|قوي|raise|increase|turn up)\\s+(?:the\\s+)?$LIGHT|turn\\s+(?:the\\s+)?$LIGHT\\s+up|brighter")
+  private val dimmer = rx("(?:اخفض|خفض|وطي|نزل|قلل|نقص|خفف|lower|decrease|reduce|turn down|dim)\\s+(?:the\\s+)?$LIGHT|turn\\s+(?:the\\s+)?$LIGHT\\s+down|dimmer|dim the screen")
+  private const val TUNED = "(?:خلي|حط|اضبط|اجعل|ارفع|علي|زيد|وطي|نزل|اخفض|خفف|قلل|set|turn|put)\\s+(?:the\\s+)?$LIGHT\\s+(?:علي|ع|الي|لل|ل|to|at)?\\s*"
+  private val brightest = rx("$TUNED(?:(?:ال)?(?:اخر|اقصي|اعلي|ماكس|max|maximum|full))(?:\\s+(?:شي|شيء|حد|درجه))?")
+  private val dimmest = rx("$TUNED(?:(?:ال)?(?:اقل|ادني|اوطي|min|minimum|lowest))(?:\\s+(?:شي|شيء|حد|درجه))?")
+  private val lightLevel = rx("$TUNED(\\d{1,3})\\s*(?:%|٪|بالميه|بالمئه|في الميه|في المئه|percent)?")
+  private val lightHalf = rx("$TUNED(?:ال)?(?:نص|نصف|half)")
+  private val lightAutoOn = rx("(?:$ON\\s+|خلي\\s+|حط\\s+|اجعل\\s+|set\\s+)(?:the\\s+)?(?:$LIGHT\\s+(?:علي\\s+|to\\s+)?(?:ال)?(?:تلقائي|تلقائيه|اوتوماتيك|auto|automatic)|(?:auto|automatic|adaptive)\\s+brightness)")
+  private val lightAutoOff = rx("(?:$OFF|الغ|الغي)\\s+(?:the\\s+)?(?:$LIGHT\\s+(?:ال)?(?:تلقائي|تلقائيه|اوتوماتيك|auto|automatic)|(?:auto|automatic|adaptive)\\s+brightness)")
   private val pause = rx("(?:وقف|اوقف|pause|stop)\\s+(?:the\\s+)?$TUNE|pause")
   private val play = rx("(?:كمل|تابع|شغل|resume|play)\\s+(?:the\\s+)?$TUNE")
   private val next = rx("(?:شغل\\s+|حط\\s+)?(?:$TUNE\\s+)?(?:التاليه|التالي|اللي بعدها|الي بعدها)|next(?:\\s+$TUNE)?|skip")
@@ -90,6 +106,16 @@ sealed interface Quick {
     full.matches(n) -> Volume(Level.SET, 100)
     half.matches(n) -> Volume(Level.SET, 50)
     level.matches(n) -> level.matchEntire(n)!!.groupValues[1].toInt().takeIf { it in 0..100 }?.let { Volume(Level.SET, it) }
+    lightAutoOn.matches(n) -> AutoBrightness(true)
+    lightAutoOff.matches(n) -> AutoBrightness(false)
+    brightest.matches(n) -> Brightness(Level.SET, 100)
+    dimmest.matches(n) -> Brightness(Level.SET, 1)
+    lightHalf.matches(n) -> Brightness(Level.SET, 50)
+    lightLevel.matches(n) -> lightLevel.matchEntire(n)!!.groupValues[1].toInt().takeIf { it in 0..100 }?.let { Brightness(Level.SET, it) }
+    brighter.matches(n) -> Brightness(Level.UP)
+    dimmer.matches(n) -> Brightness(Level.DOWN)
+    planeOn.matches(raw) -> Switch(Gadget.AIRPLANE, true)
+    planeOff.matches(raw) -> Switch(Gadget.AIRPLANE, false)
     up.matches(n) -> Volume(Level.UP)
     down.matches(n) -> Volume(Level.DOWN)
     unmute.matches(n) -> Volume(Level.UNMUTE)

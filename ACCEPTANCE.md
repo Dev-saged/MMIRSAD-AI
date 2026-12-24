@@ -89,3 +89,5 @@
 | Free offline conversation | PASS | `TalkTest`; E2E API 34 with network off: answers, knows its maker, tells an order from talk, speaks its reply. Hands-free loop with a real microphone pending |
 | Instant phone commands | PASS | `QuickTest`, `SwitchFinderTest`; E2E API 29 and 34: volume and Wi-Fi really change. Torch pending (no flash on the emulator) |
 | Natural offline voices (Supertonic 3) | PASS | E2E API 29 and 34: Salim and Layan play and Whisper understands them. Sound on a real phone pending |
+| Lasting memory from conversation | PARTIAL | `FactsTest`; E2E kept, recalled and forgotten on API 29 and 34, and answered after the conversation was erased on API 34. His own dialect on a real phone pending |
+| Brightness and airplane mode commands | PARTIAL | `QuickTest`; E2E: brightness with permission (API 29) and through the system slider (API 34), airplane mode both ways. Samsung slider pending |

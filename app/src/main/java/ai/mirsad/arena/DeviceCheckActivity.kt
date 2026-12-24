@@ -67,10 +67,10 @@ class DeviceCheckActivity : ComponentActivity() {
   val wifi = getSystemService(android.net.wifi.WifiManager::class.java)
   val audio = getSystemService(android.media.AudioManager::class.java)
   val blue = getSystemService(android.bluetooth.BluetoothManager::class.java)
-  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث")) {
+  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث", "خلي السطوع على 60", "وطي السطوع", "شغل وضع الطيران", "طفي وضع الطيران", "شو بتعرف عني؟", "تذكر اني بحب الشاي", "شو بتعرف عني؟", "انسى اني بحب الشاي", "شو بتعرف عني؟")) {
    val r = graph.desk.handle(said, "text", graph.settings.settings.first().copy(arabic = true)).await()
-   log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
-   if ("بلوتوث" in said) log("seen " + graph.quick.seen)
+   log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} light=${graph.quick.brightnessLevel()} air=${android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0)} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
+   if ("بلوتوث" in said || "الطيران" in said || "السطوع" in said) log("seen " + graph.quick.seen)
    delay(700)
   }
  }
@@ -80,13 +80,17 @@ class DeviceCheckActivity : ComponentActivity() {
   graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b") }
   val s = graph.settings.settings.first()
   graph.talk.clear(); delay(500)
-  for (said in listOf("السلام عليكم، اسمي ساجد وبحب القهوة", "شو المشروب اللي حكيتلك اني بحبه؟", "مين صنعك؟", "ممكن تبعت لمحمد اني جاي؟", "ليش السما زرقا؟")) {
+  for (said in listOf("السلام عليكم، اسمي ساجد وبحب القهوة", "شو المشروب اللي حكيتلك اني بحبه؟", "مين صنعك؟", "ممكن تبعت لمحمد اني جاي؟", "ليش السما زرقا؟", "انا ساكن في غزة وبشتغل مبرمج")) {
    val started = System.currentTimeMillis(); var first = 0L
    val watch = graph.scope.launch { graph.talk.state.first { it.writing != null }; first = System.currentTimeMillis() - started }
    val r = graph.talk.ask(said, s, aloud = false)
    watch.cancel()
    log("talk «$said» first=$first total=${System.currentTimeMillis() - started} => ${r.toString().replace('\n', ' ')}")
   }
+  // الذاكرة الدائمة: تُمحى المحادثة كلها ثم يُسأل عما قيل فيها
+  log("kept " + graph.memory.items.first().joinToString(" | ") { "${it.type}:${it.label}=${it.value}" })
+  graph.talk.clear(); delay(800)
+  log("after clear «وين ساكن انا؟» => ${graph.talk.ask("وين ساكن انا؟", s, aloud = false).toString().replace('\n', ' ')}")
   // الطريق الصوتي كاملاً: رد يُكتب ويُنطق جملة جملة
   val started = System.currentTimeMillis()
   val r = graph.desk.handle("احكيلي عن فوائد المشي", "voice", s).await()

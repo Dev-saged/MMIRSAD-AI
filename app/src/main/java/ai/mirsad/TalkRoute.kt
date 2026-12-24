@@ -71,7 +71,7 @@ fun TalkRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
  TalkScreen(
   TalkUi(
    lines = talk.lines.mapIndexed { i, l -> TalkBubble("$i-${l.at}-${l.mine}", l.mine, l.text) }, writing = talk.writing, thinking = talk.thinking || run.phase == RunPhase.RUNNING, live = live, hearing = hearing, speaking = speaking,
-   draft = draft, where = if (cloud.value) t("عبر مزودك السحابي", "Through your cloud provider") else t("على هاتفك · بلا إنترنت", "On your phone · offline"), local = !cloud.value, error = error,
+   draft = draft, where = if (cloud.value) t("عبر مزودك السحابي", "Through your cloud provider") else t("على هاتفك · بلا إنترنت", "On your phone · offline"), local = !cloud.value, error = error, saved = talk.saved,
    suggestions = if (ar) listOf("اقترحلي عشا سريع", "اشرحلي كيف يطير الطيران", "انا زهقان شو اعمل؟", "كم 15% من 240؟") else listOf("Suggest a quick dinner", "How do planes fly?", "I'm bored, what should I do?", "What is 15% of 240?"),
   ),
   TalkActions(
@@ -82,6 +82,7 @@ fun TalkRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
    stop = { live = false; hub.cancel(); graph.stopAll("user stop") },
    clear = { hub.stopSpeaking(); graph.desk.stop(); graph.talk.clear() },
    again = { send(it) },
+   undoSaved = { graph.talk.undoSaved() },
    focused = { graph.desk.prepare(s) },
   ),
  )

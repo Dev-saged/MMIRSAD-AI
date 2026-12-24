@@ -2,6 +2,11 @@
 
 package ai.mirsad.feature.settings
 
+import ai.mirsad.ui.motion.row
+import ai.mirsad.ui.motion.smoothSize
+import ai.mirsad.ui.motion.softColor
+import ai.mirsad.ui.motion.RevealOf
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.placed
 import ai.mirsad.ui.motion.entrance
 import ai.mirsad.database.SecurityEventEntity
@@ -89,15 +94,15 @@ fun SettingsScreen(
     IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(if (searching) MirsadIcons.Close else MirsadIcons.Search, t("ابحث", "Search")) }
    }
   }
-  if (searching) item {
-   OutlinedTextField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) },
+  if (searching) item(key = "search") {
+   OutlinedTextField(query, { query = it.take(40) }, placed().fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) },
     placeholder = { Text(t("ابحث: صوت، مفتاح، سجل…", "Search: voice, key, history…")) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge)
   }
   val q = query.trim().lowercase()
   if (q.isNotEmpty()) {
    val hits = groups.flatMap { it.second }.filter { e -> listOf(e.title, e.subtitle, e.keywords).any { it.lowercase().contains(q) } }
    if (hits.isEmpty()) item { EmptyState(MirsadIcons.Search, t("لا نتائج", "No results"), t("جرّب كلمة أخرى مثل: صوت، مفتاح، سجل.", "Try another word like: voice, key, history.")) }
-   else item { SectionCard { hits.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } } }
+   else item(key = "hits") { SectionCard(modifier = Modifier.smoothSize()) { hits.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } } }
   } else {
    item {
     QuestionCard(t("كيف يسمع ويتكلم", "How it hears and speaks"), voiceLine.ifBlank { s.neuralVoice } + " · " + wakeLine.ifBlank { if (s.wakeEnabled) t("التنبيه مفعّل", "Wake on") else t("التنبيه متوقف", "Wake off") }, MirsadIcons.Mic, BrandConfig.Violet, live = wakeLive) { onOpen(SettingsPage.VOICE) }
@@ -144,11 +149,11 @@ private fun QuestionCard(title: String, value: String, icon: ImageVector, accent
   Icon(icon, null, Modifier.size(26.dp), tint = accent)
   Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
    Text(title, style = MaterialTheme.typography.titleMedium)
-   Text(value, style = MaterialTheme.typography.bodyMedium, color = if (live) BrandConfig.Aqua else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+   Swap(value) { Text(it, style = MaterialTheme.typography.bodyMedium, color = softColor(if (live) BrandConfig.Aqua else MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
   }
-  if (badge != null) StatusChip(badge, tone = Tone.WARN)
-  if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-  else Icon(MirsadIcons.Forward, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  RevealOf(badge) { StatusChip(it, tone = Tone.WARN) }
+  Swap(busy) { b -> if (b) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+  else Icon(MirsadIcons.Forward, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
  }
 }
 
@@ -184,11 +189,11 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
     item {
      SectionCard(t("مكان التخطيط", "Where planning happens"), MirsadIcons.Chip) {
       Segmented(listOf(t("محلي فقط", "Local") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> onChange { it.copy(aiMode = v) } }
-      Text(when (s.aiMode) {
+      Swap(s.aiMode) { mode -> Text(when (mode) {
        AiMode.LOCAL -> t("لا يغادر أي شيء هاتفك. للأوامر البسيطة.", "Nothing leaves your phone. For simple commands.")
        AiMode.HYBRID -> t("مزودك حين يتوفر الإنترنت، والنموذج المحلي بدونه.", "Your provider when online, the local model when offline.")
        AiMode.CLOUD -> t("كل التخطيط عبر مزودك. الأقوى للمهام الطويلة.", "All planning goes through your provider. Strongest for long tasks.")
-      }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
       NavRow(t("المزودون والنماذج", "Providers and models"), null, MirsadIcons.Layers, onClick = onProviders)
      }
     }
@@ -211,7 +216,7 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
     item {
      SectionCard(t("ما يتعلمه منك", "What it learns from you"), MirsadIcons.Memory) {
       ToggleRow(t("يتعلم في الخلفية", "Learns in the background"), learnLine.ifBlank { t("على هاتفك فقط", "On your phone only") }, s.learnInBackground,
-       help = t("يتعلم أماكن الأزرار والشاشات وأسلوب ردودك من استخدامك، ويبقى كل ذلك على هاتفك.", "Learns buttons, screens and your reply style from your use; all of it stays on your phone.")) { v -> onChange { it.copy(learnInBackground = v) } }
+       help = t("يتعلم أماكن الأزرار والشاشات وأسلوب ردودك، ويتذكر ما تقوله عن نفسك في المحادثة. يُحفظ على هاتفك مشفّراً. إن كنت تستخدم مزوداً سحابياً، يصله ما يعرفه عنك مع سؤالك.", "Learns buttons, screens and your reply style, and remembers what you say about yourself in conversation. Stored encrypted on your phone. If you use a cloud provider, what it knows about you is sent along with your question.")) { v -> onChange { it.copy(learnInBackground = v) } }
       var forget by remember { mutableStateOf(false) }
       TextButton(onClick = { forget = true }, modifier = Modifier.heightIn(min = 44.dp)) { Text(t("انسَ كل ما تعلمه", "Forget everything learned")) }
       if (forget) AlertDialog(onDismissRequest = { forget = false },
@@ -304,8 +309,8 @@ fun PermissionsScreen(items: List<PermissionItem>, onBack: () -> Unit, onAction:
      IconBadge(p.icon, when (p.granted) { true -> Tone.GOOD; false -> Tone.WARN; null -> Tone.NEUTRAL })
      Column(Modifier.weight(1f)) {
       Text(p.title, style = MaterialTheme.typography.titleSmall)
-      Text(when (p.granted) { true -> t("ممنوح", "Granted"); false -> t("غير ممنوح", "Not granted"); null -> t("يُطلب عند الاستخدام", "Asked when used") },
-       style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Swap(p.granted) { g -> Text(when (g) { true -> t("ممنوح", "Granted"); false -> t("غير ممنوح", "Not granted"); null -> t("يُطلب عند الاستخدام", "Asked when used") },
+       style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
      }
     }
     Text(p.why, style = MaterialTheme.typography.bodySmall)
@@ -334,9 +339,9 @@ fun SecurityCenterScreen(events: List<SecurityEventEntity>, onBack: () -> Unit, 
     ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
    }
   }
-  if (events.isEmpty()) item { EmptyState(MirsadIcons.Shield, t("لا أحداث", "No events"), t("ستظهر هنا القرارات الأمنية.", "Security decisions will appear here.")) }
+  if (events.isEmpty()) item(key = "empty") { EmptyState(MirsadIcons.Shield, t("لا أحداث", "No events"), t("ستظهر هنا القرارات الأمنية.", "Security decisions will appear here.")) }
   items(events, key = { it.id }) { e ->
-   Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+   Column(row().fillMaxWidth().padding(vertical = 6.dp)) {
     Text(e.kind, style = MaterialTheme.typography.titleSmall)
     Text(ltr(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(e.at))) + " · " + e.detail,
      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

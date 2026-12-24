@@ -8,6 +8,7 @@ import ai.mirsad.accessibility.AccessibilityHub
 import ai.mirsad.agent.SwitchFinder
 import ai.mirsad.execution.AndroidActions
 import ai.mirsad.execution.AndroidScreen
+import ai.mirsad.planner.Brightness
 import ai.mirsad.planner.Quick
 import ai.mirsad.tools.AgentAction
 import ai.mirsad.tools.Selector
@@ -47,12 +48,16 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   return runCatching {
    when (q) {
     is Quick.Volume -> volume(q, ar)
+    is Quick.Brightness -> brightness(q, ar)
+    is Quick.AutoBrightness -> autoBrightness(q.on, ar)
     is Quick.Silent -> {
      audio.ringerMode = if (q.on) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
      if (q.on) say("حوّلت الهاتف إلى الاهتزاز.", "Switched to vibrate.") else say("رجّعت الرنين.", "Ringer is back on.")
     }
     is Quick.Switch -> when (q.gadget) {
      Quick.Gadget.TORCH -> if (torch(q.on)) (if (q.on) say("شغّلت الكشاف.", "Torch on.") else say("أطفأت الكشاف.", "Torch off.")) else say("لا يوجد فلاش في هذا الهاتف.", "This phone has no flash.")
+     Quick.Gadget.AIRPLANE -> radio(q.on, ar, say("وضع الطيران", "Airplane mode"), Settings.ACTION_AIRPLANE_MODE_SETTINGS, SwitchFinder.AIRPLANE) { Settings.Global.getInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1 }
+      .let { if (q.on && Settings.Global.getInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1) it + say(" المكالمات متوقفة حتى تطفئه.", " Calls are off until you turn it off.") else it }
      Quick.Gadget.WIFI -> radio(q.on, ar, say("الواي فاي", "Wi-Fi"), Settings.Panel.ACTION_WIFI, SwitchFinder.WIFI) { app.getSystemService(WifiManager::class.java)?.isWifiEnabled }
      Quick.Gadget.BLUETOOTH -> radio(q.on, ar, say("البلوتوث", "Bluetooth"), Settings.ACTION_BLUETOOTH_SETTINGS, SwitchFinder.BLUETOOTH) { app.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }
     }
@@ -114,6 +119,48 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   val real = audio.getStreamVolume(s) * 100 / max
   val now = if (q.level == Quick.Level.SET && real > 0) q.percent ?: real else real
   return if (audio.isStreamMute(s) || now == 0) (if (ar) "كتمت الصوت." else "Muted.") else if (ar) "الصوت الآن على $now%." else "Volume is now $now%."
+ }
+
+ private val linear = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+ fun brightnessLevel(): Int = Brightness.toPercent(Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128), linear)
+
+ private fun openBrightnessPermission(ar: Boolean): String {
+  start(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${app.packageName}")))
+  return if (ar) "اسمح لمرصاد بتغيير إعدادات النظام من هذه الشاشة، ثم أعد طلبك." else "Allow Mirsad to change system settings on this screen, then ask again."
+ }
+
+ /** بالإذن يتغير السطوع مباشرة؛ وبدونه تحرّك خدمة الوصول شريط النظام نفسه. */
+ private suspend fun brightness(q: Quick.Brightness, ar: Boolean): String {
+  val now = brightnessLevel()
+  val to = when (q.level) { Quick.Level.UP -> now + 20; Quick.Level.DOWN -> now - 20; else -> q.percent ?: 50 }.coerceIn(1, 100)
+  val done = if (ar) "السطوع الآن على $to%." else "Brightness is now $to%."
+  val r = app.contentResolver
+  if (Settings.System.canWrite(app)) {
+   Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+   return if (Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, Brightness.toSetting(to, linear))) done else openBrightnessPermission(ar)
+  }
+  val service = AccessibilityHub.service.value ?: return openBrightnessPermission(ar)
+  if (!service.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return openBrightnessPermission(ar)
+  screen.settle(350, 3_000)
+  fun near() = kotlin.math.abs(brightnessLevel() - to) <= 8
+  seen = ""
+  for (i in 0..3) {
+   actions.slide(listOf("سطوع", "brightness"), to / 100f, byFinger = i % 2 == 1)
+   delay(700)
+   seen += " [slider $i] ${actions.lastSlide} level=${brightnessLevel()}"
+   if (near()) break
+  }
+  val ok = near() || brightnessLevel() != now
+  repeat(2) { actions.perform(AgentAction.Back, null, null, null); delay(250) }
+  val real = brightnessLevel()
+  return if (!ok) openBrightnessPermission(ar) else if (near()) done else if (ar) "السطوع الآن على $real%." else "Brightness is now $real%."
+ }
+
+ private fun autoBrightness(on: Boolean, ar: Boolean): String {
+  if (!Settings.System.canWrite(app)) return openBrightnessPermission(ar)
+  Settings.System.putInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+  return if (ar) (if (on) "صار السطوع تلقائياً." else "أوقفت السطوع التلقائي.") else if (on) "Brightness is automatic now." else "Automatic brightness is off."
  }
 
  private fun torch(on: Boolean): Boolean {

@@ -1,5 +1,9 @@
 package ai.mirsad.feature.screencontrol
 
+import ai.mirsad.ui.motion.staggeredEntrance
+import ai.mirsad.ui.motion.row
+import ai.mirsad.ui.motion.placed
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.tools.ScreenState
 import ai.mirsad.ui.*
 import androidx.compose.foundation.background
@@ -28,17 +32,17 @@ fun ScreenUnderstandingScreen(state: ScreenState?, connected: Boolean, onBack: (
     IconButton(onClick = onRefresh) { Icon(MirsadIcons.Refresh, t("تحديث", "Refresh")) }
    }
   }
-  item { extra() }
-  if (!connected) item {
-   SectionCard(t("خدمة الوصول غير مفعّلة", "Accessibility is off"), MirsadIcons.Screen) {
+  item(key = "extra") { Box(placed()) { extra() } }
+  if (!connected) item(key = "off") {
+   SectionCard(t("خدمة الوصول غير مفعّلة", "Accessibility is off"), MirsadIcons.Screen, placed()) {
     Text(t("فعّلها ليقرأ مرصاد عناصر الشاشة وينفذ الخطوات.", "Turn it on so Mirsad can read elements and perform steps."), style = MaterialTheme.typography.bodySmall)
     Button(onClick = onEnable, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("فتح إعدادات الوصول", "Open accessibility settings")) }
    }
   }
   if (state != null) {
-   item { StatusChip(ltr(state.pkg) + " · " + ltr("${state.elements.size}") + t(" عنصر", " elements"), MirsadIcons.Phone, Tone.INFO) }
+   item(key = "app") { Swap(state.pkg to state.elements.size, row()) { (pkg, n) -> StatusChip(ltr(pkg) + " · " + ltr("$n") + t(" عنصر", " elements"), MirsadIcons.Phone, Tone.INFO) } }
    items(state.elements, key = { it.id }) { e ->
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(row(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
      Text(ltr("#${e.id}"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(40.dp))
      Column(Modifier.weight(1f)) {
       Text(if (e.password) t("حقل كلمة مرور (مخفي)", "Password field (hidden)") else e.label.ifBlank { "—" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
@@ -97,7 +101,7 @@ fun TestArenaScreen(results: List<ArenaResult>, running: Boolean, onRun: () -> U
   }
   Text("الردود: $replies · المحذوف: $deleted", Modifier.semantics { contentDescription = "arena_chat_${replies}_$deleted" })
 
-  results.forEach { r -> StatusChip("${r.name}: ${if (r.passed) "PASS" else "FAIL"} · ${r.detail}", tone = if (r.passed) Tone.GOOD else Tone.BAD) }
+  results.forEach { r -> key(r.name) { StatusChip("${r.name}: ${if (r.passed) "PASS" else "FAIL"} · ${r.detail}", tone = if (r.passed) Tone.GOOD else Tone.BAD, modifier = Modifier.staggeredEntrance(0, enabled = !LocalMirsad.current.reduceMotion)) } }
   repeat(30) { i -> Text("عنصر قائمة ${i + 1}", Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)) }
  }
 }

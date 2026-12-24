@@ -25,7 +25,7 @@ import java.io.File
 import java.util.Calendar
 
 /** ما يُرى من المحادثة: ما قيل، وما يُكتب الآن. */
-data class TalkState(val lines: List<TalkLine> = emptyList(), val writing: String? = null, val thinking: Boolean = false)
+data class TalkState(val lines: List<TalkLine> = emptyList(), val writing: String? = null, val thinking: Boolean = false, val saved: String? = null)
 
 /**
  * المحادثة الحرة. المزود السحابي أولاً حين يوجد إنترنت ويسمح الوضع، وإلا النموذج المحلي مباشرة على الهاتف.
@@ -66,13 +66,15 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
 
  fun clear() { graph.scope.launch { lock.withLock { _state.value = TalkState(); file.delete(); graph.engine.endTalk() } } }
 
+ fun undoSaved() { graph.scope.launch { runCatching { graph.keeper.undo() }; _state.value = _state.value.copy(saved = null) } }
+
  /** يسجل أمراً ونتيجته في المحادثة ليبقى السياق متصلاً. */
  suspend fun note(user: String, reply: String) = lock.withLock { restore(); keep(TalkLine(true, user, System.currentTimeMillis()), TalkLine(false, reply, System.currentTimeMillis())) }
 
  private suspend fun about(s: AppSettings, online: Boolean): Talk.About {
   val c = Calendar.getInstance()
   val useful = setOf(MemoryType.PREFERENCE, MemoryType.FACT, MemoryType.ROUTINE)
-  val facts = runCatching { graph.memory.items.first().filter { it.type in useful }.take(12).map { "${it.label}: ${it.value}" } }.getOrDefault(emptyList())
+  val facts = runCatching { graph.memory.items.first().filter { it.type in useful }.sortedWith(compareByDescending<ai.mirsad.memory.MemoryItem> { it.pinned }.thenByDescending { it.updatedAt }).take(14).map { ai.mirsad.agent.Facts.line(it.label, it.value) } }.getOrDefault(emptyList())
   return Talk.About(s.assistantName, ai.mirsad.ui.BrandConfig.MAKER, graph.quick.today(s.arabic) + (if (s.arabic) "، الساعة " else ", ") + graph.quick.clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), s.arabic), graph.quick.batteryLevel(), facts, online, s.arabic)
  }
 
@@ -84,7 +86,7 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
   if (!cloud && !local) return@withLock Reply.NoBrain
   val before = _state.value.lines
   val mine = TalkLine(true, text.trim(), System.currentTimeMillis())
-  _state.value = _state.value.copy(lines = before + mine, thinking = true, writing = null)
+  _state.value = _state.value.copy(lines = before + mine, thinking = true, writing = null, saved = null)
   val spoken = Channel<String>(Channel.UNLIMITED)
   var speaking = false
   fun voice(part: String) { if (aloud) { if (!speaking) { speaking = true; graph.voice.sayAsWritten(spoken.receiveAsFlow(), s) }; spoken.trySend(part) } }
@@ -107,7 +109,7 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
    when {
     raw != null && Talk.isDo(raw) -> { graph.engine.endTalk(); _state.value = _state.value.copy(lines = before); Reply.Order }
     reply.isBlank() -> { _state.value = _state.value.copy(lines = before); Reply.Failed(why(s, local)) }
-    else -> { _state.value = _state.value.copy(lines = before); keep(mine, TalkLine(false, reply, System.currentTimeMillis())); Reply.Said(reply) }
+    else -> { _state.value = _state.value.copy(lines = before); keep(mine, TalkLine(false, reply, System.currentTimeMillis())); runCatching { graph.keeper.learn(text, s) }.getOrNull()?.let { _state.value = _state.value.copy(saved = it) }; Reply.Said(reply) }
    }
   } catch (e: CancellationException) {
    // ما كُتب قبل الإيقاف يبقى ظاهراً، ومهلة المحرك فشل له سبب لا إيقاف

@@ -1,5 +1,8 @@
 package ai.mirsad.feature.memory
 
+import ai.mirsad.ui.motion.smoothSize
+import ai.mirsad.ui.motion.row
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.placed
 import ai.mirsad.memory.MemoryItem
 import ai.mirsad.memory.MemoryType
@@ -74,34 +77,34 @@ fun MemoryScreen(st: MemoryUiState, a: MemoryActions) {
 
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
   item { ScreenHeader(t("الذاكرة والمهارات", "Memory and skills"), t("كل ما يتذكره مرصاد، تحت سيطرتك", "Everything Mirsad remembers, under your control"), onBack = a.back) }
-  item {
+  item(key = "tabs") {
    TabRow(tab) {
-    Tab(tab == 0, { tab = 0 }, text = { Text(t("الذاكرة", "Memory") + " " + ltr("${st.items.size}")) })
-    Tab(tab == 1, { tab = 1 }, text = { Text(t("المهارات", "Skills") + " " + ltr("${st.skills.size}")) })
+    Tab(tab == 0, { tab = 0 }, text = { Swap(st.items.size) { n -> Text(t("الذاكرة", "Memory") + " " + ltr("$n")) } })
+    Tab(tab == 1, { tab = 1 }, text = { Swap(st.skills.size) { n -> Text(t("المهارات", "Skills") + " " + ltr("$n")) } })
    }
   }
-  st.message?.let { m -> item { Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Text(m, Modifier.weight(1f)); TextButton(onClick = a.clearMessage) { Text(t("حسناً", "OK")) } } } } }
+  st.message?.let { m -> item(key = "message") { Surface(placed(), color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Text(m, Modifier.weight(1f)); TextButton(onClick = a.clearMessage) { Text(t("حسناً", "OK")) } } } } }
   if (tab == 0) {
-   item {
-    OutlinedTextField(query, { query = it.take(60) }, Modifier.fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) }, label = { Text(t("بحث في الذاكرة", "Search memory")) }, singleLine = true)
+   item(key = "search") {
+    OutlinedTextField(query, { query = it.take(60) }, row().fillMaxWidth(), leadingIcon = { Icon(MirsadIcons.Search, null) }, label = { Text(t("بحث في الذاكرة", "Search memory")) }, singleLine = true)
    }
-   item {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+   item(key = "types") {
+    Row(row().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
      FilterChip(filter == null, { filter = null }, { Text(t("الكل", "All")) })
      MemoryType.entries.forEach { ty -> FilterChip(filter == ty.name, { filter = if (filter == ty.name) null else ty.name }, { Text(typeLabel(ty)) }) }
     }
    }
    filter?.let { f -> val ty = MemoryType.valueOf(f)
-    item { ToggleRow(t("السماح بحفظ «${typeLabel(ty)}»", "Allow saving “${typeLabel(ty)}”"), t("عند الإيقاف لا يُحفظ جديد من هذا النوع", "When off, nothing new of this type is saved"), f !in st.disabled) { on -> a.toggleType(ty, on) } }
+    item(key = "allow") { Box(placed()) { ToggleRow(t("السماح بحفظ «${typeLabel(ty)}»", "Allow saving “${typeLabel(ty)}”"), t("عند الإيقاف لا يُحفظ جديد من هذا النوع", "When off, nothing new of this type is saved"), f !in st.disabled) { on -> a.toggleType(ty, on) } } }
    }
    val q = query.trim()
    val shown = st.items.filter { (filter == null || it.type.name == filter) && (q.isBlank() || it.label.contains(q, true) || it.value.contains(q, true)) }
-   if (shown.isEmpty()) item { EmptyState(MirsadIcons.Memory, t("لا شيء محفوظ هنا", "Nothing saved here"), t("أضف تفضيلاً أو معلومة يستخدمها مرصاد عند التخطيط.", "Add a preference or fact Mirsad uses when planning.")) }
+   if (shown.isEmpty()) item(key = "empty") { EmptyState(MirsadIcons.Memory, t("لا شيء محفوظ هنا", "Nothing saved here"), t("أضف تفضيلاً أو معلومة يستخدمها مرصاد عند التخطيط.", "Add a preference or fact Mirsad uses when planning.")) }
    items(shown, key = { it.id }) { m -> Box(placed()) { MemoryCard(m, onEdit = { editing = m }, onDelete = { a.delete(m.id) }, onPin = { a.save(m.type, m.label, m.value, !m.pinned) }) } }
-   item { OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة إلى الذاكرة", "Add to memory")) } }
+   item(key = "add") { OutlinedButton(onClick = { adding = true }, modifier = placed().fillMaxWidth().heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة إلى الذاكرة", "Add to memory")) } }
   } else {
-   item { TeachCard(st, a) }
-   if (st.skills.isEmpty()) item { EmptyState(MirsadIcons.Sparkle, t("لا مهارات بعد", "No skills yet"), t("علّم مرصاد خطوات تكررها، أو احفظ مهمة نجحت كمهارة من الشاشة الرئيسية.", "Teach Mirsad steps you repeat, or save a successful task as a skill from Home.")) }
+   item(key = "teach") { Box(placed()) { TeachCard(st, a) } }
+   if (st.skills.isEmpty()) item(key = "noskills") { EmptyState(MirsadIcons.Sparkle, t("لا مهارات بعد", "No skills yet"), t("علّم مرصاد خطوات تكررها، أو احفظ مهمة نجحت كمهارة من الشاشة الرئيسية.", "Teach Mirsad steps you repeat, or save a successful task as a skill from Home.")) }
    items(st.skills, key = { it.id }) { s -> Box(placed()) { SkillCard(s, a, onRename = { renaming = s }, onDelete = { confirmDelete = s }) } }
   }
  }
@@ -117,6 +120,7 @@ fun MemoryScreen(st: MemoryUiState, a: MemoryActions) {
  st.pending?.let { p -> DemoDialog(p, a) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MemoryCard(m: MemoryItem, onEdit: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit) {
  val df = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -126,10 +130,10 @@ private fun MemoryCard(m: MemoryItem, onEdit: () -> Unit, onDelete: () -> Unit, 
    Text(m.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
   Text(m.value, style = MaterialTheme.typography.bodyLarge)
-  Text(t("لماذا: ", "Why: ") + (m.lastUseReason?.let { t("استُخدم في ", "used in ") + it } ?: t("لم يُستخدم بعد", "not used yet")) +
+  Text(t("لماذا: ", "Why: ") + (m.lastUseReason?.let { t("استُخدم في ", "used in ") + it.removePrefix("planning: ") } ?: t("لم يُستخدم بعد", "not used yet")) +
    " · " + t("مرات الاستخدام ", "uses ") + ltr("${m.useCount}") + " · " + ltr(df.format(Date(m.updatedAt))),
    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
    TextButton(onClick = onEdit) { Icon(MirsadIcons.Edit, null); Spacer(Modifier.width(4.dp)); Text(t("تعديل", "Edit")) }
    TextButton(onClick = onPin) { Text(if (m.pinned) t("إلغاء التثبيت", "Unpin") else t("تثبيت", "Pin")) }
    TextButton(onClick = onDelete) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(4.dp)); Text(t("حذف", "Delete")) }
@@ -139,11 +143,11 @@ private fun MemoryCard(m: MemoryItem, onEdit: () -> Unit, onDelete: () -> Unit, 
 
 @Composable
 private fun TeachCard(st: MemoryUiState, a: MemoryActions) {
- SectionCard(t("علّمني بالعرض", "Teach by showing"), MirsadIcons.Hand) {
+ SectionCard(t("علّمني بالعرض", "Teach by showing"), MirsadIcons.Hand, Modifier.smoothSize()) {
   if (st.recording) {
    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     StatusChip(t("يسجّل الآن", "Recording"), MirsadIcons.Wave, Tone.WARN)
-    Text(t("خطوات: ", "Steps: ") + ltr("${st.recordCount}"), style = MaterialTheme.typography.titleSmall)
+    Swap(st.recordCount) { n -> Text(t("خطوات: ", "Steps: ") + ltr("$n"), style = MaterialTheme.typography.titleSmall) }
    }
    Text(t("نفّذ الخطوات في التطبيقات الأخرى ثم عد إلى مرصاد لإنهاء التسجيل.", "Do the steps in other apps, then come back to Mirsad to finish."), style = MaterialTheme.typography.bodyMedium)
    OutlinedButton(onClick = a.teachCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إلغاء التسجيل", "Cancel recording")) }
@@ -156,6 +160,7 @@ private fun TeachCard(st: MemoryUiState, a: MemoryActions) {
  }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SkillCard(s: SkillView, a: MemoryActions, onRename: () -> Unit, onDelete: () -> Unit) {
  SectionCard {
@@ -169,7 +174,7 @@ private fun SkillCard(s: SkillView, a: MemoryActions, onRename: () -> Unit, onDe
   }
   s.steps.take(6).forEachIndexed { i, step -> Text(ltr("${i + 1}.") + " " + step, style = MaterialTheme.typography.bodyMedium) }
   if (s.steps.size > 6) Text(t("و${s.steps.size - 6} خطوات أخرى", "and ${s.steps.size - 6} more steps"), style = MaterialTheme.typography.bodySmall)
-  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
    TextButton(onClick = { a.skillPreview(s.id) }, enabled = s.enabled) { Icon(MirsadIcons.Play, null); Spacer(Modifier.width(4.dp)); Text(t("معاينة", "Preview")) }
    TextButton(onClick = onRename) { Icon(MirsadIcons.Edit, null); Spacer(Modifier.width(4.dp)); Text(t("تعديل", "Edit")) }
    TextButton(onClick = onDelete) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(4.dp)); Text(t("حذف", "Delete")) }
