@@ -58,6 +58,7 @@ class Desk(private val graph: AppGraph) {
    graph.talk.note(text, words); reply(words)
    return Result.Quickly(words)
   }
+  graph.keeper.answer(text, s)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   Talk.maker(text, BrandConfig.MAKER, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
   graph.shifts.talk(text, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }

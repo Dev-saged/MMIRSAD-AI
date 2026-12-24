@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -67,6 +68,27 @@ fun Reveal(visible: Boolean, modifier: Modifier = Modifier, content: @Composable
     val still = ai.mirsad.ui.LocalMirsad.current.reduceMotion
     AnimatedVisibility(visible, modifier, if (still) EnterTransition.None else fadeIn() + expandVertically(), if (still) ExitTransition.None else fadeOut() + shrinkVertically(), label = "reveal", content = content)
 }
+
+/** لون يتحول بنعومة حين تتغير الحالة؛ وفوراً مع تقليل الحركة. */
+@Composable
+fun softColor(target: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color {
+    val motion = rememberMotionEnabled() && !ai.mirsad.ui.LocalMirsad.current.reduceMotion
+    val color by androidx.compose.animation.animateColorAsState(target, if (motion) tween(260) else androidx.compose.animation.core.snap(), label = "softColor")
+    return color
+}
+
+/** يظهر حين توجد قيمة ويختفي بها، فلا يفرغ محتواه قبل أن ينتهي الاختفاء. */
+@Composable
+fun <T : Any> RevealOf(value: T?, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val last = remember { arrayOfNulls<Any>(1) }
+    if (value != null) last[0] = value
+    @Suppress("UNCHECKED_CAST")
+    Reveal(value != null, modifier) { (last[0] as T?)?.let { content(it) } }
+}
+
+/** صف في قائمة طويلة: يدخل متتابعاً مع فتح الشاشة، ثم ينزلق إن تغيّر مكانه. */
+@Composable
+fun LazyItemScope.row(): Modifier = placed().entrance()
 
 /** عنصر قائمة ينزلق لمكانه الجديد؛ ويثبت مع تقليل الحركة. */
 @Composable

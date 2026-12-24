@@ -2,6 +2,11 @@
 
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.staggeredEntrance
+import ai.mirsad.ui.motion.smoothSize
+import ai.mirsad.ui.motion.RevealOf
+import ai.mirsad.ui.motion.Reveal
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.placed
 import ai.mirsad.ai.*
 import ai.mirsad.memory.KeyView
@@ -40,8 +45,8 @@ fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (Str
     IconButton(onClick = { onOpen(null) }) { Icon(MirsadIcons.Plus, t("إضافة", "Add")) }
    }
   }
-  item { top() }
-  if (list.isEmpty()) item { EmptyState(MirsadIcons.Cloud, t("لا مزودين", "No providers"), t("أضف مزوداً لاستخدامه في الوضع الهجين أو السحابي.", "Add one to use Hybrid or Cloud mode.")) }
+  item(key = "top") { Box(placed()) { top() } }
+  if (list.isEmpty()) item(key = "empty") { EmptyState(MirsadIcons.Cloud, t("لا مزودين", "No providers"), t("أضف مزوداً لاستخدامه في الوضع الهجين أو السحابي.", "Add one to use Hybrid or Cloud mode.")) }
   items(list, key = { it.id }) { p ->
    SectionCard(modifier = placed()) {
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).pressable { onOpen(p.id) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -53,7 +58,7 @@ fun ProvidersScreen(list: List<ProviderConfig>, onBack: () -> Unit, onOpen: (Str
      Switch(p.enabled, { onToggle(p.id, it) })
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-     statusChip(p.lastStatus)
+     Swap(p.lastStatus) { statusChip(it) }
      p.capabilities.vision?.let { StatusChip(t("رؤية", "Vision"), if (it) MirsadIcons.Check else MirsadIcons.Close, tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
      p.capabilities.tools?.let { StatusChip(t("أدوات", "Tools"), if (it) MirsadIcons.Check else MirsadIcons.Close, tone = if (it) Tone.GOOD else Tone.NEUTRAL) }
     }
@@ -108,7 +113,7 @@ fun ProviderEditScreen(
     listed.take(3).forEach { m -> SuggestionChip({ model = m }, { Text(m, maxLines = 1) }) }
    }
    Segmented(listOf("HTTPS" to Connection.HTTPS, t("شبكة محلية", "Local network") to Connection.LAN), connection) { connection = it }
-   if (connection == Connection.LAN) Text(t("HTTP مسموح فقط لعناوين الشبكة المحلية مثل 192.168.x.x لـ Ollama وLM Studio.", "HTTP is allowed only for private LAN addresses like 192.168.x.x for Ollama and LM Studio."), style = MaterialTheme.typography.bodySmall)
+   Reveal(connection == Connection.LAN) { Text(t("HTTP مسموح فقط لعناوين الشبكة المحلية مثل 192.168.x.x لـ Ollama وLM Studio.", "HTTP is allowed only for private LAN addresses like 192.168.x.x for Ollama and LM Studio."), style = MaterialTheme.typography.bodySmall) }
    Text(t("الأولوية", "Priority") + ": " + ltr("$priority") + t(" (الأقل أولاً)", " (lower first)"), style = MaterialTheme.typography.titleSmall)
    Slider(priority.toFloat(), { priority = it.toInt() }, valueRange = 0f..9f, steps = 8)
    Text(t("يُستخدم في", "Used for"), style = MaterialTheme.typography.titleSmall)
@@ -121,7 +126,7 @@ fun ProviderEditScreen(
     enabled = !busy && model.isNotBlank() && url.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) { Text(t("حفظ", "Save")) }
   }
   if (initial != null) {
-   SectionCard(t("مفاتيح API", "API keys"), MirsadIcons.Key) {
+   SectionCard(t("مفاتيح API", "API keys"), MirsadIcons.Key, Modifier.smoothSize()) {
     if (keys.isEmpty()) Text(t("لا مفاتيح محفوظة.", "No keys saved."), style = MaterialTheme.typography.bodySmall)
     keys.forEach { k -> Row(verticalAlignment = Alignment.CenterVertically) { Text(ltr(k.masked), Modifier.weight(1f)); IconButton(onClick = { onRemoveKey(k.index) }) { Icon(MirsadIcons.Trash, t("حذف المفتاح", "Delete key")) } } }
     OutlinedTextField(newKey, { newKey = it.take(512) }, Modifier.fillMaxWidth(), label = { Text(t("مفتاح جديد", "New key")) }, singleLine = true,
@@ -129,27 +134,27 @@ fun ProviderEditScreen(
     Text(t("حتى 5 مفاتيح؛ يُجرَّب التالي تلقائياً إذا رُفض الأول. المفتاح لا يُرسل إلا لهذا المزود.", "Up to 5 keys; the next is tried if one is rejected. A key is only ever sent to this provider."), style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = { onAddKey(newKey); newKey = "" }, enabled = newKey.isNotBlank() && !busy) { Text(t("إضافة المفتاح", "Add key")) }
    }
-   SectionCard(t("اختبار الاتصال", "Test connection"), MirsadIcons.Bolt) {
+   SectionCard(t("اختبار الاتصال", "Test connection"), MirsadIcons.Bolt, Modifier.smoothSize()) {
     Text(t("يرسل طلبات قصيرة حقيقية وقد تترتب رسوم بسيطة.", "Sends short real requests; small charges may apply."), style = MaterialTheme.typography.bodySmall)
     ToggleRow(t("اختبار البث", "Test streaming"), null, stream) { stream = it }
     ToggleRow(t("اختبار الصور", "Test vision"), null, vision) { vision = it }
     ToggleRow(t("اختبار الأدوات", "Test tools"), null, tools) { tools = it }
     Button(onClick = { onTest(stream, vision, tools) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("اختبار", "Test")) }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    Reveal(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     report?.let { r ->
      statusChip(r.status)
      r.latencyMs?.let { Text(t("زمن الاستجابة: ", "Latency: ") + ltr("$it ms")) }
-     r.checks.forEach { c ->
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     r.checks.forEachIndexed { i, c -> key(r, c.id) {
+      Row(Modifier.staggeredEntrance(i, enabled = !LocalMirsad.current.reduceMotion), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
        StatusChip(when (c.status) { CheckStatus.PASS -> "PASS"; CheckStatus.FAIL -> "FAIL"; CheckStatus.SKIPPED -> "SKIP" }, tone = when (c.status) { CheckStatus.PASS -> Tone.GOOD; CheckStatus.FAIL -> Tone.BAD; CheckStatus.SKIPPED -> Tone.NEUTRAL })
        Text(checkName(c.id, ar) + if (c.detail.isNotBlank()) " · " + c.detail else "", style = MaterialTheme.typography.bodySmall)
       }
-     }
+     } }
     }
    }
    OutlinedButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(8.dp)); Text(t("حذف المزود", "Delete provider")) }
   }
-  message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+  RevealOf(message) { Text(it, color = MaterialTheme.colorScheme.error) }
  }
  if (confirm) AlertDialog({ confirm = false }, confirmButton = { TextButton({ confirm = false; onDelete() }) { Text(t("حذف", "Delete")) } },
   dismissButton = { TextButton({ confirm = false }) { Text(t("إلغاء", "Cancel")) } }, title = { Text(t("حذف المزود ومفاتيحه؟", "Delete provider and its keys?")) })

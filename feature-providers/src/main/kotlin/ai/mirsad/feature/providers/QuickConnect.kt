@@ -1,5 +1,7 @@
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.placed
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.Reveal
 import ai.mirsad.ui.motion.smoothSize
 import ai.mirsad.ai.FreeProvider
@@ -47,8 +49,8 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
   item { ScreenHeader(t("مزودون مجانيون", "Free providers"), t("اربط أكثر من مزود ليتبادلوا العمل تلقائياً عند بلوغ الحد", "Connect several so they take over from each other at limits"), onBack) }
   detected?.let { fp ->
-   item {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
+   item(key = "detected") {
+    Surface(placed(), color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
      Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
       Icon(MirsadIcons.Sparkle, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
       Text(t("وجدت مفتاح ${fp.kind.label} في الحافظة", "Found a ${fp.kind.label} key on the clipboard"), Modifier.weight(1f).padding(horizontal = 10.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -57,18 +59,18 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
     }
    }
   }
-  if (state.kind != null) item { Status(state, onChoose) }
+  if (state.kind != null) item(key = "status") { Box(placed()) { Status(state, onChoose) } }
   items(FreeProviders.all, key = { it.kind.name }) { fp ->
    var key by remember { mutableStateOf("") }
    var open by remember { mutableStateOf(false) }
-   SectionCard(modifier = Modifier.smoothSize()) {
+   SectionCard(modifier = placed().smoothSize()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      IconBadge(MirsadIcons.Cloud, if (fp.kind in connected) Tone.GOOD else Tone.INFO)
      Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
       Text(fp.kind.label, style = MaterialTheme.typography.titleMedium)
       Text(if (ar) fp.noteAr else fp.noteEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
      }
-     if (fp.kind in connected) StatusChip(t("مربوط", "Connected"), tone = Tone.GOOD)
+     Reveal(fp.kind in connected) { StatusChip(t("مربوط", "Connected"), tone = Tone.GOOD) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
      FilledTonalButton(onClick = { onOpenPage(fp); open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("١. احصل على مفتاح مجاني", "1. Get a free key")) }
@@ -89,10 +91,10 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
 
 @Composable
 private fun Status(state: QuickState, onChoose: (String) -> Unit) {
- SectionCard {
+ SectionCard(modifier = Modifier.smoothSize()) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-   if (state.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else IconBadge(if (state.ok) MirsadIcons.Check else MirsadIcons.Close, if (state.ok) Tone.GOOD else Tone.BAD, 30)
-   Text(state.message.orEmpty(), Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.bodyMedium)
+   Swap(state.busy) { busy -> if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else IconBadge(if (state.ok) MirsadIcons.Check else MirsadIcons.Close, if (state.ok) Tone.GOOD else Tone.BAD, 30) }
+   Swap(state.message.orEmpty(), Modifier.padding(start = 10.dp).weight(1f)) { Text(it, style = MaterialTheme.typography.bodyMedium) }
   }
   if (state.models.isNotEmpty()) {
    Text(t("النماذج المتاحة الآن (${state.models.size})", "Models available now (${state.models.size})"), style = MaterialTheme.typography.titleSmall)

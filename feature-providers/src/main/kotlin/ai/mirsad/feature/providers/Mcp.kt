@@ -1,5 +1,8 @@
 package ai.mirsad.feature.providers
 
+import ai.mirsad.ui.motion.staggeredEntrance
+import ai.mirsad.ui.motion.smoothSize
+import ai.mirsad.ui.motion.Swap
 import ai.mirsad.ui.motion.placed
 import ai.mirsad.mcp.McpServer
 import ai.mirsad.mcp.McpTool
@@ -37,10 +40,10 @@ fun McpScreen(st: McpUiState, a: McpActions) {
      "The planner sees tool names and descriptions only. Every call asks for your approval, and its result is shown as text; nothing in it is executed."), style = MaterialTheme.typography.bodyMedium)
    }
   }
-  st.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-  if (st.servers.isEmpty()) item { EmptyState(MirsadIcons.Layers, t("لا خوادم بعد", "No servers yet"), t("أضف عنوان خادم MCP يدعم Streamable HTTP.", "Add an MCP server URL that supports Streamable HTTP.")) }
+  st.message?.let { item(key = "message") { Text(it, placed(), color = MaterialTheme.colorScheme.error) } }
+  if (st.servers.isEmpty()) item(key = "empty") { EmptyState(MirsadIcons.Layers, t("لا خوادم بعد", "No servers yet"), t("أضف عنوان خادم MCP يدعم Streamable HTTP.", "Add an MCP server URL that supports Streamable HTTP.")) }
   items(st.servers, key = { it.id }) { s ->
-   SectionCard(modifier = placed()) {
+   SectionCard(modifier = placed().smoothSize()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
      IconBadge(MirsadIcons.Layers, if (s.enabled) Tone.GOOD else Tone.NEUTRAL)
      Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -50,8 +53,8 @@ fun McpScreen(st: McpUiState, a: McpActions) {
      Switch(s.enabled, { a.toggle(s.id, it) })
     }
     val tools = st.tools[s.id].orEmpty()
-    tools.take(12).forEach { tool ->
-     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    tools.take(12).forEachIndexed { i, tool ->
+     Row(Modifier.staggeredEntrance(i, enabled = !LocalMirsad.current.reduceMotion), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       StatusChip(if (tool.readOnly) t("قراءة", "read") else t("تغيير", "write"), tone = if (tool.readOnly) Tone.GOOD else Tone.WARN)
       Text(ltr(tool.name), style = MaterialTheme.typography.titleSmall)
      }
@@ -59,14 +62,14 @@ fun McpScreen(st: McpUiState, a: McpActions) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
      TextButton(onClick = { a.discover(s.id) }, enabled = st.busy == null) {
-      if (st.busy == s.id) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(MirsadIcons.Refresh, null)
+      Swap(st.busy == s.id) { busy -> if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(MirsadIcons.Refresh, null) }
       Spacer(Modifier.width(4.dp)); Text(t("اختبار واكتشاف", "Test and discover"))
      }
      TextButton(onClick = { a.delete(s.id) }) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(4.dp)); Text(t("حذف", "Delete")) }
     }
    }
   }
-  item { Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة خادم", "Add server")) } }
+  item(key = "add") { Button(onClick = { adding = true }, modifier = placed().fillMaxWidth().heightIn(min = 48.dp)) { Icon(MirsadIcons.Plus, null); Spacer(Modifier.width(6.dp)); Text(t("إضافة خادم", "Add server")) } }
  }
  if (adding) {
   var name by remember { mutableStateOf("") }

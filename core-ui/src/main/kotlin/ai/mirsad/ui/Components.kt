@@ -1,5 +1,6 @@
 package ai.mirsad.ui
 
+import ai.mirsad.ui.motion.softColor
 import ai.mirsad.ui.motion.entrance
 import ai.mirsad.ui.motion.smoothSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -67,7 +68,7 @@ fun toneColors(tone: Tone): Pair<Color, Color> {
 
 @Composable
 fun StatusChip(text: String, icon: ImageVector? = null, tone: Tone = Tone.NEUTRAL, modifier: Modifier = Modifier) {
- val (bg, fg) = toneColors(tone)
+ val (bg, fg) = toneColors(tone).let { (b, f) -> softColor(b) to softColor(f) }
  Row(
   modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 6.dp),
   verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -90,7 +91,7 @@ fun SectionCard(title: String? = null, icon: ImageVector? = null, modifier: Modi
 
 @Composable
 fun IconBadge(icon: ImageVector, tone: Tone = Tone.INFO, size: Int = 34) {
- val (bg, fg) = toneColors(tone)
+ val (bg, fg) = toneColors(tone).let { (b, f) -> softColor(b) to softColor(f) }
  Box(Modifier.size(size.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
   Icon(icon, null, Modifier.size((size * 0.55f).dp), tint = fg)
  }
@@ -144,7 +145,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? 
 
 @Composable
 fun EmptyState(icon: ImageVector, title: String, body: String) {
- Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+ Column(Modifier.entrance().fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
   IconBadge(icon, Tone.NEUTRAL, 56)
   Text(title, style = MaterialTheme.typography.titleMedium)
   Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

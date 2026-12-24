@@ -15,7 +15,8 @@ MOTION = re.compile(
     r"TweenAnimationBuilder|StaggeredEntrance|PressScale|Skeleton\(|AnimatedNumber|AnimationController|Hero\(|"
     r"animate(?:Float|Dp|Color|Int|Size|Offset)AsState|AnimatedVisibility|AnimatedContent|Crossfade|"
     r"updateTransition|rememberInfiniteTransition|SharedTransitionLayout|sharedElement|"
-    r"staggeredEntrance|pressScale|\.shimmer\(|animateItem|animateContentSize|Animatable")
+    r"staggeredEntrance|pressScale|\.shimmer\(|animateItem|animateContentSize|Animatable|"
+    r"\bplaced\(\)|\brow\(\)|\.entrance\(\)|\bSwap\(|\bReveal(?:Of)?\(|smoothSize\(\)")
 SCREEN = re.compile(r"@Composable\s+(?:(?:private|internal)\s+)?fun\s+(\w*(?:Screen|Sheet|Page))\s*\(|class\s+(\w*(?:Screen|Sheet|Page))\s+extends\s+(?:Stateless|Stateful)Widget")
 COLOR = re.compile(r"Color\(\s*0x[0-9A-Fa-f]{6,8}\s*\)|Colors\.(?!transparent)\w+")
 FIXED_H = re.compile(r"\.height\(\s*\d+\.dp\s*\)|\bheight:\s*\d{2,}\b")

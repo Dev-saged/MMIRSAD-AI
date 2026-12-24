@@ -26,12 +26,6 @@ object ModelCatalog {
    listOf(
     ModelFile("model.onnx", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/ar_JO-kareem-medium.onnx", 63201421, "f942091e1fdb7221b289256cc2238295b5472d326029532f79bb84836380fe53"),
     ModelFile("tokens.txt", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/tokens.txt", 954, "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"),
-    ModelFile("espeak-ng-data/phontab", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/phontab", 55796, "886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6"),
-    ModelFile("espeak-ng-data/phonindex", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/phonindex", 39074, "3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4"),
-    ModelFile("espeak-ng-data/phondata", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/phondata", 550424, "4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3"),
-    ModelFile("espeak-ng-data/intonations", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/intonations", 2040, "3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc"),
-    ModelFile("espeak-ng-data/ar_dict", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/ar_dict", 478165, "72316426e797777fe4df9420935a3b6a79b37d7e3f3948537ba71cd7b21b2541"),
-    ModelFile("espeak-ng-data/lang/sem/ar", "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/main/espeak-ng-data/lang/sem/ar", 50, "43f418f8140e5a7bd7096963da20ccba9247f6be1fcdb08cb53dd7967dd72eee"),
    ),
    minRamMb = 0, note = "Offline Arabic male voice.",
   ),

@@ -161,6 +161,25 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
   return null
  }
 
+ /** يحرّك شريطاً ظاهراً اسمه من [words] إلى [fraction] من مداه. */
+ fun slide(words: List<String>, fraction: Float): Boolean {
+  val root = AccessibilityHub.service.value?.rootInActiveWindow ?: return false
+  val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+  var seen = 0
+  while (queue.isNotEmpty() && seen++ < 600) {
+   val n = queue.removeFirst()
+   val range = n.rangeInfo
+   val name = ai.mirsad.common.TextSafety.normalizeArabic("${n.contentDescription ?: ""} ${n.viewIdResourceName ?: ""}")
+   if (range != null && range.max > range.min && words.any { it in name }) {
+    AccessibilityHub.expectEvents()
+    val to = android.os.Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, range.min + (range.max - range.min) * fraction.coerceIn(0f, 1f)) }
+    if (n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, to)) return true
+   }
+   for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
+  }
+  return false
+ }
+
  private fun focusedInput(): AccessibilityNodeInfo? =
   AccessibilityHub.service.value?.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && !it.isPassword }
 

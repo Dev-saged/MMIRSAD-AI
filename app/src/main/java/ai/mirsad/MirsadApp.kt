@@ -40,6 +40,7 @@ class AppGraph(val app: Application) {
  val shifts by lazy { ShiftController(app, this) }
  val quick by lazy { QuickActions(app, this) }
  val talk by lazy { TalkHub(app, this) }
+ val keeper by lazy { Keeper(this) }
  val desk by lazy { Desk(this) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
@@ -71,6 +72,8 @@ class MirsadApp : Application() {
   graph.atlas.start()
   graph.shifts.restore()
   graph.updater.cleanup()
+  // ملفات espeak لم يعد «كريم» يقرؤها، وهي باقية عند من نزّله قبل 1.19
+  graph.scope.launch(Dispatchers.IO) { runCatching { java.io.File(ai.mirsad.models.ModelFiles.dir(this@MirsadApp, LocalVoice.ID), "espeak-ng-data").deleteRecursively() } }
   graph.updater.observe(graph.scope)
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
   graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }

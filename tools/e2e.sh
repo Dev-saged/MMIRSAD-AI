@@ -31,7 +31,7 @@ adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
 # لقطات التوافق: الشاشات الرئيسية على الخط العادي والكبير والأكبر
 mkdir -p "$out/shots"
 for sc in 100 130 200; do
- for screen in home talk live settings voice models shift; do
+ for screen in home talk live settings voice models shift memory connect; do
   adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen $screen --ei scale $sc >/dev/null 2>&1
   sleep 3
   adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true
@@ -59,8 +59,10 @@ adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1
 adb shell settings put secure enabled_accessibility_services '""'; sleep 2
 adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService
 adb shell settings put secure accessibility_enabled 1; sleep 4; adb logcat -c
+# السطوع بطريقيه: بالإذن على 29، وبشريط النظام بلا إذن على 34
+[ "$api" -lt 34 ] && adb shell appops set ai.mirsad WRITE_SETTINGS allow
 adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check quick >/dev/null 2>&1
-wait_check quick 60
+wait_check quick 90
 adb logcat -d -s MIRSAD_CHECK:I | tee "$out/quick.txt"
 adb logcat -d -b crash > "$out/quick-crash.txt"
 adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/quick.png" >/dev/null 2>&1 || true
@@ -68,6 +70,12 @@ grep -q "الناتج 36" "$out/quick.txt" || { echo "::error::Quick commands di
 grep "طفي الواي فاي" "$out/quick.txt" | grep -q "wifi=false" || { echo "::error::Wi-Fi was not turned off (API $api)"; exit 1; }
 grep "شغل الواي فاي" "$out/quick.txt" | grep -q "wifi=true" || { echo "::error::Wi-Fi was not turned on (API $api)"; exit 1; }
 if [ "$api" -ge 34 ]; then grep "طفي البلوتوث" "$out/quick.txt" | grep -q "bt=false" || { echo "::error::Bluetooth was not turned off (API $api)"; exit 1; }; fi
+grep "شغل وضع الطيران" "$out/quick.txt" | grep -q "air=1" || { echo "::error::Airplane mode was not turned on (API $api)"; exit 1; }
+grep "طفي وضع الطيران" "$out/quick.txt" | grep -q "air=0" || { echo "::error::Airplane mode was not turned off (API $api)"; exit 1; }
+grep "السطوع على 80" "$out/quick.txt" | grep -qE "light=(7[5-9]|8[0-5]) " || { echo "::error::Brightness was not set to 80 (API $api)"; exit 1; }
+grep "وطي السطوع" "$out/quick.txt" | grep -qE "light=(5[5-9]|6[0-5]) " || { echo "::error::Brightness did not go down (API $api)"; exit 1; }
+[ "$(grep "شو بتعرف عني" "$out/quick.txt" | grep -c "تحب الشاي")" = 1 ] || { echo "::error::Memory was not kept and forgotten (API $api)"; exit 1; }
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
 # لوحة المفاتيح لا تغطي مكان الكتابة
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -116,7 +124,7 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check talk >/dev/null 2>&1
  wait_check talk 120
  adb logcat -d -s MIRSAD_CHECK:I | grep -E "talk|aloud" | tee "$out/talk.txt"
- grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
+ grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
  adb logcat -d -b crash > "$out/brain-crash.txt"

@@ -56,4 +56,25 @@ class QuickTest {
   for (t in listOf("افتح يوتيوب وشغل الصوت", "افتح إعدادات الواي فاي", "كيف أشغل الواي فاي؟", "شو رأيك بالبطاريات القديمة", "كم عاصمة لفلسطين", "وقف", "توقف", "اكتب ارفع الصوت", "شغل يوتيوب", "شغل سورة الكهف",
    "صوتك حلو", "ليش الواي فاي بطيء", "اليوم تعبت كثير", "5 / 0", "احكيلي عن الساعة البيولوجية", "التالي هو أحمد", "ارسل رقم 25")) assertNull(t, Quick.parse(t))
  }
+
+ @Test fun brightnessAndAirplane() {
+  fun p(s: String) = Quick.parse(s)
+  for (s in listOf("ارفع السطوع", "زيد الإضاءة شوي", "علّي ضو الشاشة", "increase brightness")) assertEquals(s, Quick.Brightness(Quick.Level.UP), p(s))
+  for (s in listOf("وطي السطوع", "خفف إضاءة الشاشة", "نزل الاضاءة", "dim the screen")) assertEquals(s, Quick.Brightness(Quick.Level.DOWN), p(s))
+  for (s in listOf("خلي السطوع على 30%", "حط الإضاءة ثلاثين", "set brightness to 30")) assertEquals(s, Quick.Brightness(Quick.Level.SET, 30), p(s))
+  assertEquals(Quick.Brightness(Quick.Level.SET, 100), p("خلي السطوع على الآخر"))
+  assertEquals(Quick.Brightness(Quick.Level.SET, 1), p("نزل السطوع لاقل شي"))
+  assertEquals(Quick.Brightness(Quick.Level.SET, 50), p("خلي السطوع على النص"))
+  assertEquals(Quick.AutoBrightness(true), p("شغل السطوع التلقائي"))
+  assertEquals(Quick.AutoBrightness(false), p("طفي السطوع التلقائي"))
+  for (s in listOf("شغل وضع الطيران", "فعّل وضع الطيران", "حط الجوال على وضع الطيران", "turn on airplane mode")) assertEquals(s, Quick.Switch(Quick.Gadget.AIRPLANE, true), p(s))
+  for (s in listOf("طفي وضع الطيران", "اطلع من وضع الطيران", "turn off flight mode")) assertEquals(s, Quick.Switch(Quick.Gadget.AIRPLANE, false), p(s))
+  for (s in listOf("احجز طيران", "ارفع الصورة", "شو يعني وضع الطيران؟", "ليش السطوع عالي؟")) assertEquals(s, null, p(s))
+ }
+
+ @Test fun brightnessFollowsTheSlider() {
+  for (linear in listOf(true, false)) { assertEquals(1, Brightness.toSetting(0, linear)); assertEquals(255, Brightness.toSetting(100, linear)) }
+  assertEquals(22, Brightness.toSetting(50, false)); assertEquals(128, Brightness.toSetting(50, true))
+  for (v in listOf(20, 40, 60, 80, 100)) for (linear in listOf(true, false)) assertEquals(v.toFloat(), Brightness.toPercent(Brightness.toSetting(v, linear), linear).toFloat(), 2f)
+ }
 }

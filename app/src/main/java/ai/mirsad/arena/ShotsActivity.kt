@@ -66,16 +66,23 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.18.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.19.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
         brainLine = "Gemini يعمل", updateLine = "أنت على آخر إصدار")
        "voice" -> VoiceScreen(
         VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", offline = ai.mirsad.LocalVoice.voices.map { ai.mirsad.feature.voice.OfflineRow(it.id, it.male, it.ar, it.traitAr, true) }, speaker = "natural-salim"),
         VoiceActions({}, {}, {}, {}, {}, {}, {}))
        "talk" -> TalkScreen(
         TalkUi(listOf(TalkBubble("1", true, "انا تعبان شوي من الشغل"), TalkBubble("2", false, "سلامتك. خذلك نص ساعة راحة واشرب إشي بارد، وبعدها بترجع أنشط."), TalkBubble("3", true, "كم 15% من 240؟"), TalkBubble("4", false, "الناتج 36."), TalkBubble("5", true, "طيب ذكرني بعد ربع ساعة أشرب مي"), TalkBubble("6", false, "بدأ المؤقت: 15 دقيقة.")),
-         null, true, false, false, false, "", "على هاتفك · بلا إنترنت", true, null, emptyList()), TalkActions({}, {}, {}, {}, {}, {}, {}))
+         null, false, false, false, false, "", "على هاتفك · بلا إنترنت", true, null, emptyList(), saved = "العمل: مبرمج، يحب: القهوة"), TalkActions({}, {}, {}, {}, {}, {}, {}))
        "live" -> TalkScreen(
         TalkUi(listOf(TalkBubble("1", true, "ليش السما زرقا؟")), "لأن ضوء الشمس يتشتت في الهواء، والأزرق أكثر لون يتشتت فيوصل لعينك من كل جهة.", false, true, false, true, "", "على هاتفك · بلا إنترنت", true, null, emptyList()), TalkActions({}, {}, {}, {}, {}, {}, {}))
+       "memory" -> ai.mirsad.feature.memory.MemoryScreen(
+        ai.mirsad.feature.memory.MemoryUiState(listOf(
+         ai.mirsad.memory.MemoryItem(1, ai.mirsad.memory.MemoryType.PREFERENCE, "يحب", "القهوة، كرة القدم", "talk", now, now, null, 3, "planning: اطلب قهوة", true),
+         ai.mirsad.memory.MemoryItem(2, ai.mirsad.memory.MemoryType.FACT, "العمل", "مبرمج تطبيقات", "talk", now, now, null, 0, null, false)), emptySet(), emptyList(), false, 0, null, null, true),
+        ai.mirsad.feature.memory.MemoryActions({}, {}, { _, _, _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}))
+       "connect" -> ai.mirsad.feature.providers.QuickConnectScreen(
+        ai.mirsad.feature.providers.QuickState(ai.mirsad.ai.FreeProviders.all.first().kind, true, "أختبر المفتاح…"), setOf(ai.mirsad.ai.FreeProviders.all.first().kind), null, {}, {}, {}, { _, _ -> }, {})
        "models" -> ModelsScreen(
         ModelCatalog.models.take(6).mapIndexed { i, m -> ModelStatus(m, when (i) { 0 -> ModelState.READY; 1 -> ModelState.DOWNLOADING; 2 -> ModelState.QUEUED; else -> ModelState.NOT_DOWNLOADED }, if (i in 1..2) m.size / 3 else 0, null) },
         ModelCatalog.models.firstOrNull()?.id, EngineStatus(), DeviceMemory(8192, 3500, false), false, null,

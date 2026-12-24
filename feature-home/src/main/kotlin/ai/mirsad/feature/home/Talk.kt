@@ -51,6 +51,8 @@ data class TalkUi(
  val local: Boolean,
  val error: String?,
  val suggestions: List<String>,
+ /** ما حفظه عنه للتو، ليراه ويتراجع عنه. */
+ val saved: String? = null,
 )
 
 class TalkActions(
@@ -62,6 +64,7 @@ class TalkActions(
  val clear: () -> Unit,
  val again: (String) -> Unit,
  val focused: () -> Unit = {},
+ val undoSaved: () -> Unit = {},
 )
 
 /** المحادثة الحرة: كلامه وكلام مرصاد، ومكان واحد للكتابة أو الكلام المتواصل. */
@@ -72,7 +75,7 @@ fun TalkScreen(st: TalkUi, a: TalkActions) {
  val busy = st.thinking || st.writing != null
  var asking by remember { mutableStateOf(false) }
  // القائمة معكوسة: أحدث سطر عند مكان الكتابة دائماً
- LaunchedEffect(st.lines.size, busy) { list.animateScrollToItem(0) }
+ LaunchedEffect(st.lines.size, busy, st.saved) { list.animateScrollToItem(0) }
  Column(Modifier.fillMaxSize()) {
   Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
    IconButton(onClick = a.back, modifier = Modifier.size(48.dp)) { Icon(MirsadIcons.Back, t("رجوع", "Back")) }
@@ -87,6 +90,7 @@ fun TalkScreen(st: TalkUi, a: TalkActions) {
   }
   if (st.lines.isEmpty() && !busy) Welcome(st, a, Modifier.weight(1f))
   else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
+   st.saved?.let { x -> item("saved") { Saved(x, Modifier.animateItem(), a.undoSaved) } }
    if (st.thinking) item("thinking") { Bubble(false) { Dots() } }
    st.writing?.let { w -> item("writing") { Bubble(false) { Text(w, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge) } } }
    items(st.lines.asReversed(), key = { it.key }) { line -> Bubble(line.mine, Modifier.animateItem()) { SelectionContainer { Text(line.text, style = MaterialTheme.typography.bodyLarge, color = if (line.mine) Color.White else MaterialTheme.colorScheme.onSurface) } } }
@@ -111,6 +115,16 @@ private fun Bubble(mine: Boolean, modifier: Modifier = Modifier, content: @Compo
  val shape = if (mine) RoundedCornerShape(topStart = 6.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 22.dp) else RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomEnd = 22.dp, bottomStart = 22.dp)
  Row(modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.Start else Arrangement.End) {
   Box((if (mine) Modifier.clip(shape).background(Brush.linearGradient(listOf(BrandConfig.ActionStart, BrandConfig.ActionEnd))) else Modifier.glass(shape, strong = true)).widthIn(max = 320.dp).padding(horizontal = 16.dp, vertical = 11.dp)) { content() }
+ }
+}
+
+/** سطر هادئ يقول ما تذكّره الآن. */
+@Composable
+private fun Saved(what: String, modifier: Modifier, onUndo: () -> Unit) {
+ Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+  Icon(MirsadIcons.Memory, null, Modifier.size(16.dp), tint = BrandConfig.Aqua)
+  Text(t("تذكّرت · ", "Remembered · ") + what, Modifier.weight(1f, fill = false).padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("تراجع", "Undo")) }
  }
 }
 

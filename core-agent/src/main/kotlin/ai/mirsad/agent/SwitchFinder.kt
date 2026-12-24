@@ -9,6 +9,7 @@ import kotlin.math.abs
 /** يجد مفتاح الواي فاي أو البلوتوث في لوحة النظام مهما كان اسم الشركة وترتيبها. */
 object SwitchFinder {
  val WIFI = listOf("واي فاي", "wi-fi", "wifi", "wlan", "شبكه لاسلكيه")
+ val AIRPLANE = listOf("وضع الطيران", "airplane mode", "aeroplane mode", "flight mode")
  val BLUETOOTH = listOf("بلوتوث", "bluetooth")
 
  private fun names(e: UiElement, words: List<String>): Boolean { val l = TextSafety.normalizeArabic(e.label.replace('‑', '-')); return words.any { l.contains(it) } }
