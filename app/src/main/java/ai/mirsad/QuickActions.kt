@@ -1,5 +1,6 @@
 package ai.mirsad
 
+import ai.mirsad.tools.Direction
 import ai.mirsad.tools.UiElement
 import ai.mirsad.tools.ScreenState
 import ai.mirsad.tools.Role
@@ -170,12 +171,29 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   screen.settle(350, 3_000)
   suspend fun changed(): Boolean { repeat(12) { delay(250); if (state() == on) return true }; return false }
   var ok = false
-  for (attempt in 1..3) {
-   val view = screen.observe() ?: continue
+  var taps = 0
+  var dir = Direction.LEFT
+  val pages = HashSet<String>()
+  var last = ""
+  // اللوحة تفتح على آخر صفحة زارها صاحب الهاتف: نرجع إلى أولها ثم نتقدم حتى نجد البلاطة
+  for (step in 1..14) {
+   val view = screen.observe()
+   if (view == null) { delay(300); continue }
    val target = SwitchFinder.find(view, words)?.takeIf { it.checked != on } ?: SwitchFinder.tile(view, words)
-   note("tile", view, target)
-   if (target != null) { actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view); ok = changed(); if (ok) break }
-   delay(400)
+   if (target != null) {
+    if (++taps > 3) break
+    note("tile", view, target)
+    actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view)
+    ok = changed(); if (ok) break
+    continue
+   }
+   val pager = view.elements.filter { it.scrollable }.maxByOrNull { it.bounds.area }
+   val page = view.elements.filter { it.role != Role.TEXT }.joinToString("|") { it.label }
+   if (pager == null || page == last && dir == Direction.RIGHT) { note("tiles", view, null); if (pager != null || step > 3) break; delay(400); continue }
+   if (!pages.add(page)) dir = Direction.RIGHT
+   last = page
+   actions.perform(AgentAction.Scroll(dir), pager, null, view)
+   delay(600)
   }
   repeat(2) { actions.perform(AgentAction.Back, null, null, null); delay(250) }
   return ok
