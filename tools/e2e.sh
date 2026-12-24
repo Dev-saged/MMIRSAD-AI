@@ -134,6 +134,7 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb logcat -d -b crash > "$out/brain-crash.txt"
  adb shell svc wifi enable; adb shell svc data enable
  grep "form FINISHED" "$out/fix.txt" | grep "سامي" | grep -q "غزة" || { echo "::error::The form was not filled (API $api)"; exit 1; }
+ [ "$(grep "fix «" "$out/fix.txt" | grep -c "outcome=تم")" = 2 ] || { echo "::error::A mission did not leave a nested page (API $api)"; exit 1; }
  grep "fix «لا، قصدي Display»" "$out/fix.txt" | grep -q "outcome=تم" || { echo "::error::The mission correction failed (API $api)"; exit 1; }
  grep -q "run=DONE" "$out/brain.txt" && grep -q "online=false" "$out/brain.txt" && grep -q "SubSettings" "$out/brain.txt" || { echo "::error::The offline mission did not finish (API $api)"; exit 1; }
 fi

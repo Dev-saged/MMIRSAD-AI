@@ -26,8 +26,9 @@ class LocalDriver(private val command: String, private val opened: String?, priv
  private var asked: Int? = null
  private var answer: MissionMove? = null
 
+ override fun reached(ctx: MissionContext) = arrived(command, ctx.recent, ctx.screen)
+
  override suspend fun next(ctx: MissionContext): MissionMove? {
-  if (arrived(command, ctx.recent, ctx.screen)) return MissionMove.Finish("")
   // ما ضُغط ولم يفعل شيئاً لا يُعرض على النموذج الصغير: يعيده وإن قيل له لا
   val s = ctx.screen.copy(elements = ctx.screen.elements.filterNot { it.id in ctx.dead })
   s.elements.filter { it.editable && it.text.isBlank() && it.label.isNotBlank() }.forEach { names[place(it)] = it.label }

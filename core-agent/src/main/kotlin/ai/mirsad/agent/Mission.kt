@@ -72,7 +72,11 @@ data class MissionContext(val goal: String, val screen: ScreenState, val recent:
  /** أرقام عناصر ضُغطت على هذه الشاشة ولم يحدث شيء. */
  val dead: Set<Int> = emptySet())
 
-fun interface MissionBrain { suspend fun next(ctx: MissionContext): MissionMove? }
+fun interface MissionBrain {
+ suspend fun next(ctx: MissionContext): MissionMove?
+ /** هل يُعرف من الشاشة وحدها أن الهدف تم؟ يُسأل قبل أي خطوة محفوظة. */
+ fun reached(ctx: MissionContext): Boolean = false
+}
 
 fun interface Thermal { fun level(): Int }
 
@@ -194,6 +198,8 @@ class MissionEngine(
  private var lastReplay: String? = null
  /** كم مرة لُمس عنصر على شاشة بعينها دون أن يتغير شيء. */
  private val missed = HashMap<Pair<Int, String>, Int>()
+ /** كم مرة أعيدت كل خطوة محفوظة في هذه المهمة. */
+ private val replays = HashMap<String, Int>()
  private var seenAt = 0L
  private var after: ScreenState? = null
  private var movedInRow = 0
@@ -205,7 +211,7 @@ class MissionEngine(
 
  fun start(id: String, goal: String, permit: MissionPermit, resume: MissionState? = null) {
   stop("restart")
-  missed.clear(); movedInRow = 0
+  missed.clear(); replays.clear(); movedInRow = 0
   val gen = ++generation
   _state.value = (resume?.copy(phase = MissionPhase.RUNNING, message = "resumed") ?: MissionState(id, goal, MissionPhase.RUNNING, startedAt = clock()))
   job = scope.launch {
@@ -270,10 +276,12 @@ class MissionEngine(
    // شاشة معروفة وهدف سبق أن نجح فيها: نكرر الخطوة من الأطلس دون انتظار أي نموذج
    val sig = atlas?.observe(view)
    val routeText = sig?.let { atlas?.route(goal, it) }?.takeIf { sig + it != lastReplay }
-   val remembered = routeText?.let { runCatching { stepJson.decodeFromString(PlannedStep.serializer(), it) }.getOrNull() }
+   val over = brain.reached(ctx)
+   val remembered = routeText?.takeIf { !over && (replays[it] ?: 0) < MAX_REPLAYS }?.let { runCatching { stepJson.decodeFromString(PlannedStep.serializer(), it) }.getOrNull() }?.takeIf { replayable(it, view) }
+   if (remembered != null) replays.merge(routeText, 1, Int::plus)
    // لا نكرر نفس الخطوة المحفوظة على نفس الشاشة مرتين متتاليتين؛ الثانية يقررها العقل
    lastReplay = if (remembered != null) sig + routeText else null
-   val move = if (remembered != null) { note(gen, "atlas: ${Describe.action(remembered.action, true).take(60)}"); MissionMove.Act(remembered) } else withTimeoutOrNull(brainTimeoutMs) { brain.next(ctx) }
+   val move = if (over) MissionMove.Finish("") else if (remembered != null) { note(gen, "atlas: ${Describe.action(remembered.action, true).take(60)}"); MissionMove.Act(remembered) } else withTimeoutOrNull(brainTimeoutMs) { brain.next(ctx) }
    alive(gen)
    when (move) {
     null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }
@@ -291,7 +299,7 @@ class MissionEngine(
      if (done == null) { if (++movedInRow <= 4) continue; movedInRow = 0; fail(gen); consecutiveFails++; continue }
      movedInRow = 0
      val ok = done
-     if (sig != null && move.step.action !is AgentAction.TypeText) atlas?.learn(goal, sig, stepJson.encodeToString(PlannedStep.serializer(), move.step), ok)
+     if (sig != null) learn(goal, sig, move.step, view, ok)
      consecutiveFails = if (ok) 0 else consecutiveFails + 1
      if (ok) follow(gen, goal, move, view, permit)
      if (consecutiveFails >= 8) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "too many failed steps") }; return }
@@ -303,6 +311,32 @@ class MissionEngine(
 
  /** رقم قاله صاحب الهاتف بنفسه في أمره لا يحتاج مراجعته. */
  private fun saidByOwner(text: String, request: String): Boolean { val n = text.filter(Char::isDigit); return n.length >= 6 && n in request.filter(Char::isDigit) }
+
+ /**
+  * يحفظ الطريق باسم الهدف لا برقمه: الأرقام تتبدل، وبصمة الشاشة قد تجمع صفحتين متشابهتين.
+  * الرجوع والتمرير خطوات بحث لا طريق، فلا تُحفظ.
+  */
+ private fun learn(goal: String, sig: String, step: PlannedStep, view: ScreenState, ok: Boolean) {
+  val a = step.action
+  val saved = when (a) {
+   is AgentAction.OpenApp -> step
+   is AgentAction.Tap -> {
+    val e = Resolver.resolve(a.target, view) ?: return
+    val name = Selector(text = e.label).takeIf { e.label.isNotBlank() && view.elements.count { it.label == e.label } == 1 }
+     ?: Selector(resourceId = e.resourceId).takeIf { !e.resourceId.isNullOrBlank() && e.label.isBlank() && view.elements.count { it.resourceId == e.resourceId } == 1 } ?: return
+    step.copy(action = a.copy(target = name))
+   }
+   else -> return
+  }
+  atlas?.learn(goal, sig, stepJson.encodeToString(PlannedStep.serializer(), saved), ok)
+ }
+
+ /** خطوة محفوظة تُعاد فقط إن كان هدفها باسمه على هذه الشاشة الآن؛ وما حُفظ قديماً برقم أو كان رجوعاً يُهمل. */
+ private fun replayable(step: PlannedStep, view: ScreenState): Boolean = when (val a = step.action) {
+  is AgentAction.OpenApp -> true
+  is AgentAction.Tap -> a.target.id == null && Resolver.present(a.target, view)
+  else -> false
+ }
 
  private fun dead(v: ScreenState): Set<Int> = v.elements.filter { (missed[v.signature to Anchor.key(it)] ?: 0) >= MAX_MISSES }.map { it.id }.toSet()
 
@@ -324,7 +358,7 @@ class MissionEngine(
    seenAt = clock()
    if (act(gen, step, "", now, permit) != true) return
    val sig = atlas?.observe(now)
-   if (sig != null && step.action !is AgentAction.TypeText) atlas?.learn(goal, sig, stepJson.encodeToString(PlannedStep.serializer(), step), true)
+   if (sig != null) learn(goal, sig, step, now, true)
    if (_state.value.counters.actions % 10 == 0) onCheckpoint(_state.value)
   }
  }
@@ -412,6 +446,7 @@ class MissionEngine(
 
  private companion object {
   const val MAX_THEN = 5
+  const val MAX_REPLAYS = 3
   const val MAX_MISSES = 2
   /** أقدم لقطة يُلمس على أساسها دون نظرة جديدة. */
   const val STALE_MS = 700L

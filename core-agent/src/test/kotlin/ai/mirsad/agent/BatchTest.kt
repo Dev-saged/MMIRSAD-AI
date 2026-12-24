@@ -135,6 +135,23 @@ class BatchTest {
   assertEquals("tap Storage", phone.done.last()); assertEquals(2, asked)
  }
 
+ @Test fun rememberedRoutesAreSafeOnLookAlikePages() = runTest(StandardTestDispatcher()) {
+  // صفحات الإعدادات تشترك في المعرّفات كلها، فبصمتها في الأطلس واحدة
+  fun page(vararg names: String) = screen(*names.mapIndexed { i, n -> el(i + 1, n, rid = "android:id/title$i") }.toTypedArray())
+  val root = page("Battery", "Storage"); val battery = page("Usage", "Saver"); val storage = page("Free space", "Apps")
+  assertEquals(AppAtlas.signature(battery), AppAtlas.signature(storage))
+  val atlas = AppAtlas(clock = { currentTime })
+  val goal = "افتح الإعدادات وادخل على Storage"
+  repeat(2) { round ->
+   val phone = Phone(battery) { a, t -> if (a == AgentAction.Back) view = root else if (a is AgentAction.Tap && t!!.label == "Storage") view = storage }
+   val m = MissionEngine(this, phone, phone, LocalDriver(goal, null) { _, u -> if ("Storage" in u.substringAfter("<screen")) "{\"do\":\"tap\",\"id\":2}" else "{\"do\":\"scroll\",\"dir\":\"down\"}" }, clock = { currentTime }, needsNetwork = false, atlas = atlas)
+   m.start("b$round", goal, permit); advanceTimeBy(120_000)
+   assertEquals(m.state.value.log.toString(), MissionPhase.FINISHED, m.state.value.phase)
+   assertEquals(storage, phone.view); assertEquals(1, phone.done.count { it == "tap Storage" })
+  }
+  assertFalse(atlas.snapshot().routes.any { "back" in it.action || "scroll" in it.action || "\"id\"" in it.action })
+ }
+
  @Test fun doesNotRetypeOrInventAfterTheForm() {
   val filled = screen(el(9, "سامي", Role.INPUT, "الاسم"), el(10, "غزة", Role.INPUT), el(12, ""), el(13, "إرسال"), el(14, "حفظ"))
   val c = "اكتب سامي في الاسم واكتب غزة في المدينة"
