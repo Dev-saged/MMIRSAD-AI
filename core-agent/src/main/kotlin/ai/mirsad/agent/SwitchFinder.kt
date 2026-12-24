@@ -23,4 +23,8 @@ object SwitchFinder {
   // صفحة لهذا الشيء وحده وفيها مفتاح واحد
   return switches.singleOrNull()?.takeIf { s.elements.any { e -> names(e, words) } }
  }
+
+ /** بلاطة قابلة للضغط باسمه في لوحة الإعدادات السريعة. */
+ fun tile(s: ScreenState, words: List<String>): UiElement? =
+  s.elements.filter { it.enabled && it.role != Role.TEXT && (it.clickable || it.role == Role.BUTTON || it.role == Role.SWITCH) && names(it, words) }.minByOrNull { it.label.length }
 }

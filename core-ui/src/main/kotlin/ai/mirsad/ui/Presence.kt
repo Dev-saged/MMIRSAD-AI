@@ -134,7 +134,7 @@ fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.d
    contentAlignment = Alignment.Center,
   ) {
    when (state) {
-    OrbState.LISTENING, OrbState.SPEAKING -> VoiceBars(reduce)
+    OrbState.LISTENING, OrbState.SPEAKING -> VoiceBars(reduce, size)
     else -> Icon(icon, null, Modifier.size(size * 0.2f), tint = BrandConfig.Moon)
    }
   }
@@ -142,13 +142,15 @@ fun PresenceOrb(state: OrbState, modifier: Modifier = Modifier, size: Dp = 220.d
 }
 
 @Composable
-private fun VoiceBars(reduce: Boolean) {
+private fun VoiceBars(reduce: Boolean, orb: Dp) {
+ // الأعمدة تتناسب مع الكرة، فلا تُقص في الصغيرة
+ val unit = minOf(5.dp, orb * 0.034f)
  val inf = rememberInfiniteTransition(label = "bars")
  val colors = listOf(BrandConfig.Aqua, BrandConfig.Aqua, BrandConfig.Lilac, BrandConfig.Lilac, BrandConfig.Orchid, BrandConfig.Orchid, BrandConfig.Aqua)
- Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(44.dp)) {
+ Row(horizontalArrangement = Arrangement.spacedBy(unit), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(minOf(44.dp, orb * 0.3f))) {
   colors.forEachIndexed { i, c ->
    val h = inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(520 + i * 70, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bar$i")
-   Box(Modifier.width(5.dp).fillMaxHeight().graphicsLayer { scaleY = if (reduce) 0.6f else h.value }.clip(RoundedCornerShape(3.dp)).background(c))
+   Box(Modifier.width(unit).fillMaxHeight().graphicsLayer { scaleY = if (reduce) 0.6f else h.value }.clip(RoundedCornerShape(3.dp)).background(c))
   }
  }
 }

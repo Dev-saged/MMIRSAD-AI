@@ -24,6 +24,7 @@ fun TalkRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
  val talk by graph.talk.state.collectAsState()
  val hearing by hub.listening.collectAsState()
  val speaking by hub.speaking.collectAsState()
+ val run by graph.templates.run.collectAsState()
  var draft by rememberSaveable { mutableStateOf("") }
  var error by remember { mutableStateOf<String?>(null) }
  var live by remember { mutableStateOf(false) }
@@ -69,7 +70,7 @@ fun TalkRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
 
  TalkScreen(
   TalkUi(
-   lines = talk.lines.mapIndexed { i, l -> TalkBubble("$i-${l.at}-${l.mine}", l.mine, l.text) }, writing = talk.writing, thinking = talk.thinking, live = live, hearing = hearing, speaking = speaking,
+   lines = talk.lines.mapIndexed { i, l -> TalkBubble("$i-${l.at}-${l.mine}", l.mine, l.text) }, writing = talk.writing, thinking = talk.thinking || run.phase == RunPhase.RUNNING, live = live, hearing = hearing, speaking = speaking,
    draft = draft, where = if (cloud.value) t("عبر مزودك السحابي", "Through your cloud provider") else t("على هاتفك · بلا إنترنت", "On your phone · offline"), local = !cloud.value, error = error,
    suggestions = if (ar) listOf("احكيلي نكتة", "اشرحلي شي جديد", "انا زهقان شو اعمل؟", "كم 15% من 240؟") else listOf("Tell me a joke", "Teach me something new", "I'm bored, what should I do?", "What is 15% of 240?"),
   ),
@@ -78,7 +79,7 @@ fun TalkRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
    draft = { draft = it.take(1_000) },
    send = { send(draft) },
    live = { if (live && speaking) hub.stopSpeaking() else mic.launch(Manifest.permission.RECORD_AUDIO) },
-   stop = { live = false; hub.cancel(); hub.stopSpeaking(); graph.desk.stop() },
+   stop = { live = false; hub.cancel(); graph.stopAll("user stop") },
    clear = { hub.stopSpeaking(); graph.desk.stop(); graph.talk.clear() },
    again = { send(it) },
    focused = { graph.desk.prepare(s) },

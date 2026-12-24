@@ -7,6 +7,7 @@ import ai.mirsad.execution.AndroidScreen
 import ai.mirsad.planner.Quick
 import ai.mirsad.tools.AgentAction
 import ai.mirsad.tools.Selector
+import android.accessibilityservice.AccessibilityService
 import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -79,8 +80,10 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
  }
 
  private fun span(s: Int, ar: Boolean): String {
-  val parts = listOf(s / 3600 to (if (ar) "ساعة" else "h"), s % 3600 / 60 to (if (ar) "دقيقة" else "min"), s % 60 to (if (ar) "ثانية" else "sec")).filter { it.first > 0 }
-  return parts.joinToString(if (ar) " و" else " ") { "${it.first} ${it.second}" }
+  val n = listOf(s / 3600, s % 3600 / 60, s % 60)
+  if (!ar) return n.zip(listOf("h", "min", "sec")).filter { it.first > 0 }.joinToString(" ") { "${it.first} ${it.second}" }
+  return n.zip(listOf(Triple("ساعة", "ساعتان", "ساعات"), Triple("دقيقة", "دقيقتان", "دقائق"), Triple("ثانية", "ثانيتان", "ثوانٍ"))).filter { it.first > 0 }
+   .joinToString(" و") { (c, w) -> when (c) { 1 -> w.first; 2 -> w.second; in 3..10 -> "$c ${w.third}"; else -> "$c ${w.first}" } }
  }
 
  private fun battery(ar: Boolean): String {
@@ -100,7 +103,9 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
    Quick.Level.DOWN -> audio.setStreamVolume(s, (audio.getStreamVolume(s) - step).coerceAtLeast(0), AudioManager.FLAG_SHOW_UI)
    Quick.Level.SET -> audio.setStreamVolume(s, Math.round(max * (q.percent ?: 50) / 100f), AudioManager.FLAG_SHOW_UI)
   }
-  val now = audio.getStreamVolume(s) * 100 / max
+  // الهاتف يقرّب النسبة إلى أقرب درجة عنده؛ يُقال ما طُلب
+  val real = audio.getStreamVolume(s) * 100 / max
+  val now = if (q.level == Quick.Level.SET && real > 0) q.percent ?: real else real
   return if (audio.isStreamMute(s) || now == 0) (if (ar) "كتمت الصوت." else "Muted.") else if (ar) "الصوت الآن على $now%." else "Volume is now $now%."
  }
 
@@ -123,7 +128,8 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
    before -> "$name is already ${if (on) "on" else "off"}."
    else -> "$name is ${if (on) "on" else "off"} now."
   }
-  if (state() == on) return done(true)
+  val was = state() ?: return if (ar) "لا يوجد $name في هذا الهاتف." else "This phone has no $name."
+  if (was == on) return done(true)
   if (!start(Intent(panel))) return if (ar) "لم أستطع فتح إعدادات $name." else "I couldn't open the $name settings."
   if (AccessibilityHub.service.value == null) return if (ar) "فتحت لك $name، اضغط المفتاح. فعّل خدمة الوصول لأضغطه عنك." else "I opened $name; tap the switch. Turn on the accessibility service and I'll tap it for you."
   screen.settle(350, 3_500)
@@ -140,6 +146,25 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
    }
    delay(400)
   }
+  if (tile(words, on, state)) return done(false)
+  start(Intent(panel))
   return if (ar) "فتحت $name ولم أجد مفتاحه، اضغطه أنت." else "I opened $name but couldn't find its switch; please tap it."
+ }
+
+ /** المسار الثاني: بلاطة لوحة الإعدادات السريعة، ومعها مفتاح النافذة التي قد تفتحها. */
+ private suspend fun tile(words: List<String>, on: Boolean, state: () -> Boolean?): Boolean {
+  val service = AccessibilityHub.service.value ?: return false
+  if (!service.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return false
+  screen.settle(350, 3_000)
+  suspend fun changed(): Boolean { repeat(12) { delay(250); if (state() == on) return true }; return false }
+  var ok = false
+  for (attempt in 1..3) {
+   val view = screen.observe() ?: continue
+   val target = SwitchFinder.find(view, words)?.takeIf { it.checked != on } ?: SwitchFinder.tile(view, words)
+   if (target != null) { actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view); ok = changed(); if (ok) break }
+   delay(400)
+  }
+  repeat(2) { actions.perform(AgentAction.Back, null, null, null); delay(250) }
+  return ok
  }
 }

@@ -86,6 +86,12 @@ class DeviceCheckActivity : ComponentActivity() {
    watch.cancel()
    log("talk «$said» first=$first total=${System.currentTimeMillis() - started} => ${r.toString().replace('\n', ' ')}")
   }
+  // الطريق الصوتي كاملاً: رد يُكتب ويُنطق جملة جملة
+  val started = System.currentTimeMillis()
+  val r = graph.desk.handle("احكيلي عن فوائد المشي", "voice", s).await()
+  val written = System.currentTimeMillis() - started
+  withTimeoutOrNull(90_000) { graph.voice.speaking.first { !it } }
+  log("aloud written=$written spoken=${System.currentTimeMillis() - started} voiceError=${graph.voice.local.lastError ?: graph.voice.lastError} => ${r.toString().take(200).replace('\n', ' ')}")
  }
 
  private suspend fun brain(graph: ai.mirsad.AppGraph) {

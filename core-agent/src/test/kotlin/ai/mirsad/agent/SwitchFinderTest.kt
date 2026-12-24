@@ -20,6 +20,11 @@ class SwitchFinderTest {
 
  @Test fun acceptsTheOnlySwitchOnItsOwnPage() = assertEquals(2, SwitchFinder.find(screen(el(1, Role.TEXT, "البلوتوث", 0), el(2, Role.SWITCH, "", 300, 800)), SwitchFinder.BLUETOOTH)?.id)
 
+ @Test fun findsTheQuickTile() {
+  assertEquals(2, SwitchFinder.tile(screen(el(1, Role.BUTTON, "الإنترنت", 0), el(2, Role.BUTTON, "البلوتوث، مفعّل", 0, 500)), SwitchFinder.BLUETOOTH)?.id)
+  assertNull(SwitchFinder.tile(screen(el(1, Role.TEXT, "البلوتوث", 0)), SwitchFinder.BLUETOOTH))
+ }
+
  @Test fun refusesToGuess() {
   assertNull(SwitchFinder.find(screen(el(1, Role.TEXT, "الاتصالات", 0), el(2, Role.SWITCH, "", 300, 800)), SwitchFinder.WIFI))
   assertNull(SwitchFinder.find(screen(el(1, Role.TEXT, "Wi-Fi", 0), el(2, Role.SWITCH, "", 500, 800), el(3, Role.SWITCH, "", 900, 800)), SwitchFinder.WIFI))

@@ -94,7 +94,7 @@ fun TalkScreen(st: TalkUi, a: TalkActions) {
   Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
    st.error?.let { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
    if (st.live) Live(st, a)
-   else Composer(st.draft, a.draft, t("احكِ معي أو اطلب شيئاً…", "Talk to me or ask for something…"), busy = busy || st.speaking, onSend = a.send, onStop = a.stop, onMic = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); a.live() }) { if (it) a.focused() }
+   else Composer(st.draft, a.draft, t("احكِ معي أو اطلب…", "Talk to me or ask for something…"), busy = busy || st.speaking, onSend = a.send, onStop = a.stop, onMic = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); a.live() }) { if (it) a.focused() }
   }
  }
  if (asking) AlertDialog(

@@ -69,8 +69,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val chat by graph.talk.state.collectAsState()
  val scope = rememberCoroutineScope()
  val openTalk by rememberUpdatedState(onTalk)
- // الكلام ينتقل إلى شاشة المحادثة لحظة يبدأ الرد
- LaunchedEffect(waiting, chat.thinking, chat.writing != null) { if (waiting && (chat.thinking || chat.writing != null)) { text = ""; openTalk() } }
+ // ينتقل إلى المحادثة لحظة يبدأ الرد فعلاً؛ قبلها قد يتبين أن الكلام أمر أو يفشل، ومكان ذلك هنا
+ LaunchedEffect(waiting, chat.writing != null) { if (waiting && chat.writing != null) { text = ""; openTalk() } }
 
  fun submit(value: String, from: String) {
   if (value.isBlank()) return
@@ -81,6 +81,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    when (r) {
     is Desk.Result.Quickly -> { said = r.words; text = "" }
     is Desk.Result.Failed -> error = r.why
+    is Desk.Result.Talked -> { text = ""; openTalk() }
     else -> Unit
    }
   }

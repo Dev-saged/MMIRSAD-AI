@@ -141,7 +141,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
    TaskDetailScreen(tasks.firstOrNull { it.id == openTask }, steps, onBack = { stack.pop() }) { id ->
     scope.launch { graph.history.delete(id) }; stack.pop()
    }
-  } else HistoryScreen(tasks, s.historyEnabled, loading = loaded == null, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() } }) {
+  } else HistoryScreen(tasks, s.historyEnabled, loading = loaded == null, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() }; graph.talk.clear() }) {
    ai.mirsad.ui.TileGrid(listOf(
     ai.mirsad.ui.Tile(t("الوردية", "Shift"), MirsadIcons.Clock) { stack.push("shift") },
     ai.mirsad.ui.Tile(t("مهمة لساعات", "Hours-long mission"), MirsadIcons.Bolt) { stack.push("mission") },

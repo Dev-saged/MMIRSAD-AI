@@ -67,6 +67,7 @@ adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/quick
 grep -q "الناتج 36" "$out/quick.txt" || { echo "::error::Quick commands did not run (API $api)"; exit 1; }
 grep "طفي الواي فاي" "$out/quick.txt" | grep -q "wifi=false" || { echo "::error::Wi-Fi was not turned off (API $api)"; exit 1; }
 grep "شغل الواي فاي" "$out/quick.txt" | grep -q "wifi=true" || { echo "::error::Wi-Fi was not turned on (API $api)"; exit 1; }
+if [ "$api" -ge 34 ]; then grep "طفي البلوتوث" "$out/quick.txt" | grep -q "bt=false" || echo "::warning::Bluetooth was not turned off (API $api)"; fi
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
 # لوحة المفاتيح لا تغطي مكان الكتابة
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -114,7 +115,8 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
  adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check talk >/dev/null 2>&1
  wait_check talk 120
- adb logcat -d -s MIRSAD_CHECK:I | grep "talk" | tee "$out/talk.txt"
+ adb logcat -d -s MIRSAD_CHECK:I | grep -E "talk|aloud" | tee "$out/talk.txt"
+ grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -q "ساجد" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
  adb logcat -d -b crash > "$out/brain-crash.txt"

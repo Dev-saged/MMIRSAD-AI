@@ -196,7 +196,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
    state.suggestions.take(4).forEach { s -> GlassChip(s) { actions.onCommand(s) } }
   }
 
-  Composer(state.command, actions.onCommand, t("اطلب شيئاً أو احكِ معي…", "Ask for something or chat…"), busy = state.busy, onSend = send, onStop = actions.onStop, enabled = !state.listening) { if (it && !typing) actions.onTyping(); typing = it }
+  Composer(state.command, actions.onCommand, t("اطلب أو احكِ معي…", "Ask for something or chat…"), busy = state.busy, onSend = send, onStop = actions.onStop, enabled = !state.listening) { if (it && !typing) actions.onTyping(); typing = it }
  }
  }
  if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
