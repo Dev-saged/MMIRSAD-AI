@@ -67,7 +67,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val wifi = getSystemService(android.net.wifi.WifiManager::class.java)
   val audio = getSystemService(android.media.AudioManager::class.java)
   val blue = getSystemService(android.bluetooth.BluetoothManager::class.java)
-  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث", "خلي السطوع على 60", "وطي السطوع", "شغل وضع الطيران", "طفي وضع الطيران", "شو بتعرف عني؟", "تذكر اني بحب الشاي", "شو بتعرف عني؟", "انسى اني بحب الشاي", "شو بتعرف عني؟")) {
+  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث", "خلي السطوع على 60", "وطي السطوع", "شغل وضع الطيران", "طفي وضع الطيران", "شو بتعرف عني؟", "تذكر اني بحب الشاي", "شو بتعرف عني؟", "انسى اني بحب الشاي", "شو بتعرف عني؟", "خلي الصوت على 40", "لا، قصدي 60")) {
    val r = graph.desk.handle(said, "text", graph.settings.settings.first().copy(arabic = true)).await()
    log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} light=${graph.quick.brightnessLevel()} air=${android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0)} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
    if ("بلوتوث" in said || "الطيران" in said || "السطوع" in said) log("seen " + graph.quick.seen)
@@ -120,6 +120,26 @@ class DeviceCheckActivity : ComponentActivity() {
     delay(100)
    }
   }
-  log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure}")
+  log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure} pace=${graph.templates.pace}")
+  // التصحيح بالكلام بعد مهمة: يعاد الأمر بهدفه الجديد
+  graph.settings.update { it.copy(dryRunFirst = false) }
+  for (said in listOf("افتح الإعدادات وادخل على Storage", "لا، قصدي Display")) {
+   val r = withTimeoutOrNull(240_000) { graph.desk.handle(said, "text", graph.settings.settings.first()).await() }
+   val top = ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state?.elements?.map { it.label }?.filter { it.isNotBlank() }?.take(12)
+   log("fix «$said» => $r pace=${graph.templates.pace} top=$top")
+  }
+  form(graph)
+ }
+
+ /** نموذج من حقلين على ميدان الاختبار: كم قراراً يحتاج النموذج المحلي لملئه؟ */
+ private suspend fun form(graph: ai.mirsad.AppGraph) {
+  startActivity(android.content.Intent(this, TestArenaActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); delay(3_000)
+  val command = "اكتب سامي في الاسم واكتب غزة في المدينة"
+  val screen = ai.mirsad.execution.AndroidScreen(this); val actions = ai.mirsad.execution.AndroidActions(this)
+  val m = ai.mirsad.agent.MissionEngine(graph.scope, screen, actions, LocalDriver(command, "ميدان الاختبار") { sys, user -> ai.mirsad.localComplete(graph, sys, user).also { log("form raw=${it?.replace('\n', ' ')}") } }, needsNetwork = false, brainTimeoutMs = 180_000)
+  m.start("form", command, ai.mirsad.agent.MissionPermit(apps = setOf(packageName), maxMinutes = 4, maxDecisions = 8, request = command))
+  val end = withTimeoutOrNull(240_000) { m.state.first { it.phase != ai.mirsad.agent.MissionPhase.IDLE && !it.active } } ?: m.state.value
+  val fields = screen.observe()?.elements?.filter { it.editable }?.joinToString(" | ") { "${it.desc}=${it.text}" }
+  log("form ${end.phase} decisions=${end.counters.decisions} actions=${end.counters.actions} ms=${System.currentTimeMillis() - end.startedAt} fields=$fields log=${end.log}")
  }
 }

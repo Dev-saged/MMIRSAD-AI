@@ -35,8 +35,10 @@ sealed interface GateDecision {
  */
 object SecurityGate {
  private val blockedPackages = setOf("com.android.packageinstaller", "com.google.android.packageinstaller", "com.android.vending.billing")
- private val sensitiveFieldWords = listOf("password", "passcode", "pin", "otp", "cvv", "كلمه السر", "كلمه المرور", "رمز التحقق", "الرمز السري", "رقم البطاقه")
- private val composerHints = listOf("message", "رساله", "اكتب رساله", "type a message", "reply", "رد", "comment", "تعليق", "tweet", "post", "منشور")
+ /** «password» تُطابق ولو التصقت بغيرها؛ أما القصيرة فكلمة كاملة، فـ«pin» ليست في «Shipping». */
+ private val sensitiveAnywhere = listOf("password", "passcode", "passwd")
+ private val sensitiveFieldWords = Words.phrases("pin", "otp", "cvv", "cvc", "pwd", "باسورد", "كلمه السر", "كلمه المرور", "رمز التحقق", "رمز السري", "رقم السري", "رقم البطاقه", "one time code", "verification code")
+ private val composerHints = Words.phrases("message", "رساله", "رسالتك", "reply", "رد", "ردك", "comment", "تعليق", "تعليقك", "tweet", "post", "منشور", "منشورك")
 
  fun evaluate(step: PlannedStep, ctx: GateContext): GateDecision {
   val a = step.action
@@ -53,14 +55,14 @@ object SecurityGate {
   if (target != null) {
    if (target.password) return GateDecision.Deny("password field")
    val hay = TextSafety.normalizeArabic(listOf(target.text, target.desc, target.hint, target.resourceId.orEmpty()).joinToString(" "))
-   if (a is AgentAction.TypeText && sensitiveFieldWords.any { hay.contains(TextSafety.normalizeArabic(it)) }) return GateDecision.Deny("sensitive field")
+   if (a is AgentAction.TypeText && (sensitiveAnywhere.any { hay.contains(it) } || Words.has(Words.of(listOf(target.text, target.desc, target.hint, target.resourceId?.substringAfter('/').orEmpty()).joinToString(" ")), sensitiveFieldWords))) return GateDecision.Deny("sensitive field")
   }
   var risk = maxOf(step.risk, spec.baseRisk)
   val label = target?.label ?: when (a) { is AgentAction.Tap -> a.target.text; is AgentAction.LongPress -> a.target.text; is AgentAction.DoubleTap -> a.target.text; else -> null }
   if (label != null && (a is AgentAction.Tap || a is AgentAction.LongPress || a is AgentAction.DoubleTap) && RulePlanner.isSensitive(label)) risk = Risk.HIGH
   if (a is AgentAction.TypeText) {
-   val hay = TextSafety.normalizeArabic(listOfNotNull(target?.hint, target?.desc, target?.resourceId).joinToString(" "))
-   if (a.submit && composerHints.any { hay.contains(TextSafety.normalizeArabic(it)) }) risk = Risk.HIGH
+   val hint = Words.of(listOfNotNull(target?.hint, target?.desc, target?.resourceId?.substringAfter('/')).joinToString(" "))
+   if (a.submit && !Words.isSearchField(target) && Words.has(hint, composerHints)) risk = Risk.HIGH
    if (ctx.source != PlanSource.RULES && ctx.source != PlanSource.SKILL && !TextSafety.normalizeArabic(ctx.userCommand).contains(TextSafety.normalizeArabic(a.text))) risk = Risk.HIGH
   }
   return when {

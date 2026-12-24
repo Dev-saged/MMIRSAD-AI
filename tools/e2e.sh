@@ -75,6 +75,7 @@ grep "طفي وضع الطيران" "$out/quick.txt" | grep -q "air=0" || { echo
 grep "السطوع على 60" "$out/quick.txt" | grep -qE "light=(5[2-9]|6[0-8]) " || { echo "::error::Brightness was not set to 60 (API $api)"; exit 1; }
 grep "وطي السطوع" "$out/quick.txt" | grep -qE "light=(3[0-9]|4[0-9]) " || { echo "::error::Brightness did not go down (API $api)"; exit 1; }
 [ "$(grep "شو بتعرف عني" "$out/quick.txt" | grep -c "تحب الشاي")" = 1 ] || { echo "::error::Memory was not kept and forgotten (API $api)"; exit 1; }
+grep "لا، قصدي 60" "$out/quick.txt" | grep -q "على 60%" || { echo "::error::A spoken correction was not understood (API $api)"; exit 1; }
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
 # لوحة المفاتيح لا تغطي مكان الكتابة
@@ -129,6 +130,8 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
  adb logcat -d -b crash > "$out/brain-crash.txt"
  adb shell svc wifi enable; adb shell svc data enable
+ grep "form FINISHED" "$out/brain.txt" | grep "سامي" | grep -q "غزة" || { echo "::error::The form was not filled (API $api)"; exit 1; }
+ grep "fix «لا، قصدي Display»" "$out/brain.txt" | grep -qE "Started|Display" || { echo "::error::The mission correction failed (API $api)"; exit 1; }
  grep -q "run=DONE" "$out/brain.txt" && grep -q "online=false" "$out/brain.txt" && grep -q "SubSettings" "$out/brain.txt" || { echo "::error::The offline mission did not finish (API $api)"; exit 1; }
 fi
 ls "$out/shots" | tee "$out/shots.txt"
