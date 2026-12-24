@@ -38,7 +38,13 @@ class AppGraph(val app: Application) {
  val templates by lazy { TemplateController(app, this) }
  val atlas by lazy { AtlasHub(app, scope) { this } }
  val shifts by lazy { ShiftController(app, this) }
+ val quick by lazy { QuickActions(app, this) }
+ val talk by lazy { TalkHub(app, this) }
+ val desk by lazy { Desk(this) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
+
+ /** زر الإيقاف وكلمة «توقف» يوقفان كل شيء: الكلام والرد والمهمة والقالب. */
+ fun stopAll(reason: String) { desk.stop(); voice.stopSpeaking(); agent.stop(reason); if (templates.active) templates.stop() }
 
  fun applyRetention() = scope.launch {
   runCatching { history.applyRetention(settings.settings.first().retentionDays) }
@@ -48,7 +54,10 @@ class AppGraph(val app: Application) {
 class MirsadApp : Application() {
  override fun onTrimMemory(level: Int) {
   super.onTrimMemory(level)
-  if (level >= TRIM_MEMORY_RUNNING_LOW) { graph.engine.onMemoryPressure(); graph.vision.release() }
+  // UI_HIDDEN ليس ضغط ذاكرة: مرصاد يغيب عن الشاشة كلما فتح تطبيقاً لينفذ مهمة، والنموذج يلزمه في الخطوة التالية
+  if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) return
+  if (!graph.templates.active) graph.engine.onMemoryPressure()
+  graph.voice.local.release(); graph.vision.release()
  }
 
  lateinit var graph: AppGraph

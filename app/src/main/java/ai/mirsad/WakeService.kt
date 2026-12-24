@@ -81,11 +81,10 @@ class WakeService : Service() {
    if (!s.wakeEnabled) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
    val heard = capture() ?: continue
    if (heard.isBlank()) continue
-   val busy = graph.agent.state.value.phase in BUSY
-   if (busy && StopWords.matches(heard, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; hub.say(if (s.arabic) "أوقفت المهمة." else "Task stopped.", s); continue }
+   if (busy() && StopWords.matches(heard, s.assistantName)) { withContext(Dispatchers.Main) { graph.stopAll("voice stop") }; hub.say(if (s.arabic) "أوقفت المهمة." else "Task stopped.", s); continue }
    WakeStatus.heard.value = heard.trim().take(80)
    val rest = WakeMatcher.match(heard, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned) ?: continue
-   if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.agent.stop("voice stop") }; continue }
+   if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.stopAll("voice stop") }; continue }
    WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
     hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); hub.quiet()
@@ -93,18 +92,25 @@ class WakeService : Service() {
    }.trim()
    WakeStatus.state.value = WakeStatus.Kind.LISTENING
    if (command.isBlank()) { hub.say(if (s.arabic) "لم أسمع شيئاً، نادني متى شئت." else "I didn't catch that. Call me anytime.", s); continue }
-   if (rest.isNotBlank()) hub.say(if (s.arabic) "حاضر." else "On it.", s)
-   handle(command, s)
+   var again = handle(command, s)
+   // بعد الرد يبقى سامعاً قليلاً، فيكمل صاحبه الحديث دون أن يناديه من جديد
+   var turns = 0
+   while (again && turns++ < MAX_TURNS) {
+    hub.speaking.first { !it }; delay(300)
+    val more = capture(6_000).orEmpty().trim()
+    if (more.isBlank() || StopWords.matches(more, s.assistantName)) break
+    again = handle(WakeMatcher.match(more, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned)?.ifBlank { more } ?: more, s)
+   }
   }
  }
 
  /** مقطع كلام واحد مُفرَّغ، ويُلغى فوراً إذا بدأ التطبيق الاستماع بنفسه أو تكلم مرصاد. */
- private suspend fun capture(): String? {
+ private suspend fun capture(waitMs: Long = 20_000): String? {
   val hub = graph.voice
   val s = graph.settings.settings.first()
   var result: String? = null
   val job = scope.launch {
-   val samples = AudioCapture().utterance(maxMs = 8_000, waitMs = 20_000, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) ?: return@launch
+   val samples = AudioCapture().utterance(maxMs = 8_000, waitMs = waitMs, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) ?: return@launch
    result = hub.whisper.transcribe(samples, s.speechLocale)
   }
   val guard = scope.launch { merge(hub.listening, hub.speaking).first { it }; job.cancel() }
@@ -112,24 +118,17 @@ class WakeService : Service() {
   return result
  }
 
- private suspend fun handle(command: String, s: ai.mirsad.memory.AppSettings) = withContext(Dispatchers.Main) {
-  // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
-  graph.shifts.talk(command, s.arabic)?.let { reply -> graph.voice.say(reply, s); return@withContext }
-  val agent = graph.agent
-  agent.preview(command, "voice") { p ->
-   when {
-    p == null && (agent.planNote.value == PlanningService.STAGED || agent.planNote.value == PlanningService.LOCAL_STEPS) -> { val note = agent.planNote.value.orEmpty(); scope.launch {
-     val failed = graph.templates.take(command, note, !s.dryRunFirst)
-     if (failed != null) graph.voice.say(failed, s)
-     else if (graph.templates.run.value.phase == RunPhase.READY) planReady(s.arabic)
-     else graph.templates.outcome()?.let { graph.voice.say(it, s) }
-    } }
-    p == null -> graph.voice.say(if (s.arabic) "لم أفهم الأمر." else "I didn't understand.", s)
-    !s.dryRunFirst && p.steps.none { it.risk == Risk.HIGH } -> agent.run(true)
-    else -> planReady(s.arabic)
-   }
-  }
+ /** يسلّم الكلام للمدخل الموحد؛ true إن كان الرد كلاماً انتهى فقد يكمل صاحبه بلا نداء. المهمة الطويلة لا تُنتظر كي يبقى سامعاً لكلمة «توقف». */
+ private suspend fun handle(command: String, s: ai.mirsad.memory.AppSettings): Boolean {
+  val answer = graph.desk.handle(command, "voice", s)
+  while (!answer.isCompleted && !busy()) delay(100)
+  if (!answer.isCompleted) return false
+  val r = try { answer.await() } catch (e: kotlinx.coroutines.CancellationException) { return false }
+  if (r == Desk.Result.Review) planReady(s.arabic)
+  return r is Desk.Result.Talked || r is Desk.Result.Quickly
  }
+
+ private fun busy() = graph.agent.state.value.phase in BUSY || graph.templates.active
 
  private fun planReady(ar: Boolean) {
   val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -169,6 +168,8 @@ class WakeService : Service() {
  companion object {
   private val BUSY = setOf(AgentPhase.PLANNING, AgentPhase.WAITING_PERMISSION, AgentPhase.OBSERVING, AgentPhase.VALIDATING, AgentPhase.EXECUTING, AgentPhase.VERIFYING, AgentPhase.RECOVERING)
   private const val ID = 4207
+  /** أقصى جمل متتابعة بلا نداء، كي لا يحادث التلفاز. */
+  private const val MAX_TURNS = 8
   private const val CHANNEL = "mirsad.wake"
   private const val ACTION_STOP = "ai.mirsad.wake.STOP"
   private val _running = MutableStateFlow(false)

@@ -25,9 +25,9 @@
 
 <div align="center">
 
-| الرئيسية | الإعدادات | الصوت | النماذج | الوردية |
-|:-:|:-:|:-:|:-:|:-:|
-| <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-home-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-settings-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-voice-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-models-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-shift-100.png" width="150"> |
+| الرئيسية | المحادثة | الإعدادات | الصوت | النماذج | الوردية |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-home-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-talk-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-settings-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-voice-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-models-100.png" width="150"> | <img src="https://github.com/Dev-saged/MMIRSAD-AI/releases/latest/download/shot-shift-100.png" width="150"> |
 
 <sub>تُلتقط هذه الصور آلياً من المحاكي مع كل إصدار، فهي دائماً من آخر نسخة.</sub>
 
@@ -78,7 +78,7 @@
 <td valign="top">
 <img src="docs/media/icons/chip.svg" width="44"><br>
 <b>محلي أولاً</b><br>
-<sub>Whisper للسماع، وGemma للتفكير، وقراءة الشاشة، وصوت «كريم» العربي. كلها على الهاتف بلا إنترنت بعد التنزيل.</sub>
+<sub>Whisper للسماع، وGemma للتفكير، وقراءة الشاشة، والمحادثة، وخمسة أصوات عربية. كلها على الهاتف بلا إنترنت بعد التنزيل.</sub>
 </td>
 <td valign="top">
 <img src="docs/media/icons/download.svg" width="44"><br>

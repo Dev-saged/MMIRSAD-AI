@@ -1,9 +1,9 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-23, 1.17.0)
-- Sajed tried 1.16.1 on his phone: no sound, offline command failed, keyboard covered the field. All three had real root causes (see Solved bugs in repo-map) and are fixed in 1.17.0.
-- Proven on the emulator (API 29/34): Kareem plays, Whisper understands him, the field stays above the keyboard, Gemma 4 E2B finishes a real mission with the network off (API 34, about 25 s after load; 3.5 to 10 s per decision on a CI machine).
-- Not verified on a real phone: all of 1.17.0. His phone reported 2181 MiB free of 7200; first Gemma load writes a cache of about 750 MB.
+## State (2026-12-24, 1.18.0)
+- Sajed asked to build the three suggestions from 1.17: offline conversation, instant commands for volume and Wi-Fi, a nicer Arabic voice. All done, plus stability fixes (see Solved bugs in repo-map).
+- Proven on the emulator (API 29/34): see ACCEPTANCE. Not verified on a real phone: everything since 1.17.0, the hands-free loop with a real microphone, the torch, and Bluetooth on Samsung.
+- He has not reported yet how 1.17.0 behaves on his phone.
 - Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin` (mirrors only in `~/.gradle/init.d`). Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
 
 ## Added in 1.13–1.14
@@ -42,5 +42,5 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Sajed installs 1.17.0, plays Kareem, speaks to him, and runs the trash command offline. If anything fails, ask for the reason line shown on screen and the diagnostics screen.
-- Suggested, not started: free offline conversation with Gemma, direct quick toggles (volume, Wi-Fi) as rules, a better Arabic voice than Kareem, removing the unused espeak files from the Kareem download.
+- Sajed installs 1.18.0, downloads the natural voices (138 MB), talks hands-free, and tries Wi-Fi/Bluetooth/torch. If anything fails, ask for the reason line and the diagnostics screen.
+- Suggested, not started: brightness and airplane mode commands (need special permissions), let the conversation remember facts by itself, remove the unused espeak files from the Kareem download, motion for the 7 flat screens from `ui_audit.py`.

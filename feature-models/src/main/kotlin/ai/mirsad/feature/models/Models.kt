@@ -33,6 +33,7 @@ fun recommendedFor(totalMb: Long): Set<String> = buildSet {
 @Composable
 private fun arabicTitle(id: String, fallback: String) = when (id) {
  "piper-ar-kareem" -> t("صوت عربي محلي · كريم", "Local Arabic voice · Kareem")
+ "supertonic-3" -> t("أصوات طبيعية · سليم وفارس وليان وهالة", "Natural voices · Salim, Faris, Layan, Hala")
  "gemma-4-e2b" -> t("العقل المحلي · Gemma 4", "Local brain · Gemma 4")
  "gemma-4-e4b" -> t("العقل المحلي الأقوى · Gemma 4 E4B", "Strongest local brain · Gemma 4 E4B")
  "qwen2.5-1.5b-q8" -> t("مخطِّط سريع · Qwen 2.5", "Fast planner · Qwen 2.5")
@@ -46,7 +47,8 @@ private fun arabicTitle(id: String, fallback: String) = when (id) {
 @Composable
 private fun arabicNote(id: String, note: String) = when (id) {
  "piper-ar-kareem" -> t("يتكلم به مرصاد بلا إنترنت", "Mirsad speaks with it offline")
- "gemma-4-e2b" -> t("الأوامر البسيطة بلا إنترنت · هاتف 6GB فأكثر", "Simple commands offline · 6GB+ phone")
+ "supertonic-3" -> t("أوضح وأقرب للبشر، بلا إنترنت", "Clearer and more human, offline")
+ "gemma-4-e2b" -> t("يحادثك وينفّذ بلا إنترنت · هاتف 6GB فأكثر", "Talks and acts offline · 6GB+ phone")
  "gemma-4-e4b" -> t("أذكى وأبطأ · هاتف 12GB", "Smarter and slower · 12GB phone")
  "qwen2.5-1.5b-q8" -> t("سريع للأوامر اليومية · هاتف 6GB", "Fast for daily commands · 6GB phone")
  "deepseek-r1-qwen-1.5b-q8" -> t("أدق وأبطأ من Qwen", "More careful and slower than Qwen")
@@ -128,8 +130,8 @@ fun ModelsScreen(
  val recommended = remember(memory.totalMb) { recommendedFor(memory.totalMb) }
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
   item { ScreenHeader(t("النماذج المحلية", "Local models"),
-   t("تعمل دون إنترنت بعد التنزيل: السماع يحوّل صوتك إلى أمر ويكفيك نموذج واحد، و«كريم» صوت مرصاد بلا إنترنت، وقارئ الشاشة للتطبيقات التي تخفي عناصرها، والعقل المحلي للأوامر البسيطة. المهام الطويلة تحتاج مزوداً سحابياً من تبويب «العقل».\n\n«حدّث نماذجي» يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.",
-    "They work offline once downloaded: listening turns your voice into a command and one model is enough, “Kareem” is Mirsad's offline voice, the screen reader is for apps that hide their elements, and the local brain handles simple commands. Long tasks need a cloud provider from the Brain tab.\n\n“Update my models” checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."), onBack) }
+   t("تعمل دون إنترنت بعد التنزيل: السماع يحوّل صوتك إلى أمر ويكفيك نموذج واحد، والأصوات هي ما يتكلم به مرصاد بلا إنترنت، وقارئ الشاشة للتطبيقات التي تخفي عناصرها، والعقل المحلي يحادثك وينفذ الأوامر البسيطة. المهام الطويلة تحتاج مزوداً سحابياً من تبويب «العقل».\n\n«حدّث نماذجي» يتحقق من سلامة كل نموذج، يعيد تنزيل التالف، يكمل الناقص من حيث توقف، ويحذف المخلفات.",
+    "They work offline once downloaded: listening turns your voice into a command and one model is enough, the voices are how Mirsad speaks offline, the screen reader is for apps that hide their elements, and the local brain chats and handles simple commands. Long tasks need a cloud provider from the Brain tab.\n\n“Update my models” checks every model, re-downloads damaged ones, resumes unfinished ones where they stopped, and removes leftovers."), onBack) }
   item {
    // صيانة بلمسة: يتحقق من كل نموذج، يصلح التالف، يكمل الناقص، وينظف المخلفات
    Column(Modifier.fillMaxWidth().glass(strong = true).padding(18.dp).smoothSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

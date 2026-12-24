@@ -62,6 +62,7 @@ data class ShiftLimits(val typing: Boolean, val send: Boolean, val maxSends: Int
 class TemplateController(private val app: android.app.Application, private val graph: AppGraph) {
  private val _run = MutableStateFlow(TemplateRun())
  val run: StateFlow<TemplateRun> = _run
+ val active get() = _run.value.phase == RunPhase.RUNNING || _run.value.phase == RunPhase.SUMMARIZING
  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
  private val codec = ListSerializer(TaskTemplate.serializer())
  private val key = stringPreferencesKey("list")

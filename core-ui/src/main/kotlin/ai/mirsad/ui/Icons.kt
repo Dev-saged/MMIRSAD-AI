@@ -58,5 +58,6 @@ object MirsadIcons {
  val Moon: ImageVector by lazy { icon("Moon", false, "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z") }
  val Hand: ImageVector by lazy { icon("Hand", false, "M8 13V6a1.5 1.5 0 0 1 3 0v5", "M11 11V4.5a1.5 1.5 0 0 1 3 0V11", "M14 11V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-2.5 0-4-1.2-5.5-3.5L4 14a1.5 1.5 0 0 1 2.5-1.5L8 14") }
  val Refresh: ImageVector by lazy { icon("Refresh", false, "M20 12a8 8 0 1 1-2.4-5.7", "M20 4v4h-4") }
+ val Talk: ImageVector by lazy { icon("Talk", false, "M6 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6l-4 4v-4H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M8.5 9h7", "M8.5 12h4") }
  val Layers: ImageVector by lazy { icon("Layers", false, "M12 4l8 4-8 4-8-4z", "M4 12l8 4 8-4", "M4 16l8 4 8-4") }
 }

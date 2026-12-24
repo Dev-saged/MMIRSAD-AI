@@ -27,7 +27,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -133,6 +135,12 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
   }
  }
 
+ /** جملة واحدة مسموعة؛ null عند الفشل و"" عند الصمت. */
+ suspend fun hear(s: AppSettings): String? = kotlinx.coroutines.suspendCancellableCoroutine { c ->
+  c.invokeOnCancellation { cancel() }
+  listen(s) { if (c.isActive) c.resumeWith(Result.success(it)) }
+ }
+
  /** يحجز الميكروفون لمهمة واحدة فيتنحى عنه الاستماع لكلمة التنبيه. */
  suspend fun <T> exclusive(block: suspend () -> T): T { cancel(); _listening.value = true; return try { block() } finally { _listening.value = false } }
 
@@ -160,14 +168,23 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
   withContext(Dispatchers.Main) { failed() }
  }
 
- /** الصوت السحابي إن كان متاحاً، وإلا «كريم»؛ وإن انقطع السحابي في المنتصف أكمل كريم الباقي. */
+ /** الصوت السحابي إن كان مختاراً ومتاحاً، وإلا الصوت المحلي؛ وإن انقطع السحابي في المنتصف أكمل المحلي الباقي. */
  private suspend fun speak(text: String, s: AppSettings): Boolean {
   val ready = local.installed()
   val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }
   var rest = text
   if (cloud != null) { attempt { player.play(cloud) }; rest = cloud.lost() ?: return true }
-  val kareem = attempt { local.speech(rest, s.ttsRate) } ?: return cloud != null
-  return (attempt { player.play(kareem) } ?: 0L) > 0 || cloud != null
+  val near = attempt { local.speech(rest, s.ttsRate, s.neuralVoice) } ?: return cloud != null
+  return (attempt { player.play(near) } ?: 0L) > 0 || cloud != null
+ }
+
+ /**
+  * ينطق رداً ما زال يُكتب: الصوت المحلي يبدأ مع أول جملة، والسحابي ينتظر النص كاملاً لأن كل جملة طلب شبكة.
+  */
+ fun sayAsWritten(sentences: Flow<String>, s: AppSettings) = begin {
+  val cloudVoice = online() && attempt { neural.available(s) } == true && LocalVoice.byId(s.neuralVoice) == null
+  if (cloudVoice || !local.installed()) { val all = sentences.toList().joinToString(" "); if (all.isNotBlank()) speak(all, s) }
+  else attempt { local.speech(sentences, s.ttsRate, s.neuralVoice) }?.let { attempt { player.play(it) } }
  }
 
  private suspend fun <T> attempt(block: suspend () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { lastError = e.javaClass.simpleName + ": " + e.message.orEmpty().take(140); null }
@@ -183,9 +200,10 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
    var result = Trial.PLAYED
    try {
     val text = sample(s.arabic); val net = online()
-    val speech = if (voice == LocalVoice.ID) attempt { local.speech(text, s.ttsRate) } else attempt { neural.speech(text, s.copy(neuralVoice = voice, voiceTone = tone), net) }
+    val near = LocalVoice.byId(voice) != null
+    val speech = if (near) attempt { local.speech(text, s.ttsRate, voice) } else attempt { neural.speech(text, s.copy(neuralVoice = voice, voiceTone = tone), net) }
     result = when {
-     speech == null -> if (voice != LocalVoice.ID && !net) Trial.NEEDS_NET else Trial.FAILED
+     speech == null -> if (!near && !net) Trial.NEEDS_NET else Trial.FAILED
      player.muted() -> Trial.MUTED
      (attempt { player.play(speech) } ?: 0L) > 0 -> Trial.PLAYED
      else -> Trial.FAILED

@@ -10,6 +10,10 @@ import ai.mirsad.feature.home.HomeActions
 import ai.mirsad.feature.home.HomeScreen
 import ai.mirsad.feature.home.HomeUiState
 import ai.mirsad.feature.home.StatusRow
+import ai.mirsad.feature.home.TalkActions
+import ai.mirsad.feature.home.TalkBubble
+import ai.mirsad.feature.home.TalkScreen
+import ai.mirsad.feature.home.TalkUi
 import ai.mirsad.feature.mission.ReadyItem
 import ai.mirsad.feature.mission.ShiftActions
 import ai.mirsad.feature.mission.ShiftScreen
@@ -62,11 +66,16 @@ class ShotsActivity : ComponentActivity() {
     MirsadTheme(arabic = true) {
      AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
-       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.17.0", voiceLine = "كريم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
+       "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.18.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
         brainLine = "Gemini يعمل", updateLine = "أنت على آخر إصدار")
        "voice" -> VoiceScreen(
-        VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", kareemReady = true),
+        VoiceUiState(s, listOf(EngineRow("whisper", "Whisper", "على الجهاز", true, true)), "whisper", true, 0f, false, null, true, true, wakeStatus = "يسمعك", wakeHeard = "مرصاد افتح يوتيوب", offline = ai.mirsad.LocalVoice.voices.map { ai.mirsad.feature.voice.OfflineRow(it.id, it.male, it.ar, it.traitAr, true) }, speaker = "natural-salim"),
         VoiceActions({}, {}, {}, {}, {}, {}, {}))
+       "talk" -> TalkScreen(
+        TalkUi(listOf(TalkBubble("1", true, "انا تعبان شوي من الشغل"), TalkBubble("2", false, "سلامتك. خذلك نص ساعة راحة واشرب إشي بارد، وبعدها بترجع أنشط."), TalkBubble("3", true, "كم 15% من 240؟"), TalkBubble("4", false, "الناتج 36."), TalkBubble("5", true, "طيب ذكرني بعد ربع ساعة أشرب مي"), TalkBubble("6", false, "بدأ المؤقت: 15 دقيقة.")),
+         null, true, false, false, false, "", "على هاتفك · بلا إنترنت", true, null, emptyList()), TalkActions({}, {}, {}, {}, {}, {}, {}))
+       "live" -> TalkScreen(
+        TalkUi(listOf(TalkBubble("1", true, "ليش السما زرقا؟")), "لأن ضوء الشمس يتشتت في الهواء، والأزرق أكثر لون يتشتت فيوصل لعينك من كل جهة.", false, true, false, true, "", "على هاتفك · بلا إنترنت", true, null, emptyList()), TalkActions({}, {}, {}, {}, {}, {}, {}))
        "models" -> ModelsScreen(
         ModelCatalog.models.take(6).mapIndexed { i, m -> ModelStatus(m, when (i) { 0 -> ModelState.READY; 1 -> ModelState.DOWNLOADING; 2 -> ModelState.QUEUED; else -> ModelState.NOT_DOWNLOADED }, if (i in 1..2) m.size / 3 else 0, null) },
         ModelCatalog.models.firstOrNull()?.id, EngineStatus(), DeviceMemory(8192, 3500, false), false, null,

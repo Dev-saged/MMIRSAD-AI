@@ -70,6 +70,8 @@ data class HomeUiState(
  val updateLine: String? = null,
  val wakeText: String? = null,
  val wakeLive: Boolean = false,
+ /** ما حدث للتو من أمر فوري، يُقرأ بنظرة تحت الكرة. */
+ val said: String? = null,
 )
 
 data class HomeActions(
@@ -85,6 +87,8 @@ data class HomeActions(
  val onResume: () -> Unit = {},
  val onSaveSkill: () -> Unit = {},
  val missionLive: String? = null,
+ val onTalk: () -> Unit = {},
+ val onTyping: () -> Unit = {},
 )
 
 /**
@@ -120,11 +124,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
     else -> (state.rows.firstOrNull { it.tone == Tone.WARN }?.let { it.title + " · " + it.value } ?: t("جاهز", "Ready")) to (if (state.rows.any { it.tone == Tone.WARN }) MaterialTheme.colorScheme.error else BrandConfig.Aqua)
    }
    LivePill(line, live = state.updateLine != null || state.wakeLive || actions.missionLive != null, color = color, modifier = Modifier.weight(1f, fill = false).heightIn(min = 44.dp)) { sheet = true }
+   IconButton(onClick = actions.onTalk, modifier = Modifier.padding(start = 8.dp).size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Talk, t("المحادثة", "Conversation"), Modifier.size(22.dp)) }
   }
 
   Column(Modifier.fillMaxWidth().padding(vertical = if (compact) 10.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp)) {
    PresenceOrb(orb, size = orbSize, label = state.status) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onMic() }
-   Swap(when { state.listening -> t("أنا أسمعك", "I'm listening"); state.busy -> state.status; else -> t("اضغط وتكلم", "Tap and talk") }) { line ->
+   Swap(when { state.listening -> t("أنا أسمعك", "I'm listening"); state.busy -> state.status; state.said != null -> state.said.orEmpty(); else -> t("اضغط وتكلم", "Tap and talk") }) { line ->
     Text(line, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
    }
    if (state.progress.isNotBlank()) Text(ltr(state.progress), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,17 +196,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
    state.suggestions.take(4).forEach { s -> GlassChip(s) { actions.onCommand(s) } }
   }
 
-  Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-   BasicTextField(state.command, actions.onCommand, Modifier.weight(1f).onFocusChanged { typing = it.isFocused }.padding(vertical = 12.dp), enabled = !state.listening, maxLines = 4, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
-    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(BrandConfig.Aqua),
-    decorationBox = { inner -> Box { if (state.command.isEmpty()) Text(t("اكتب أمرك…", "Type a command…"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); inner() } })
-   if (state.busy) IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onStop() }, modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer)) {
-    Icon(MirsadIcons.Stop, t("إيقاف", "Stop"), tint = MaterialTheme.colorScheme.onErrorContainer)
-   } else IconButton(onClick = send, enabled = state.command.isNotBlank() && !state.listening,
-    modifier = Modifier.size(48.dp).clip(CircleShape).background(if (state.command.isNotBlank()) Brush.linearGradient(listOf(BrandConfig.Violet, BrandConfig.Lilac)) else SolidColor(MaterialTheme.colorScheme.surfaceVariant))) {
-    Icon(MirsadIcons.Forward, t("معاينة الخطة", "Preview plan"), tint = if (state.command.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-   }
-  }
+  Composer(state.command, actions.onCommand, t("اطلب أو احكِ معي…", "Ask for something or chat…"), busy = state.busy, onSend = send, onStop = actions.onStop, enabled = !state.listening) { if (it && !typing) actions.onTyping(); typing = it }
  }
  }
  if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
@@ -213,7 +208,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
 }
 
 @Composable
-private fun GlassChip(text: String, onClick: () -> Unit) {
+internal fun GlassChip(text: String, onClick: () -> Unit) {
  Row(Modifier.heightIn(min = 44.dp).glass(RoundedCornerShape(50)).pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
   verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
   Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)

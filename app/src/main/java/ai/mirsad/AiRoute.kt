@@ -173,8 +173,8 @@ private fun ModelsRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) 
    }
   },
   onDelete = { id -> scope.launch { graph.models.delete(id); if (s.localModel == id) update { it.copy(localModel = "") } } },
-  onActivate = { id -> graph.engine.unloadNow(); update { it.copy(localModel = id ?: "") } },
-  onUnload = { graph.engine.unloadNow() },
+  onActivate = { id -> graph.engine.unload(); update { it.copy(localModel = id ?: "") } },
+  onUnload = { graph.engine.unload() },
   onTest = {
    scope.launch {
     test = t2(s.arabic, "يجرّب ويقيس السرعة…", "Testing and measuring speed…")
@@ -217,7 +217,7 @@ private suspend fun importModel(graph: AppGraph, uri: Uri, sha: String): Boolean
   val hex = md.digest().joinToString("") { "%02x".format(it) }
   val head = ByteArray(8).also { b -> part.inputStream().use { it.read(b) } }
   if (!hex.equals(sha, true) || String(head, Charsets.US_ASCII) != "LITERTLM" || size < Limits.MiB) { part.delete(); return@runCatching false }
-  graph.engine.unloadNow()
+  graph.engine.unload()
   part.renameTo(File(dir, "model.litertlm"))
  }.getOrDefault(false)
 }

@@ -77,10 +77,11 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
 @Composable
 private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+ val home = rememberNavStack("MAIN")
  val tasks = rememberNavStack("tasks")
  val ai = rememberNavStack("MAIN")
  val settings = rememberNavStack(SettingsPage.MAIN.name)
- val stackOf = { t: Tab -> when (t) { Tab.TASKS -> tasks; Tab.AI -> ai; Tab.SETTINGS -> settings; Tab.HOME -> null } }
+ val stackOf = { t: Tab -> when (t) { Tab.TASKS -> tasks; Tab.AI -> ai; Tab.SETTINGS -> settings; Tab.HOME -> home } }
  val tabs = rememberSaveableStateHolder()
  val reduce = LocalMirsad.current.reduceMotion
 
@@ -112,10 +113,10 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
    }, label = "tabs") { current ->
     tabs.SaveableStateProvider(current.name) { ProvideStagger(current) {
      when (current) {
-      Tab.HOME -> HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }, onBrain = { openSettings(SettingsPage.AI_PRIVACY) })
+      Tab.HOME -> NavHost(home) { key -> if (key == "TALK") TalkRoute(graph, s) { home.pop() } else HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }, onBrain = { openSettings(SettingsPage.AI_PRIVACY) }, onTalk = { if (!home.canPop) home.push("TALK") }) }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
-      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME }) }
+      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME; home.popToRoot() }) }
      }
     } }
    }
@@ -140,7 +141,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
    TaskDetailScreen(tasks.firstOrNull { it.id == openTask }, steps, onBack = { stack.pop() }) { id ->
     scope.launch { graph.history.delete(id) }; stack.pop()
    }
-  } else HistoryScreen(tasks, s.historyEnabled, loading = loaded == null, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() } }) {
+  } else HistoryScreen(tasks, s.historyEnabled, loading = loaded == null, onOpen = { stack.push("task:$it") }, onClear = { scope.launch { graph.history.clear() }; graph.talk.clear() }) {
    ai.mirsad.ui.TileGrid(listOf(
     ai.mirsad.ui.Tile(t("الوردية", "Shift"), MirsadIcons.Clock) { stack.push("shift") },
     ai.mirsad.ui.Tile(t("مهمة لساعات", "Hours-long mission"), MirsadIcons.Bolt) { stack.push("mission") },
@@ -180,7 +181,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
    SettingsScreen(s, update, onOpen = { stack.push(it.name) }, onClearMemory = { scope.launch { graph.memory.clear() } },
     onArena = { runCatching { activity.startActivity(android.content.Intent(activity, ai.mirsad.arena.TestArenaActivity::class.java)) } },
     onOpenAi = onAi, version = BuildConfigVersion.name(activity),
-    voiceLine = listOfNotNull(voice?.let { (if (s.arabic) it.ar else it.en).substringBefore(" —") } ?: (if (s.arabic) "كريم" else "Kareem"), tone?.let { if (s.arabic) it.ar else it.en }).joinToString(" · "),
+    voiceLine = listOfNotNull(voice?.let { (if (s.arabic) it.ar else it.en).substringBefore(" —") } ?: graph.voice.local.pick(s.neuralVoice)?.let { if (s.arabic) it.ar else it.en } ?: (if (s.arabic) "كريم" else "Kareem"), tone?.let { if (s.arabic) it.ar else it.en }).joinToString(" · "),
     wakeLine = when (wake) { WakeStatus.Kind.LISTENING, WakeStatus.Kind.HEARD -> if (s.arabic) "يسمع الآن" else "Listening"; WakeStatus.Kind.NO_MIC -> if (s.arabic) "ينقص الميكروفون" else "Needs mic"; WakeStatus.Kind.NO_MODEL -> if (s.arabic) "ينقص نموذج السماع" else "Needs model"; else -> "" },
     wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
     brainLine = brain,
