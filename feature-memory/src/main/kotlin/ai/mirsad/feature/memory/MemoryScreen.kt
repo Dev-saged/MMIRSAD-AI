@@ -120,6 +120,7 @@ fun MemoryScreen(st: MemoryUiState, a: MemoryActions) {
  st.pending?.let { p -> DemoDialog(p, a) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MemoryCard(m: MemoryItem, onEdit: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit) {
  val df = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -129,10 +130,10 @@ private fun MemoryCard(m: MemoryItem, onEdit: () -> Unit, onDelete: () -> Unit, 
    Text(m.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
   Text(m.value, style = MaterialTheme.typography.bodyLarge)
-  Text(t("لماذا: ", "Why: ") + (m.lastUseReason?.let { t("استُخدم في ", "used in ") + it } ?: t("لم يُستخدم بعد", "not used yet")) +
+  Text(t("لماذا: ", "Why: ") + (m.lastUseReason?.let { t("استُخدم في ", "used in ") + it.removePrefix("planning: ") } ?: t("لم يُستخدم بعد", "not used yet")) +
    " · " + t("مرات الاستخدام ", "uses ") + ltr("${m.useCount}") + " · " + ltr(df.format(Date(m.updatedAt))),
    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
    TextButton(onClick = onEdit) { Icon(MirsadIcons.Edit, null); Spacer(Modifier.width(4.dp)); Text(t("تعديل", "Edit")) }
    TextButton(onClick = onPin) { Text(if (m.pinned) t("إلغاء التثبيت", "Unpin") else t("تثبيت", "Pin")) }
    TextButton(onClick = onDelete) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(4.dp)); Text(t("حذف", "Delete")) }
@@ -159,6 +160,7 @@ private fun TeachCard(st: MemoryUiState, a: MemoryActions) {
  }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SkillCard(s: SkillView, a: MemoryActions, onRename: () -> Unit, onDelete: () -> Unit) {
  SectionCard {
@@ -172,7 +174,7 @@ private fun SkillCard(s: SkillView, a: MemoryActions, onRename: () -> Unit, onDe
   }
   s.steps.take(6).forEachIndexed { i, step -> Text(ltr("${i + 1}.") + " " + step, style = MaterialTheme.typography.bodyMedium) }
   if (s.steps.size > 6) Text(t("و${s.steps.size - 6} خطوات أخرى", "and ${s.steps.size - 6} more steps"), style = MaterialTheme.typography.bodySmall)
-  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
    TextButton(onClick = { a.skillPreview(s.id) }, enabled = s.enabled) { Icon(MirsadIcons.Play, null); Spacer(Modifier.width(4.dp)); Text(t("معاينة", "Preview")) }
    TextButton(onClick = onRename) { Icon(MirsadIcons.Edit, null); Spacer(Modifier.width(4.dp)); Text(t("تعديل", "Edit")) }
    TextButton(onClick = onDelete) { Icon(MirsadIcons.Trash, null); Spacer(Modifier.width(4.dp)); Text(t("حذف", "Delete")) }

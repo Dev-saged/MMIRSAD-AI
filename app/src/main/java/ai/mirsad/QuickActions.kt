@@ -143,11 +143,18 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   val service = AccessibilityHub.service.value ?: return openBrightnessPermission(ar)
   if (!service.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return openBrightnessPermission(ar)
   screen.settle(350, 3_000)
-  var moved = false
-  for (i in 1..4) { moved = actions.slide(listOf("سطوع", "brightness"), to / 100f); if (moved) break; screen.observe()?.let { note("slider", it, null) }; delay(400) }
-  delay(500)
+  fun near() = kotlin.math.abs(brightnessLevel() - to) <= 8
+  seen = ""
+  for (i in 0..3) {
+   actions.slide(listOf("سطوع", "brightness"), to / 100f, byFinger = i % 2 == 1)
+   delay(700)
+   seen += " [slider $i] ${actions.lastSlide} level=${brightnessLevel()}"
+   if (near()) break
+  }
+  val ok = near() || brightnessLevel() != now
   repeat(2) { actions.perform(AgentAction.Back, null, null, null); delay(250) }
-  return if (moved) done else openBrightnessPermission(ar)
+  val real = brightnessLevel()
+  return if (!ok) openBrightnessPermission(ar) else if (near()) done else if (ar) "السطوع الآن على $real%." else "Brightness is now $real%."
  }
 
  private fun autoBrightness(on: Boolean, ar: Boolean): String {

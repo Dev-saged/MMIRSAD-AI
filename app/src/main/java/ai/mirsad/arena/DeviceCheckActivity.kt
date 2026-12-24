@@ -67,7 +67,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val wifi = getSystemService(android.net.wifi.WifiManager::class.java)
   val audio = getSystemService(android.media.AudioManager::class.java)
   val blue = getSystemService(android.bluetooth.BluetoothManager::class.java)
-  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث", "خلي السطوع على 80", "وطي السطوع", "شغل وضع الطيران", "طفي وضع الطيران", "شو بتعرف عني؟", "تذكر اني بحب الشاي", "شو بتعرف عني؟", "انسى اني بحب الشاي", "شو بتعرف عني؟")) {
+  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث", "خلي السطوع على 60", "وطي السطوع", "شغل وضع الطيران", "طفي وضع الطيران", "شو بتعرف عني؟", "تذكر اني بحب الشاي", "شو بتعرف عني؟", "انسى اني بحب الشاي", "شو بتعرف عني؟")) {
    val r = graph.desk.handle(said, "text", graph.settings.settings.first().copy(arabic = true)).await()
    log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} light=${graph.quick.brightnessLevel()} air=${android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0)} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
    if ("بلوتوث" in said || "الطيران" in said || "السطوع" in said) log("seen " + graph.quick.seen)

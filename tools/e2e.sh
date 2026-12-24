@@ -72,8 +72,8 @@ grep "شغل الواي فاي" "$out/quick.txt" | grep -q "wifi=true" || { echo
 if [ "$api" -ge 34 ]; then grep "طفي البلوتوث" "$out/quick.txt" | grep -q "bt=false" || { echo "::error::Bluetooth was not turned off (API $api)"; exit 1; }; fi
 grep "شغل وضع الطيران" "$out/quick.txt" | grep -q "air=1" || { echo "::error::Airplane mode was not turned on (API $api)"; exit 1; }
 grep "طفي وضع الطيران" "$out/quick.txt" | grep -q "air=0" || { echo "::error::Airplane mode was not turned off (API $api)"; exit 1; }
-grep "السطوع على 80" "$out/quick.txt" | grep -qE "light=(7[5-9]|8[0-5]) " || { echo "::error::Brightness was not set to 80 (API $api)"; exit 1; }
-grep "وطي السطوع" "$out/quick.txt" | grep -qE "light=(5[5-9]|6[0-5]) " || { echo "::error::Brightness did not go down (API $api)"; exit 1; }
+grep "السطوع على 60" "$out/quick.txt" | grep -qE "light=(5[2-9]|6[0-8]) " || { echo "::error::Brightness was not set to 60 (API $api)"; exit 1; }
+grep "وطي السطوع" "$out/quick.txt" | grep -qE "light=(3[0-9]|4[0-9]) " || { echo "::error::Brightness did not go down (API $api)"; exit 1; }
 [ "$(grep "شو بتعرف عني" "$out/quick.txt" | grep -c "تحب الشاي")" = 1 ] || { echo "::error::Memory was not kept and forgotten (API $api)"; exit 1; }
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3

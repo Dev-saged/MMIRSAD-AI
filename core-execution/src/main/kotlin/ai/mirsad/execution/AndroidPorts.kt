@@ -161,23 +161,39 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
   return null
  }
 
- /** يحرّك شريطاً ظاهراً اسمه من [words] إلى [fraction] من مداه. */
- fun slide(words: List<String>, fraction: Float): Boolean {
-  val root = AccessibilityHub.service.value?.rootInActiveWindow ?: return false
+ /** ما وُجد من الشريط في آخر محاولة، للتشخيص. */
+ var lastSlide = ""; private set
+
+ /** يحرّك شريطاً ظاهراً اسمه من [words] إلى [fraction] من مداه: بأمر الوصول، أو [byFinger] بسحبه لمن لا يستجيب للأمر. */
+ suspend fun slide(words: List<String>, fraction: Float, byFinger: Boolean): Boolean {
+  val service = AccessibilityHub.service.value ?: return false
+  val root = service.rootInActiveWindow ?: return false
   val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+  val hits = ArrayList<AccessibilityNodeInfo>()
   var seen = 0
   while (queue.isNotEmpty() && seen++ < 600) {
    val n = queue.removeFirst()
-   val range = n.rangeInfo
-   val name = ai.mirsad.common.TextSafety.normalizeArabic("${n.contentDescription ?: ""} ${n.viewIdResourceName ?: ""}")
-   if (range != null && range.max > range.min && words.any { it in name }) {
-    AccessibilityHub.expectEvents()
-    val to = android.os.Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, range.min + (range.max - range.min) * fraction.coerceIn(0f, 1f)) }
-    if (n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, to)) return true
-   }
+   val name = ai.mirsad.common.TextSafety.normalizeArabic("${n.contentDescription ?: ""} ${n.text ?: ""} ${n.viewIdResourceName ?: ""}")
+   if (n.isVisibleToUser && words.any { it in name }) hits += n
    for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
   }
-  return false
+  // الشريط نفسه قبل الإطار الذي يحمل اسمه
+  val n = hits.maxByOrNull { (if (it.rangeInfo != null) 2 else 0) + (if (it.className?.contains("SeekBar") == true) 1 else 0) }
+  val b = android.graphics.Rect().also { n?.getBoundsInScreen(it) }
+  val range = n?.rangeInfo
+  lastSlide = "hits=${hits.size} class=${n?.className} range=${range?.min}..${range?.max}@${range?.current} bounds=$b finger=$byFinger"
+  if (n == null || b.width() < 40) return false
+  val to = fraction.coerceIn(0f, 1f)
+  AccessibilityHub.expectEvents()
+  if (!byFinger) {
+   if (range == null || range.max <= range.min) return false
+   val args = android.os.Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, range.min + (range.max - range.min) * to) }
+   return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, args)
+  }
+  val rtl = android.text.TextUtils.getLayoutDirectionFromLocale(java.util.Locale.getDefault()) == android.view.View.LAYOUT_DIRECTION_RTL
+  val x = b.left + b.width() * (0.02f + 0.96f * (if (rtl) 1 - to else to))
+  val y = b.exactCenterY()
+  return service.gesture(Path().apply { moveTo(if (x > b.exactCenterX()) b.left + b.width() * 0.2f else b.right - b.width() * 0.2f, y); lineTo(x, y) }, 450)
  }
 
  private fun focusedInput(): AccessibilityNodeInfo? =

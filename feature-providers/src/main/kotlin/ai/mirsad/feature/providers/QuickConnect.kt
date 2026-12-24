@@ -43,6 +43,7 @@ fun FreeProvidersCard(working: String?, onOpen: () -> Unit) {
  * الربط السريع: لكل مزود صفحة مفتاحه، ولصق من الحافظة يتعرف على المزود تلقائياً،
  * ثم اختبار وجلب النماذج الحية واختيار أفضلها. عدة مزودين معاً تعني تبديلاً تلقائياً عند الحد.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKind>, detected: FreeProvider?, onBack: () -> Unit, onOpenPage: (FreeProvider) -> Unit, onPasteDetected: () -> Unit, onKey: (FreeProvider, String) -> Unit, onChoose: (String) -> Unit) {
  val ar = LocalMirsad.current.arabic
@@ -72,7 +73,7 @@ fun QuickConnectScreen(state: QuickState, connected: Set<ai.mirsad.ai.ProviderKi
      }
      Reveal(fp.kind in connected) { StatusChip(t("مربوط", "Connected"), tone = Tone.GOOD) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
      FilledTonalButton(onClick = { onOpenPage(fp); open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("١. احصل على مفتاح مجاني", "1. Get a free key")) }
      OutlinedButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("٢. الصق المفتاح", "2. Paste the key")) }
     }
