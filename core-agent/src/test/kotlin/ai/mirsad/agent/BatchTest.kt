@@ -39,7 +39,7 @@ class BatchTest {
   }
   var asked = 0
   val replies = listOf("{\"do\":\"type\",\"id\":2,\"text\":\"سامي\"}\n{\"do\":\"type\",\"id\":3,\"text\":\"0599123456\"}\n{\"do\":\"tap\",\"id\":5}", "{\"do\":\"finish\",\"say\":\"تم\"}")
-  val m = MissionEngine(this, phone, phone, LocalDriver("ضيف جهة اسمها سامي", null) { _, _ -> replies[asked++] }, clock = { currentTime }, needsNetwork = false)
+  val m = MissionEngine(this, phone, phone, LocalDriver("ضيف جهة اسمها سامي ورقمها 0599123456", null) { _, _ -> replies[asked++] }, clock = { currentTime }, needsNetwork = false)
   m.start("b", "g", permit.copy(request = "ضيف جهة اسمها سامي ورقمها 0599123456")); advanceTimeBy(120_000)
   assertEquals(m.state.value.log.toString(), listOf("type سامي in الاسم", "type 0599123456 in رقم الهاتف", "tap حفظ"), phone.done)
   assertEquals(MissionPhase.FINISHED, m.state.value.phase); assertEquals(2, asked)
@@ -122,6 +122,30 @@ class BatchTest {
   assertFalse(LocalDriver.arrived("افتح ملفاتي واحذف Battery", listOf("اضغط على «Battery»"), s))
   assertTrue(LocalDriver.arrived("شغل Hotspot", listOf("اضغط على «Hotspot»"), screen(el(1, "Hotspot", Role.SWITCH, checked = true))))
   assertFalse(LocalDriver.arrived("شغل Hotspot", listOf("اضغط على «Hotspot»"), screen(el(1, "Hotspot", Role.SWITCH))))
+ }
+
+ @Test fun goesBackWhenThePageDoesNotHoldTheGoal() = runTest(StandardTestDispatcher()) {
+  val root = screen(el(1, "Battery"), el(2, "Storage")); val battery = screen(el(1, "Battery usage"), el(2, "Battery Saver"))
+  val phone = Phone(battery) { a, t -> if (a == AgentAction.Back) view = root else if (a is AgentAction.Tap && t!!.label == "Storage") view = this@BatchTest.screen(el(1, "Free up space")) }
+  var asked = 0
+  // Gemma يطلب التمرير للأسفل دائماً على صفحة لا تحوي الهدف
+  val m = MissionEngine(this, phone, phone, LocalDriver("افتح الإعدادات وادخل على Storage", null) { _, u -> asked++; if ("Storage" in u.substringAfter("<screen")) "{\"do\":\"tap\",\"id\":2}" else "{\"do\":\"scroll\",\"dir\":\"down\"}" }, clock = { currentTime }, needsNetwork = false)
+  m.start("b", "g", permit); advanceTimeBy(120_000)
+  assertEquals(m.state.value.log.toString(), MissionPhase.FINISHED, m.state.value.phase)
+  assertEquals("tap Storage", phone.done.last()); assertEquals(2, asked)
+ }
+
+ @Test fun doesNotRetypeOrInventAfterTheForm() {
+  val filled = screen(el(9, "سامي", Role.INPUT, "الاسم"), el(10, "غزة", Role.INPUT), el(12, ""), el(13, "إرسال"), el(14, "حفظ"))
+  val c = "اكتب سامي في الاسم واكتب غزة في المدينة"
+  val type = "{\"do\":\"type\",\"id\":9,\"text\":\"سامي\"} {\"do\":\"type\",\"id\":10,\"text\":\"غزة\"}"
+  assertTrue(LocalDriver.parse("$type {\"do\":\"tap\",\"id\":12}", filled, emptyList(), c) is MissionMove.Finish)
+  assertTrue(LocalDriver.parse(type, filled, emptyList(), c) is MissionMove.Finish)
+  assertEquals(AgentAction.Tap(Selector(text = "حفظ")), (LocalDriver.parse("$type {\"do\":\"tap\",\"id\":14}", filled, emptyList(), "$c واحفظ") as MissionMove.Act).step.action)
+  val empty = screen(el(9, "", Role.INPUT, "الاسم"), el(10, "", Role.INPUT, "المدينة"), el(12, ""), el(13, "إرسال"))
+  val m = LocalDriver.parse("$type {\"do\":\"tap\",\"id\":12}", empty, emptyList(), c) as MissionMove.Act
+  assertEquals(1, m.then.size)
+  assertTrue(LocalDriver.screen(filled).contains("\"الاسم\" already has \"سامي\""))
  }
 
  @Test fun wholeWordsOnly() {

@@ -398,7 +398,7 @@ class MissionEngine(
   // اللمسة وصلت ولم يتغير شيء: يعرف العقل ذلك، والإرسال لا يُعاد أبداً لأنه قد يكون وصل
   val still = spot != null && sent && now != null && !DecisionEngine.changed(view, now)
   if (still && spot != null) missed[spot] = if (isSend) MAX_MISSES else (missed[spot] ?: 0) + 1
-  note(gen, (if (ok) "" else if (still) "no effect: " else "failed: ") + say(step, target) + if (why.isNotBlank()) " · " + why.take(60) else "")
+  note(gen, (if (ok) "" else if (still || a is AgentAction.Scroll) "no effect: " else "failed: ") + say(step, target) + if (why.isNotBlank()) " · " + why.take(60) else "")
   if (!ok) fail(gen)
   return ok
  }

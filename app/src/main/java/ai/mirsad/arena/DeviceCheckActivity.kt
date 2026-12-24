@@ -34,7 +34,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
@@ -121,12 +121,15 @@ class DeviceCheckActivity : ComponentActivity() {
    }
   }
   log("run=${graph.templates.run.value.phase} answer=${graph.templates.run.value.answer} failure=${graph.templates.run.value.failure} pace=${graph.templates.pace}")
+ }
+
+ private suspend fun fix(graph: ai.mirsad.AppGraph) {
   // التصحيح بالكلام بعد مهمة: يعاد الأمر بهدفه الجديد
-  graph.settings.update { it.copy(dryRunFirst = false) }
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
   for (said in listOf("افتح الإعدادات وادخل على Storage", "لا، قصدي Display")) {
    val r = withTimeoutOrNull(240_000) { graph.desk.handle(said, "text", graph.settings.settings.first()).await() }
    val top = ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state?.elements?.map { it.label }?.filter { it.isNotBlank() }?.take(12)
-   log("fix «$said» => $r pace=${graph.templates.pace} top=$top")
+   log("fix «$said» => $r pace=${graph.templates.pace} steps=${graph.templates.steps()} top=$top")
   }
   form(graph)
  }
