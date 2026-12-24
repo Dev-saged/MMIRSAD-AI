@@ -1,10 +1,12 @@
 package ai.mirsad
 
 import ai.mirsad.feature.voice.EngineRow
+import ai.mirsad.feature.voice.OfflineRow
 import ai.mirsad.feature.voice.VoiceActions
 import ai.mirsad.feature.voice.VoiceScreen
 import ai.mirsad.feature.voice.VoiceUiState
 import ai.mirsad.memory.AppSettings
+import ai.mirsad.models.ModelState
 import ai.mirsad.voice.EngineId
 import android.Manifest
 import android.content.pm.PackageManager
@@ -34,6 +36,13 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
   WakeStatus.Kind.FAILED -> if (ar) "متوقف: رفض النظام تشغيل الخدمة، أعد المحاولة" else "Stopped: the system refused the service, try again"
   WakeStatus.Kind.OFF -> if (ar) "متوقف" else "Off"
  }
+ val statuses = LocalVoice.voices.map { it.model }.distinct().associateWith { id -> remember(id) { graph.models.status(id) }.collectAsState(initial = null).value }
+ val offline = remember(statuses, ar) { LocalVoice.voices.map { v ->
+  val st = statuses[v.model]; val m = ai.mirsad.models.ModelCatalog.byId(v.model)
+  val busy = st?.state == ModelState.DOWNLOADING || st?.state == ModelState.QUEUED || st?.state == ModelState.VERIFYING
+  OfflineRow(v.id, v.male, if (ar) v.ar else v.en, if (ar) v.traitAr else v.traitEn, hub.local.ready(v.model), if (busy && m != null) (st.done * 100 / m.size).toInt() else null, m?.let { "${it.size / 1_048_576} MB" }.orEmpty())
+ } }
+ val speaker = remember(statuses, s.neuralVoice) { hub.local.pick(s.neuralVoice)?.id }
  var previewing by remember { mutableStateOf<String?>(null) }
  val wakeHeard by WakeStatus.heard.collectAsState()
  var teaching by remember { mutableStateOf<String?>(null) }
@@ -54,7 +63,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
-  VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, hub.local.installed(), online, trial,
+  VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, offline, speaker, online, trial,
    remember(s.voiceTone, ar, previewing) { if (s.aiMode == ai.mirsad.memory.AiMode.LOCAL) emptySet() else ai.mirsad.ai.CloudVoice.voices.map { it.id }.filter { hub.neural.kept(it, s.voiceTone, ar) }.toSet() }),
   VoiceActions(
    back = onBack,
@@ -62,6 +71,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
    testMic = { heard = null; hub.listen(s) { heard = it ?: if (ar) "تعذّر التعرف." else "Recognition failed." } },
    stopTest = { hub.cancel() },
    openModels = openModels,
+   download = { id -> LocalVoice.byId(id)?.let { graph.models.download(it.model, s.wifiOnlyDownloads) } },
    toggleWake = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) },
    requestMic = { mic.launch(Manifest.permission.RECORD_AUDIO) },
    preview = { id ->

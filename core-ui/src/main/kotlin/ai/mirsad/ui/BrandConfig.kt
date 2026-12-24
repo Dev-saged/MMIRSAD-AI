@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 object BrandConfig {
  const val NAME_EN = "MIRSAD AI"
  const val NAME_AR = "مرصاد"
+ /** يعرّف المساعد به نفسه حين يُسأل من صنعه. */
+ const val MAKER = "ساجد العبادلة من غزة"
  const val REPO = "Dev-saged/MMIRSAD-AI"
 
  val Navy = Color(0xFF101B2B)

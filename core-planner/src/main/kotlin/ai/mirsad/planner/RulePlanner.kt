@@ -118,6 +118,9 @@ object RulePlanner {
 
  private fun appName(raw: String): String = Apps.find(raw)?.key ?: raw.trim()
 
+ /** «شو مكتوب» سؤال لكن جوابه على الشاشة. */
+ fun readsScreen(text: String) = clauses(text).any { read.matches(TextSafety.normalizeArabic(it)) }
+
  fun isSensitive(s: String): Boolean {
   val n = TextSafety.normalizeArabic(s)
   return sensitiveWords.any { w -> val k = TextSafety.normalizeArabic(w); n == k || n.startsWith("$k ") || n.contains(" $k") }

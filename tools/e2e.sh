@@ -31,7 +31,7 @@ adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
 # لقطات التوافق: الشاشات الرئيسية على الخط العادي والكبير والأكبر
 mkdir -p "$out/shots"
 for sc in 100 130 200; do
- for screen in home settings voice models shift; do
+ for screen in home talk live settings voice models shift; do
   adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen $screen --ei scale $sc >/dev/null 2>&1
   sleep 3
   adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true
@@ -42,15 +42,32 @@ adb logcat -d -s MIRSAD_SHOT:I | grep tashkeel | tail -1 | tee "$out/tashkeel.tx
 grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::Tashkeel did not run in the release build (API $api)"; exit 1; }
 # كريم ينطق فعلاً على جهاز أندرويد، وWhisper يفهم ما نطقه
 wait_check() { for i in $(seq 1 "$2"); do sleep 3; adb logcat -d -s MIRSAD_CHECK:I | grep -q "$1 finished" && return 0; done; return 1; }
-if bash tools/push-model.sh piper-ar-kareem > "$out/push.txt" 2>&1 && bash tools/push-model.sh whisper-base-int8 >> "$out/push.txt" 2>&1; then
+if bash tools/push-model.sh piper-ar-kareem > "$out/push.txt" 2>&1 && bash tools/push-model.sh supertonic-3 >> "$out/push.txt" 2>&1 && bash tools/push-model.sh whisper-base-int8 >> "$out/push.txt" 2>&1; then
  adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check voice >/dev/null 2>&1
- wait_check voice 60
+ wait_check voice 80
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/voice.txt"
  adb logcat -d | grep -iE "sherpa|onnx|espeak|AudioTrack|mirsad" | tail -80 > "$out/voice-log.txt"
  adb logcat -d -b crash | tail -40 | tee -a "$out/voice-log.txt"
- grep -q "result=PLAYED" "$out/voice.txt" || { echo "::error::Kareem did not speak (API $api)"; exit 1; }
- grep "whisper heard" "$out/voice.txt" | grep -qE "عداد" || { echo "::error::Whisper did not understand Kareem (API $api)"; exit 1; }
+ for v in kareem salim layan; do
+  grep "$v picked" "$out/voice.txt" | grep -q "result=PLAYED" || { echo "::error::$v did not speak (API $api)"; exit 1; }
+  grep "$v heard" "$out/voice.txt" | grep -qE "عداد|عدد|افتح|فتح" || { echo "::error::Whisper did not understand $v (API $api)"; exit 1; }
+ done
 else echo "::warning::voice models could not be fetched"; tail -5 "$out/push.txt"; fi
+# الأوامر الفورية تغيّر حالة الهاتف فعلاً
+adb shell pm grant ai.mirsad android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1
+adb shell settings put secure enabled_accessibility_services '""'; sleep 2
+adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService
+adb shell settings put secure accessibility_enabled 1; sleep 4; adb logcat -c
+adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check quick >/dev/null 2>&1
+wait_check quick 60
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/quick.txt"
+adb logcat -d -b crash > "$out/quick-crash.txt"
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/quick.png" >/dev/null 2>&1 || true
+grep -q "الناتج 36" "$out/quick.txt" || { echo "::error::Quick commands did not run (API $api)"; exit 1; }
+grep "طفي الواي فاي" "$out/quick.txt" | grep -q "wifi=false" || { echo "::error::Wi-Fi was not turned off (API $api)"; exit 1; }
+grep "شغل الواي فاي" "$out/quick.txt" | grep -q "wifi=true" || { echo "::error::Wi-Fi was not turned on (API $api)"; exit 1; }
+adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
 # لوحة المفاتيح لا تغطي مكان الكتابة
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check shell >/dev/null 2>&1; sleep 4
@@ -94,8 +111,11 @@ if [ "${BRAIN:-0}" = 1 ]; then
  wait_check brain 260
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/brain.txt"
  adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | tee -a "$out/brain.txt"
- adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
+ adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check talk >/dev/null 2>&1
+ wait_check talk 120
+ adb logcat -d -s MIRSAD_CHECK:I | grep "talk" | tee "$out/talk.txt"
+ adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
  adb logcat -d -b crash > "$out/brain-crash.txt"
  adb shell svc wifi enable; adb shell svc data enable

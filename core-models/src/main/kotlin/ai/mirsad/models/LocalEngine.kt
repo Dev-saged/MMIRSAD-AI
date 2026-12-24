@@ -5,8 +5,10 @@ import android.app.ActivityManager
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.Engine as Inference
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,10 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
  private var engine: Inference? = null
  private var loadedPath: String? = null
  private var idle: Job? = null
+ /** المحادثة الجارية تبقى مفتوحة فلا يعيد النموذج قراءة ما سبق مع كل جملة. */
+ private var talk: Conversation? = null
+ private var talkKey: String? = null
+ private var talkChars = 0
  private val _status = MutableStateFlow(EngineStatus())
  val status: StateFlow<EngineStatus> = _status
  @Volatile var activePath: String? = null
@@ -65,25 +71,74 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
   return e
  }
 
- override suspend fun generate(system: String, user: String): String = withContext(Dispatchers.Default) {
-  val path = activePath ?: throw IllegalStateException("no local model")
+ override suspend fun generate(system: String, user: String): String = session(60_000) { e ->
+  // المحرك يخدم محادثة واحدة في كل وقت
+  closeTalk()
+  val out = StringBuilder()
+  e.createConversation(ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0))).use { conv ->
+   collect(conv, user, 6000) { out.append(it) }
+  }
+  out.toString()
+ }
+
+ /**
+  * رد في محادثة: يصل مقطعاً مقطعاً عبر [onText] ويُعاد كاملاً. [key] يعرّف حالة المحادثة قبل هذه الجملة، و[next] بعدها؛
+  * إن طابقت المفتوحة أُكملت فوراً، وإلا تُبنى من [history] (صاحبه؟ ثم النص).
+  */
+ suspend fun chat(system: String, history: List<Pair<Boolean, String>>, user: String, key: String, next: (String) -> String, onText: suspend (String) -> Unit): String = session(150_000) { e ->
+  val conv = talk?.takeIf { talkKey == key && it.isAlive && talkChars + user.length < MAX_TALK } ?: run {
+   closeTalk()
+   e.createConversation(ConversationConfig(
+    systemInstruction = Contents.of(system),
+    initialMessages = history.map { (mine, text) -> if (mine) Message.user(text) else Message.model(text) },
+    samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+   )).also { talk = it; talkChars = history.sumOf { h -> h.second.length } }
+  }
+  talkKey = null
+  val out = StringBuilder()
+  try { collect(conv, user, 4000) { out.append(it); onText(it) } } catch (t: Throwable) { closeTalk(); throw t }
+  talkKey = next(out.toString()); talkChars += user.length + out.length
+  out.toString()
+ }
+
+ /** يفتح النموذج مسبقاً حين يبدأ صاحبه الكتابة أو الكلام، فيكون جاهزاً عند الإرسال. */
+ suspend fun prewarm() { if (engine == null && activePath != null) runCatching { session(60_000) { } } }
+
+ fun endTalk() { scope.launch { lock.withLock { closeTalk() } } }
+
+ private fun closeTalk() { runCatching { talk?.close() }; talk = null; talkKey = null }
+
+ private suspend fun collect(conv: Conversation, user: String, max: Int, each: suspend (String) -> Unit) {
+  var n = 0
+  try {
+   withTimeout(120_000) {
+    conv.sendMessageAsync(user).collect { chunk -> val c = chunk.toString(); n += c.length; each(c); if (n > max) throw TooLong() }
+   }
+  } catch (t: Throwable) {
+   runCatching { conv.cancelProcess() }
+   // رد طويل يُقبل حتى حده، والانقطاع بعد بداية الرد يسلّم ما وصل
+   if (n == 0 || t is kotlinx.coroutines.CancellationException) throw t
+  }
+ }
+
+ private class TooLong : Exception()
+
+ private companion object {
+  /** حروف المحادثة المفتوحة قبل أن تُبنى من جديد بآخرها، فلا تمتلئ نافذة النموذج. */
+  const val MAX_TALK = 5_500
+ }
+
+ private suspend fun <T> session(keepMs: Long, block: suspend (Inference) -> T): T = withContext(Dispatchers.Default) {
+  val path = activePath ?: throw EngineException(EngineProblem.MISSING)
   lock.withLock {
    idle?.cancel()
    _status.value = _status.value.copy(busy = true)
    val started = System.nanoTime()
    try {
-    val e = ensureLoaded(path)
-    val out = StringBuilder()
-    e.createConversation(ConversationConfig(systemInstruction = Contents.of(system), samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0))).use { conv ->
-     try {
-      withTimeout(120_000) {
-       conv.sendMessageAsync(user).collect { chunk -> out.append(chunk.toString()); if (out.length > 6000) throw IllegalStateException("too long") }
-      }
-     } catch (t: Throwable) { runCatching { conv.cancelProcess() }; if (out.isEmpty() || t is kotlinx.coroutines.CancellationException) throw t }
-    }
+    val out = block(ensureLoaded(path))
     ensureActive()
     _status.value = _status.value.copy(lastLatencyMs = (System.nanoTime() - started) / 1_000_000, problem = null)
-    out.toString()
+    out
    } catch (t: Throwable) {
     val known = t as? EngineException
     if (t is kotlinx.coroutines.TimeoutCancellationException) _status.value = _status.value.copy(problem = EngineProblem.SLOW, detail = "")
@@ -92,17 +147,21 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
     throw t
    } finally {
     _status.value = _status.value.copy(busy = false)
-    idle = scope.launch { delay(if (lowMemory) 5_000 else 60_000); lock.withLock { unloadNow() } }
+    idle = scope.launch { delay(if (lowMemory) 5_000 else keepMs); lock.withLock { unloadNow() } }
    }
   }
  }
 
- fun unloadNow() {
+ private fun unloadNow() {
+  closeTalk()
   runCatching { engine?.close() }
   engine = null; loadedPath = null
   _status.value = _status.value.copy(loaded = null)
  }
 
- /** يُستدعى من onTrimMemory: يفرغ النموذج فوراً عند ضغط الذاكرة. */
- fun onMemoryPressure() { if (!_status.value.busy) unloadNow() }
+ /** يفرغ النموذج بعد أن ينهي ما بيده؛ إغلاقه أثناء التوليد يُسقط التطبيق. */
+ fun unload() { scope.launch { lock.withLock { unloadNow() } } }
+
+ /** يُستدعى من onTrimMemory: يفرغ النموذج فوراً عند ضغط الذاكرة إن لم يكن يعمل. */
+ fun onMemoryPressure() { if (lock.tryLock()) try { unloadNow() } finally { lock.unlock() } }
 }

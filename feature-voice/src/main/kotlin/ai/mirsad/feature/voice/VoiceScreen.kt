@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 
 data class EngineRow(val key: String, val title: String, val detail: String, val available: Boolean, val offline: Boolean)
 
+/** صوت على الهاتف: [ready] نُزّل، و[progress] نسبة التنزيل الجاري، و[size] حجمه حين لم يُنزَّل. */
+data class OfflineRow(val id: String, val male: Boolean, val name: String, val trait: String, val ready: Boolean, val progress: Int? = null, val size: String = "")
+
 data class VoiceUiState(
  val settings: AppSettings,
  val engines: List<EngineRow>,
@@ -39,7 +42,10 @@ data class VoiceUiState(
  val wakeStatus: String? = null,
  val wakeHeard: String = "",
  val teaching: String? = null,
- val kareemReady: Boolean = false,
+ /** أصوات الهاتف: ما نُزّل منها وما يُنزَّل الآن. */
+ val offline: List<OfflineRow> = emptyList(),
+ /** الصوت المتكلم فعلاً حين لا يوجد صوت سحابي. */
+ val speaker: String? = null,
  val online: Boolean = true,
  /** نتيجة آخر تجربة تعذّرت: الصوت وسببه. */
  val trial: Pair<String, String>? = null,
@@ -59,6 +65,7 @@ class VoiceActions(
  val connectFree: () -> Unit = {},
  val teachName: () -> Unit = {},
  val forgetName: () -> Unit = {},
+ val download: (String) -> Unit = {},
 )
 
 /** شاشة الصوت: محرك التعرف ولغته، صوت النطق، وعبارة التنبيه مع حدودها الحقيقية. */
@@ -79,7 +86,7 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     MoreSection(t("النبرة والسرعة", "Tone and speed"), (if (ar) tones[tone].ar else tones[tone].en) + " · " + ltr("%.1f×".format(s.ttsRate)), MirsadIcons.Wave) {
      SegmentedTabs(tones.map { if (ar) it.ar else it.en }, tone) { i -> a.change { it.copy(voiceTone = tones[i].name.lowercase()) } }
      Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(t("سرعة كريم", "Kareem's speed"), style = MaterialTheme.typography.titleSmall)
+      Text(t("سرعة أصوات الهاتف", "Phone voices' speed"), style = MaterialTheme.typography.titleSmall)
       Slider(s.ttsRate, { r -> a.change { it.copy(ttsRate = r) } }, Modifier.weight(1f).padding(horizontal = 10.dp), valueRange = 0.6f..1.6f)
      }
     }
@@ -185,25 +192,24 @@ private fun LevelMeter(level: Float, active: Boolean) {
 
 private class Speaker(val id: String, val male: Boolean, val name: String, val trait: String)
 
-private const val KAREEM = "piper-ar-kareem"
-
-/** الصوت: صوت واحد في المنتصف تقلّبه، تسمعه بلمسة، ثم تعتمده. «كريم» أولهم لأنه على الهاتف بلا إنترنت. */
+/** الصوت: صوت واحد في المنتصف تقلّبه، تسمعه بلمسة، ثم تعتمده. أصوات الهاتف أولاً لأنها تعمل بلا إنترنت. */
 @Composable
 private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
  val s = st.settings
  val ar = LocalMirsad.current.arabic
- val all = remember(ar) {
-  listOf(Speaker(KAREEM, true, if (ar) "كريم" else "Kareem", if (ar) "رجالي عربي" else "Arabic male")) +
+ val all = remember(ar, st.offline.size) {
+  st.offline.map { Speaker(it.id, it.male, it.name, it.trait) } +
    ai.mirsad.ai.CloudVoice.voices.map { v -> (if (ar) v.ar else v.en).let { Speaker(v.id, v.male, it.substringBefore(" —"), it.substringAfter("— ", "")) } }
  }
- // بلا مفتاح أو في «محلي فقط» كريم هو المتكلم فعلاً مهما كان الاختيار
- val current = if (st.neuralReady) s.neuralVoice else KAREEM
+ if (all.isEmpty()) return
+ // بلا مفتاح أو في «محلي فقط» يتكلم صوت الهاتف مهما كان الاختيار
+ val current = if (st.neuralReady) s.neuralVoice else st.speaker ?: s.neuralVoice
  var male by rememberSaveable(st.neuralReady) { mutableStateOf(all.firstOrNull { it.id == current }?.male ?: true) }
  val list = all.filter { it.male == male }
  var index by rememberSaveable(male, st.neuralReady) { mutableIntStateOf(list.indexOfFirst { it.id == current }.coerceAtLeast(0)) }
  val v = list[index.coerceIn(0, list.lastIndex)]
- val kareem = v.id == KAREEM
- val playable = if (kareem) st.kareemReady else st.neuralReady || v.id in st.kept
+ val near = st.offline.firstOrNull { it.id == v.id }
+ val playable = near?.ready ?: (st.neuralReady || v.id in st.kept)
  val playing = st.previewing == v.id
  Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
   SegmentedTabs(listOf(t("رجالي", "Male"), t("نسائي", "Female")), if (male) 0 else 1, Modifier.fillMaxWidth(0.7f)) { male = it == 0 }
@@ -219,8 +225,9 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
    }
   }
   when {
-   kareem && st.kareemReady -> StatusChip(t("على هاتفك · بلا إنترنت", "On your phone · offline"), MirsadIcons.Phone, Tone.GOOD)
-   kareem -> StatusChip(t("لم يُنزَّل بعد", "Not downloaded yet"), MirsadIcons.Download, Tone.WARN)
+   near?.ready == true -> StatusChip(t("على هاتفك · بلا إنترنت", "On your phone · offline"), MirsadIcons.Phone, Tone.GOOD)
+   near?.progress != null -> StatusChip(t("يُنزَّل ", "Downloading ") + ltr("${near.progress}%"), MirsadIcons.Download, Tone.INFO)
+   near != null -> StatusChip(t("يعمل بلا إنترنت بعد التنزيل", "Works offline once downloaded"), MirsadIcons.Download, Tone.INFO)
    !st.neuralReady -> StatusChip(t("يحتاج مفتاح Gemini المجاني", "Needs a free Gemini key"), MirsadIcons.Key, Tone.WARN)
    st.online -> StatusChip(t("سحابي", "Cloud"), MirsadIcons.Cloud, Tone.INFO)
    v.id in st.kept -> StatusChip(t("تجربته محفوظة عندك", "Its sample is saved"), MirsadIcons.Check, Tone.GOOD)
@@ -230,8 +237,8 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
   st.trial?.takeIf { it.first == v.id && !playing }?.let { Text(it.second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
   val chosen = current == v.id
   when {
-   kareem && !st.kareemReady -> PrimaryButton(t("نزّل كريم", "Download Kareem"), Modifier.fillMaxWidth(), MirsadIcons.Download, onClick = a.openModels)
-   !kareem && !st.neuralReady -> PrimaryButton(t("اربط Gemini المجاني", "Connect free Gemini"), Modifier.fillMaxWidth(), MirsadIcons.Key, onClick = a.connectFree)
+   near != null && !near.ready -> PrimaryButton(if (near.progress != null) t("يُنزَّل…", "Downloading…") else t("نزّل الصوت · ", "Download voice · ") + ltr(near.size), Modifier.fillMaxWidth(), MirsadIcons.Download, enabled = near.progress == null) { a.download(near.id) }
+   near == null && !st.neuralReady -> PrimaryButton(t("اربط Gemini المجاني", "Connect free Gemini"), Modifier.fillMaxWidth(), MirsadIcons.Key, onClick = a.connectFree)
    else -> PrimaryButton(if (chosen) t("هذا صوت مرصاد الآن", "This is Mirsad's voice now") else t("اعتمد صوت ", "Use the voice ") + v.name, Modifier.fillMaxWidth(), if (chosen) MirsadIcons.Check else null, enabled = !chosen) { a.change { it.copy(neuralVoice = v.id) } }
   }
  }

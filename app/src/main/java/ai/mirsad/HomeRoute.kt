@@ -31,7 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, onShift: () -> Unit = {}, onBrain: () -> Unit = {}) {
+fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission: () -> Unit = {}, onTemplates: () -> Unit = {}, onWake: () -> Unit = {}, onShift: () -> Unit = {}, onBrain: () -> Unit = {}, onTalk: () -> Unit = {}) {
  val mission by graph.missions.state.collectAsState()
  val shift by graph.shifts.ui.collectAsState()
  val ar = s.arabic
@@ -64,23 +64,25 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   else -> null
  }.takeIf { laterFor != upd.javaClass.simpleName }
 
+ var said by rememberSaveable { mutableStateOf<String?>(null) }
+ var waiting by remember { mutableStateOf(false) }
+ val chat by graph.talk.state.collectAsState()
+ val scope = rememberCoroutineScope()
+ val openTalk by rememberUpdatedState(onTalk)
+ // الكلام ينتقل إلى شاشة المحادثة لحظة يبدأ الرد
+ LaunchedEffect(waiting, chat.thinking, chat.writing != null) { if (waiting && (chat.thinking || chat.writing != null)) { text = ""; openTalk() } }
+
  fun submit(value: String, from: String) {
-  error = null
-  // يردّ بالصوت على من كلّمه بالصوت
-  fun reply(words: String) { if (from == "voice") graph.voice.say(words, s) }
-  fun fail(why: String) { error = why; reply(why) }
-  val review = if (ar) "جاهز. راجع الخطوات ثم اضغط تنفيذ." else "Ready. Review the steps, then tap Run."
-  agent.preview(value, from) { p ->
-   val note = agent.planNote.value
-   if (p == null && (note == PlanningService.STAGED || note == PlanningService.LOCAL_STEPS)) graph.scope.launch {
-    val why = graph.templates.take(value, note, direct)
-    if (why != null) fail(why)
-    else if (graph.templates.run.value.phase == RunPhase.READY) reply(review)
-    else { reply(if (ar) "حاضر." else "On it."); graph.templates.outcome()?.let { reply(it) } }
+  if (value.isBlank()) return
+  error = null; said = null; waiting = true
+  scope.launch {
+   val r = try { graph.desk.handle(value, from, s).await() } catch (e: kotlinx.coroutines.CancellationException) { null }
+   waiting = false
+   when (r) {
+    is Desk.Result.Quickly -> { said = r.words; text = "" }
+    is Desk.Result.Failed -> error = r.why
+    else -> Unit
    }
-   else if (p == null) fail(note ?: if (ar) "لم أفهم الأمر بعد." else "I didn't understand that yet.")
-   else if (direct && p.steps.none { it.risk == Risk.HIGH }) agent.run(true)
-   else reply(review)
   }
  }
 
@@ -121,15 +123,15 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch && it.action !is AgentAction.McpCall }
  val statusText = when {
   listening -> t("أستمع إليك…", "Listening…")
-  planning || arranging -> t("أفكر في خطة…", "Thinking of a plan…")
+  planning || arranging || (waiting && !busy) -> t("أفكر في خطة…", "Thinking of a plan…")
   previewing -> t("هذه خطتي. راجعها ثم اضغط تنفيذ.", "Here is my plan. Review it, then tap Run.")
   st.phase == AgentPhase.IDLE -> t("جاهز. قل أو اكتب ما تريد.", "Ready. Say or type what you need.")
   st.phase == AgentPhase.CANCELLED -> t("توقفت. ما اكتمل من خطوات لا يُعكس.", "Stopped. Completed steps are not undone.")
   st.phase == AgentPhase.UNVERIFIED && connected == null -> t("نفّذت دون تأكيد: خدمة الوصول غير مفعّلة.", "Done without confirmation: the accessibility service is off.")
   else -> AgentController.phaseLabel(st.phase, ar)
  }
- val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "افتح الخرائط ثم افتح التقويم", "اقرأ الشاشة", "دور على حالة الطقس")
- else listOf("Open YouTube and search for lofi", "Open Maps then open Calendar", "Read the screen", "Search for weather")
+ val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "شغل الكشاف", "احكيلي نكتة", "مؤقت 10 دقائق")
+ else listOf("Open YouTube and search for lofi", "Turn on the flashlight", "Tell me a joke", "Timer for 10 minutes")
 
  val wake by WakeStatus.state.collectAsState()
  val wakeText = when (wake) {
@@ -152,7 +154,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  HomeScreen(
   HomeUiState(
    assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
-   busy = busy || planning || arranging, listening = listening, command = text, plan = lines, consentText = null,
+   busy = busy || planning || arranging || waiting, said = said, listening = listening, command = text, plan = lines, consentText = null,
    canRun = previewing, canNext = false,
    progress = if (plan != null && st.stepIndex >= 0 && busy) "${st.stepIndex + 1}/${plan.steps.size}" else "",
    rows = rows, error = error, suggestions = suggestions,
@@ -163,15 +165,16 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
-   onCommand = { text = it.take(300); if (previewing) agent.runtime.reset() },
-   onMic = { graph.voice.stopSpeaking(); agent.stop("new voice command"); mic.launch(Manifest.permission.RECORD_AUDIO) },
+   onCommand = { text = it.take(1_000); said = null; if (previewing) agent.runtime.reset() },
+   onMic = { said = null; graph.voice.stopSpeaking(); agent.stop("new voice command"); graph.desk.prepare(s); mic.launch(Manifest.permission.RECORD_AUDIO) },
    onPreview = { submit(text, "text") },
    onRun = {
     if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
      notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     else agent.run(direct)
    },
-   onStop = { graph.voice.cancel(); graph.voice.stopSpeaking(); listening = false; agent.stop("user stop"); graph.templates.stop() },
+   onStop = { graph.voice.cancel(); listening = false; graph.stopAll("user stop") },
+   onTalk = onTalk, onTyping = { graph.desk.prepare(s) },
    onNext = {},
    onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "الصوت العربي يُنزَّل الآن، والرد مكتوب أمامك." else "The Arabic voice is downloading; the reply is written above." } },
    onMascot = { happyTap = !happyTap },

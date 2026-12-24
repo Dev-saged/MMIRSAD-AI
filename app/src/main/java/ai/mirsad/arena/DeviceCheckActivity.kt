@@ -34,7 +34,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
@@ -43,18 +43,48 @@ class DeviceCheckActivity : ComponentActivity() {
  private suspend fun voice(graph: ai.mirsad.AppGraph) {
   val hub = graph.voice
   val s = graph.settings.settings.first().copy(arabic = true)
-  val done = CompletableDeferred<String>()
-  val started = System.currentTimeMillis()
-  withContext(Dispatchers.Main) { hub.preview(LocalVoice.ID, s.voiceTone, s) { done.complete(it.name) } }
-  val result = withTimeoutOrNull(90_000) { done.await() }
-  log("kareem installed=${hub.local.installed()} result=$result ms=${System.currentTimeMillis() - started} error=${hub.local.lastError ?: hub.lastError}")
-  // نطق كريم فيه عشوائية طفيفة؛ ثلاث محاولات تكشف العطل ولا يسقطها حرف واحد
-  repeat(3) {
-   val speech = hub.local.speech("افتح الإعدادات", 1f) ?: return log("whisper skipped")
-   val pcm = speech.chunks.toList().flatMap { it.asList() }
-   val step = speech.rate / 16_000.0
-   val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
-   log("whisper heard=${hub.whisper.transcribe(samples, "ar")}")
+  for ((name, id) in listOf("kareem" to LocalVoice.ID, "salim" to "natural-salim", "layan" to "natural-layan")) {
+   val done = CompletableDeferred<String>()
+   val started = System.currentTimeMillis()
+   withContext(Dispatchers.Main) { hub.preview(id, s.voiceTone, s) { done.complete(it.name) } }
+   val result = withTimeoutOrNull(90_000) { done.await() }
+   log("$name picked=${hub.local.pick(id)?.id} result=$result ms=${System.currentTimeMillis() - started} error=${hub.local.lastError ?: hub.lastError}")
+   // في النطق عشوائية طفيفة؛ ثلاث محاولات تكشف العطل ولا يسقطها حرف واحد
+   repeat(3) {
+    val t = System.currentTimeMillis()
+    val speech = hub.local.speech("افتح الإعدادات", 1f, id) ?: return log("$name skipped")
+    val pcm = speech.chunks.toList().flatMap { it.asList() }
+    val took = System.currentTimeMillis() - t
+    val step = speech.rate / 16_000.0
+    val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
+    log("$name heard=${hub.whisper.transcribe(samples, "ar")} made=${pcm.size * 1000L / speech.rate}ms in=${took}ms")
+   }
+  }
+ }
+
+ /** كل أمر فوري كما يقوله صاحبه، مع حالة الهاتف الفعلية بعده. */
+ private suspend fun quick(graph: ai.mirsad.AppGraph) {
+  val wifi = getSystemService(android.net.wifi.WifiManager::class.java)
+  val audio = getSystemService(android.media.AudioManager::class.java)
+  val blue = getSystemService(android.bluetooth.BluetoothManager::class.java)
+  for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث")) {
+   val r = graph.desk.handle(said, "text", graph.settings.settings.first().copy(arabic = true)).await()
+   log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
+   delay(700)
+  }
+ }
+
+ /** محادثة حقيقية مع النموذج المحلي: رد، ثم تذكّر، ثم تمييز طلب الفعل عن الكلام. */
+ private suspend fun talk(graph: ai.mirsad.AppGraph) {
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b") }
+  val s = graph.settings.settings.first()
+  graph.talk.clear(); delay(500)
+  for (said in listOf("السلام عليكم، اسمي ساجد وبحب القهوة", "شو المشروب اللي حكيتلك اني بحبه؟", "مين صنعك؟", "ممكن تبعت لمحمد اني جاي؟", "ليش السما زرقا؟")) {
+   val started = System.currentTimeMillis(); var first = 0L
+   val watch = graph.scope.launch { graph.talk.state.first { it.writing != null }; first = System.currentTimeMillis() - started }
+   val r = graph.talk.ask(said, s, aloud = false)
+   watch.cancel()
+   log("talk «$said» first=$first total=${System.currentTimeMillis() - started} => ${r.toString().replace('\n', ' ')}")
   }
  }
 

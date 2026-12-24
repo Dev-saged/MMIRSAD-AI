@@ -65,10 +65,13 @@ class PlanningService(private val graph: AppGraph) {
  }
 
  suspend fun plan(text: String, screen: ScreenState?, allowRules: Boolean = true): PlanOutcome {
+  var rules: Plan? = null
   if (allowRules) {
    runCatching { graph.skills.find(text) }.getOrNull()?.let { sk -> runCatching { graph.skills.markRun(sk.id) }; return PlanOutcome(sk.plan, null) }
    // طلب تلخيص أو إعداد داخل مشغّل لا تكفيه القواعد الثابتة
-   if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text)) RulePlanner.plan(text)?.let { return PlanOutcome(it, null) }
+   rules = if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text)) RulePlanner.plan(text) else null
+   // «احذف كذا» بلا شاشة معروفة ليست خطة: العقل يقودها إن وُجد، وإلا يبقى البحث عن زر بالاسم
+   rules?.takeIf { p -> p.steps.none { it.note == "sensitive" } }?.let { return PlanOutcome(it, null) }
   }
   val s = graph.settings.settings.first()
   val cloud = s.aiMode != AiMode.LOCAL && graph.voice.online() && graph.providers.enabled().isNotEmpty()
@@ -84,6 +87,7 @@ class PlanningService(private val graph: AppGraph) {
     if (r.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw r.exceptionOrNull()!!
     r.getOrNull()?.planOrNull()?.let { return PlanOutcome(it, null) }
    }
+   rules?.let { return PlanOutcome(it, null) }
    return PlanOutcome(null, when {
     s.aiMode == AiMode.LOCAL -> if (s.arabic) "هذا الأمر يحتاج نموذجاً محلياً. نزّله وفعّله من «العقل» ← النماذج المحلية." else "This command needs a local model. Download and activate one under Brain → Local models."
     graph.providers.enabled().isEmpty() -> if (s.arabic) "هذا الأمر يحتاج عقلاً: اربط مزوداً مجانياً أو نزّل نموذجاً محلياً من «العقل»." else "This command needs a brain: connect a free provider or download a local model under Brain."

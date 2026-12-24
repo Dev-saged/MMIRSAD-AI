@@ -11,7 +11,12 @@
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+ <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+ <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+ <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
  <queries>
+  <intent><action android:name="android.intent.action.SET_TIMER"/></intent>
+  <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
  <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  <package android:name="com.whatsapp"/><package android:name="com.android.chrome"/><package android:name="com.google.android.youtube"/><package android:name="com.android.settings"/><package android:name="com.google.android.apps.maps"/><package android:name="com.google.android.calendar"/>
  <intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
