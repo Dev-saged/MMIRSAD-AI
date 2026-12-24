@@ -1,10 +1,11 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-24, 1.18.0)
-- Sajed asked to build the three suggestions from 1.17: offline conversation, instant commands for volume and Wi-Fi, a nicer Arabic voice. All done, plus stability fixes (see Solved bugs in repo-map).
-- Proven on the emulator (API 29/34): see ACCEPTANCE. Not verified on a real phone: everything since 1.17.0, the hands-free loop with a real microphone, the torch, and Bluetooth on Samsung.
-- He has not reported yet how 1.17.0 behaves on his phone.
-- Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin` (mirrors only in `~/.gradle/init.d`). Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
+## State (2026-12-24, 1.19.0)
+- Sajed approved the suggestions from 1.18: brightness and airplane mode commands, lasting memory from conversation, dropping the unused espeak files, motion for the seven flat screens, and merging the brain branch into main. All done.
+- Proven on the emulator (API 29/34, CI run 51629800578): brightness with permission and through the system slider, airplane mode both ways, memory kept, recalled after the conversation was erased, forgotten; Kareem speaks without the espeak files.
+- Not verified on a real phone: everything since 1.17.0, the hands-free loop with a real microphone, the torch, Bluetooth and the brightness slider on Samsung (the linear curve there is an assumption).
+- He has not reported yet how 1.17.0 or later behaves on his phone.
+- Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin`. Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
 
 ## Added in 1.13–1.14
 - `core-models/Resume.kt` `ResumePlan` (+ `ResumeTest`), `ModelDownloadWorker` rewrite, `DownloadLeftovers`, `ModelStore.verify/repair`, models module manifest (dataSync).
@@ -42,5 +43,5 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Sajed installs 1.18.0, downloads the natural voices (138 MB), talks hands-free, and tries Wi-Fi/Bluetooth/torch. If anything fails, ask for the reason line and the diagnostics screen.
-- Suggested, not started: brightness and airplane mode commands (need special permissions), let the conversation remember facts by itself, remove the unused espeak files from the Kareem download, motion for the 7 flat screens from `ui_audit.py`.
+- Sajed installs 1.19.0, tells Mirsad about himself, tries brightness and airplane mode, the natural voices (138 MB) and hands-free talk. If anything fails, ask for the diagnostics screen.
+- Suggested, not started: skeletons instead of the remaining spinners (`ui_audit.py` lists them), a Home Screen widget for the talk button.
