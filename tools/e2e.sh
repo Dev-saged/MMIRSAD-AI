@@ -123,7 +123,7 @@ if [ "${BRAIN:-0}" = 1 ]; then
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/brain.png" >/dev/null 2>&1 || true
  adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check talk >/dev/null 2>&1
  wait_check talk 120
- adb logcat -d -s MIRSAD_CHECK:I | grep -E "talk|aloud" | tee "$out/talk.txt"
+ adb logcat -d -s MIRSAD_CHECK:I | grep -E "talk|aloud|kept |after clear" | tee "$out/talk.txt"
  grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
