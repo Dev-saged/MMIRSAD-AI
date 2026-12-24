@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 231 ملفاً · 19461 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 242 ملفاً · 20845 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Settings.kt 368 · Shifts.kt 358 · Mission.kt 351 · Runtime.kt 331 · AndroidPorts.kt 279 · Agent.kt 262
 
 ### ./
-- ACCEPTANCE.md (89)
+- ACCEPTANCE.md (92)
 - CHANGELOG.md (39)
 - CLAUDE.md (48)
 - README.md (152)
@@ -24,42 +24,46 @@
 ### app/
 - build.gradle.kts (91)
 ### app/src/main/
-- AndroidManifest.xml (37)
+- AndroidManifest.xml (42)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (262): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (258): AiRoute, LocalBench
-- HomeRoute.kt (230): HomeRoute, StopWords
+- Desk.kt (95): Desk
+- HomeRoute.kt (234): HomeRoute, StopWords
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
-- LocalVoice.kt (73): LocalVoice
+- LocalVoice.kt (134): OfflineVoice, LocalVoice
 - MainActivity.kt (35): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
-- MirsadApp.kt (70): AppGraph, MirsadApp
+- MirsadApp.kt (79): AppGraph, MirsadApp
 - MissionRoute.kt (39): MissionRoute
 - Missions.kt (243): brainComplete, localComplete, cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
 - NeuralVoice.kt (100): NeuralSpeaker, sample
-- Planning.kt (123): PlanOutcome, PlanningService
+- Planning.kt (127): PlanOutcome, PlanningService
 - Projection.kt (106): ProjectionHub, ProjectionService
+- QuickActions.kt (208): QuickActions
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (240): Tab, MirsadRoot
-- Routes.kt (171): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
+- Root.kt (241): Tab, MirsadRoot
+- Routes.kt (172): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
 - Shifts.kt (358): ShiftUi, ShiftController
+- TalkHub.kt (134): TalkState, TalkHub
+- TalkRoute.kt (89): TalkRoute
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
-- Templates.kt (223): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
+- Templates.kt (224): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
 - UpdateCard.kt (104): UpdateCard
 - UpdateWorker.kt (115): UpdateDownloadWorker
 - Updates.kt (214): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
-- Voice.kt (205): WhisperRecognizer, VoiceHub
-- VoiceRoute.kt (104): VoiceRoute
-- WakeService.kt (198): WakeService, WakeStatus
+- Voice.kt (223): WhisperRecognizer, VoiceHub
+- VoiceRoute.kt (114): VoiceRoute
+- WakeService.kt (199): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
-- DeviceCheckActivity.kt (85): DeviceCheckActivity
-- ShotsActivity.kt (96): ShotsActivity
+- DeviceCheckActivity.kt (122): DeviceCheckActivity
+- ShotsActivity.kt (105): ShotsActivity
 - TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
@@ -109,6 +113,8 @@
 - Runtime.kt (331): AgentPhase, StepReport, AgentState, Settle, ScreenPort, ActionPort, ApprovalPort +3
 - Shift.kt (230): TaskCategory, TaskPermissions, ShiftTask, ShiftPlan, Achievement, Ledger, PendingApproval +8
 - Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
+- SwitchFinder.kt (31): SwitchFinder
+- Talk.kt (84): TalkLine, Talk
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - AtlasTest.kt (69): AtlasTest
 - DecisionTest.kt (29): DecisionTest
@@ -117,6 +123,8 @@
 - RuntimeTest.kt (162): RuntimeTest
 - ShiftTest.kt (132): ShiftTest, ShiftJournalTest, ShiftGuardTest, AccountSafetyTest
 - StagesTest.kt (69): StagesTest
+- SwitchFinderTest.kt (33): SwitchFinderTest
+- TalkTest.kt (46): TalkTest
 ### core-ai/
 - build.gradle.kts (12)
 ### core-ai/src/main/kotlin/ai/mirsad/ai/
@@ -169,9 +177,9 @@
 ### core-models/src/main/
 - AndroidManifest.xml (8)
 ### core-models/src/main/kotlin/ai/mirsad/models/
-- Catalog.kt (101): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
+- Catalog.kt (114): ModelFile, ModelKind, CatalogModel, ModelCatalog, Limits
 - Downloads.kt (241): ModelFiles, ModelDownloadWorker, DownloadLeftovers, ModelState, ModelStatus, ModelStore
-- LocalEngine.kt (109): EngineProblem, EngineException, EngineStatus, LocalEngine
+- LocalEngine.kt (168): EngineProblem, EngineException, EngineStatus, LocalEngine
 - Resume.kt (38): ResumePlan
 ### core-models/src/test/kotlin/ai/mirsad/models/
 - CatalogTest.kt (22): CatalogTest
@@ -190,10 +198,12 @@
 - Apps.kt (41): AppAlias, Apps
 - Demonstration.kt (79): Demonstration
 - ModelPlans.kt (144): ModelPlan, ParseResult, ActionParser, PromptBuilder
-- RulePlanner.kt (215): Goal, Understanding, RulePlanner
+- Quick.kt (148): Quick
+- RulePlanner.kt (218): Goal, Understanding, RulePlanner
 ### core-planner/src/test/kotlin/ai/mirsad/planner/
 - DemonstrationTest.kt (42): DemonstrationTest
 - PlannerTest.kt (92): PlannerTest
+- QuickTest.kt (60): QuickTest
 ### core-screen/
 - build.gradle.kts (7)
 ### core-screen/src/main/kotlin/ai/mirsad/screen/
@@ -217,12 +227,12 @@
 ### core-ui/
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
-- BrandConfig.kt (57): BrandConfig
+- BrandConfig.kt (59): BrandConfig
 - Components.kt (206): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +7
-- Icons.kt (63): MirsadIcons
+- Icons.kt (64): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (87): NavStack, rememberNavStack, NavHost
-- Presence.kt (239): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +4
+- Presence.kt (241): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +4
 - Theme.kt (105): MirsadEnv, t, MirsadTheme
 ### core-ui/src/main/kotlin/ai/mirsad/ui/motion/
 - Haptics.kt (27): Haptics, rememberHaptics
@@ -269,7 +279,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (81)
+- repo-map.md (87)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -281,7 +291,8 @@
 ### feature-home/
 - build.gradle.kts (13)
 ### feature-home/src/main/kotlin/ai/mirsad/feature/home/
-- Home.kt (222): StatusRow, PlanLine, HomeUiState, HomeActions, HomeScreen
+- Home.kt (217): StatusRow, PlanLine, HomeUiState, HomeActions, HomeScreen, GlassChip
+- Talk.kt (180): TalkBubble, TalkUi, TalkActions, TalkScreen, Composer
 ### feature-memory/
 - build.gradle.kts (13)
 ### feature-memory/src/main/kotlin/ai/mirsad/feature/memory/
@@ -295,7 +306,7 @@
 ### feature-models/
 - build.gradle.kts (14)
 ### feature-models/src/main/kotlin/ai/mirsad/feature/models/
-- Models.kt (225): recommendedFor, DeviceMemory, ModelsScreen, engineProblem
+- Models.kt (227): recommendedFor, DeviceMemory, ModelsScreen, engineProblem
 ### feature-onboarding/
 - build.gradle.kts (13)
 ### feature-onboarding/src/main/kotlin/ai/mirsad/feature/onboarding/
@@ -318,9 +329,9 @@
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
-- VoiceScreen.kt (239): EngineRow, VoiceUiState, VoiceActions, VoiceScreen
+- VoiceScreen.kt (246): EngineRow, OfflineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (110)
+- e2e.sh (132)
 - fetch-native.sh (12)
 - push-model.sh (18)
 - repomap.py (151): files, symbols, build, main
