@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 246 ملفاً · 21412 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Settings.kt 373 · Shifts.kt 358 · Mission.kt 351 · Runtime.kt 331 · AndroidPorts.kt 314 · Agent.kt 262
+> 251 ملفاً · 22217 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 473 · Settings.kt 373 · Shifts.kt 358 · Runtime.kt 331 · AndroidPorts.kt 314 · Agent.kt 262
 
 ### ./
-- ACCEPTANCE.md (94)
+- ACCEPTANCE.md (97)
 - CHANGELOG.md (39)
 - CLAUDE.md (48)
 - README.md (152)
@@ -28,7 +28,7 @@
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (262): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (258): AiRoute, LocalBench
-- Desk.kt (96): Desk
+- Desk.kt (128): Desk
 - HomeRoute.kt (234): HomeRoute, StopWords
 - Keeper.kt (81): Keeper
 - Learning.kt (85): AtlasHub
@@ -47,14 +47,14 @@
 - QuickActions.kt (255): QuickActions
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
 - Root.kt (241): Tab, MirsadRoot
-- Routes.kt (174): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
+- Routes.kt (175): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
 - Shifts.kt (358): ShiftUi, ShiftController
-- TalkHub.kt (136): TalkState, TalkHub
+- TalkHub.kt (137): TalkState, TalkHub
 - TalkRoute.kt (90): TalkRoute
 - TemplateRoute.kt (56): TemplateRunCard, TemplateStudioRoute
-- Templates.kt (224): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
+- Templates.kt (236): StageStatus, RunPhase, TemplateRun, ShiftLimits, TemplateController
 - UpdateCard.kt (104): UpdateCard
 - UpdateWorker.kt (115): UpdateDownloadWorker
 - Updates.kt (214): UpdateState, Updater, InstallReceiver, UpdateNotice
@@ -63,7 +63,7 @@
 - VoiceRoute.kt (114): VoiceRoute
 - WakeService.kt (199): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
-- DeviceCheckActivity.kt (126): DeviceCheckActivity
+- DeviceCheckActivity.kt (149): DeviceCheckActivity
 - ShotsActivity.kt (112): ShotsActivity
 - TestArenaActivity.kt (147): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -102,23 +102,28 @@
 ### core-agent/
 - build.gradle.kts (11)
 ### core-agent/src/main/kotlin/ai/mirsad/agent/
+- Anchor.kt (43): Anchor
 - Atlas.kt (125): AtlasElement, AtlasScreen, AtlasEdge, AtlasRoute, AtlasData, AppAtlas
+- Correction.kt (71): Correction
 - Decision.kt (81): Verdict, Recovery, DecisionEngine, ScreenReader
 - Describe.kt (70): Describe, DryRunReport, DryRun
 - Facts.kt (166): Fact, FactChange, Facts
-- Gate.kt (73): GateContext, GateDecision, SecurityGate
-- LocalDriver.kt (115): LocalDriver
-- Mission.kt (351): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +3
-- MissionPrompt.kt (76): MissionPrompt
+- Gate.kt (75): GateContext, GateDecision, SecurityGate
+- LocalDriver.kt (203): LocalDriver
+- Mission.kt (473): MissionPermit, MissionPhase, MissionCounters, MissionState, MissionMove, MissionContext, interface +3
+- MissionPrompt.kt (79): MissionPrompt
 - Pacer.kt (35): Pacer
 - Resolver.kt (94): Resolver
 - Runtime.kt (331): AgentPhase, StepReport, AgentState, Settle, ScreenPort, ActionPort, ApprovalPort +3
 - Shift.kt (230): TaskCategory, TaskPermissions, ShiftTask, ShiftPlan, Achievement, Ledger, PendingApproval +8
 - Stages.kt (109): Stage, TaskTemplate, TemplatePrompt
 - SwitchFinder.kt (32): SwitchFinder
-- Talk.kt (84): TalkLine, Talk
+- Talk.kt (91): TalkLine, Talk
+- Words.kt (33): Words
 ### core-agent/src/test/kotlin/ai/mirsad/agent/
 - AtlasTest.kt (69): AtlasTest
+- BatchTest.kt (193): BatchTest
+- CorrectionTest.kt (39): CorrectionTest
 - DecisionTest.kt (29): DecisionTest
 - FactsTest.kt (65): FactsTest
 - LocalDriverTest.kt (83): LocalDriverTest
@@ -127,7 +132,7 @@
 - ShiftTest.kt (132): ShiftTest, ShiftJournalTest, ShiftGuardTest, AccountSafetyTest
 - StagesTest.kt (69): StagesTest
 - SwitchFinderTest.kt (33): SwitchFinderTest
-- TalkTest.kt (46): TalkTest
+- TalkTest.kt (53): TalkTest
 ### core-ai/
 - build.gradle.kts (12)
 ### core-ai/src/main/kotlin/ai/mirsad/ai/
@@ -283,7 +288,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (90)
+- repo-map.md (95)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -335,10 +340,10 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (246): EngineRow, OfflineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (140)
+- e2e.sh (147)
 - fetch-native.sh (12)
 - push-model.sh (18)
 - repomap.py (151): files, symbols, build, main
 - sign-release.sh (33)
-- ui_audit.py (111): kt_files, audit, top, render, main
+- ui_audit.py (224): waived, code_files, chunks, call_rx, movers, indeterminate, missing_desc +5
 <!-- repomap:auto:end -->
