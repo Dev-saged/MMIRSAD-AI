@@ -105,7 +105,8 @@ class TemplateController(private val app: android.app.Application, private val g
   * يستلم أمراً لم تكفه القواعد: يرتّبه السحابي في مراحل، أو يقوده النموذج المحلي شاشة بشاشة.
   * يبدأ فوراً في الوضع المباشر ما لم يكن فيه حذف أو إرسال أو دفع، وإلا ينتظر الضغط على «تنفيذ». يعيد رسالة الخطأ إن تعذّر.
   */
- suspend fun take(command: String, note: String, direct: Boolean): String? {
+ suspend fun take(command: String, note: String, direct: Boolean, done: List<String> = emptyList()): String? {
+  carry = done.map { LocalDriver.EARLIER + it }
   val t = if (note == PlanningService.STAGED) when (val c = compile(command)) {
    is Compile.Ok -> c.template
    is Compile.Failed -> { val why = _run.value.failure; _run.value = TemplateRun(); return why ?: c.reason }
@@ -128,17 +129,26 @@ class TemplateController(private val app: android.app.Application, private val g
 
  private var engine: MissionEngine? = null
 
+ /** زمن آخر مرحلة وعدد قراراتها، للتشخيص والمقارنة بين الإصدارات. */
+ @Volatile var pace: String = ""; private set
+
  private fun packagesFor(stage: Stage): Set<String> = when (stage.app) {
   "browser" -> browsers.toSet()
   "any" -> Apps.known.flatMap { it.packages }.toSet() + browsers
   else -> actions.packagesFor(stage.app).ifEmpty { setOf(stage.app) }
  }
 
+ /** ما تم فعلاً قبل أن يصحح صاحبه الأمر؛ يُسلَّم لأول مرحلة فتكمل من حيث وصلت. */
+ private var carry: List<String> = emptyList()
+
+ /** خطوات المهمة الجارية التي نجحت، بلا محاولات فاشلة. */
+ fun steps(): List<String> = engine?.state?.value?.log.orEmpty().filter(LocalDriver::did).takeLast(8)
+
  private var limits: ShiftLimits? = null
  private var lastSummary: String? = null
 
  fun start(template: TaskTemplate, values: Map<String, String> = template.params, from: Int = 0, shift: ShiftLimits? = null) {
-  job?.cancel()
+  job?.cancel(); engine?.stop("replaced")
   limits = shift; lastSummary = null
   val t = template.fill(values)
   val statuses = MutableList(t.stages.size) { i -> if (i < from) StageStatus.DONE else StageStatus.WAITING }
@@ -200,11 +210,13 @@ class TemplateController(private val app: android.app.Application, private val g
   engine = e
   val permit = if (lim == null) MissionPermit(apps = allowed, allowTyping = true, allowSend = t.allowSend, maxSends = 5, maxMinutes = if (local) 12 else 8, maxDecisions = if (local) 30 else 60, request = t.source + " " + stage.goal)
   else MissionPermit(apps = pkgs, allowTyping = lim.typing, allowSend = t.allowSend && lim.send, maxSends = lim.maxSends, maxMinutes = lim.minutes, maxDecisions = lim.minutes * 40, request = t.source + " " + stage.goal)
-  e.start("stage-$i", if (local) stage.goal else goal, permit)
+  val before = carry; carry = emptyList()
+  e.start("stage-$i", if (local) stage.goal else goal, permit, resume = before.takeIf { it.isNotEmpty() }?.let { ai.mirsad.agent.MissionState("stage-$i", goal, MissionPhase.RUNNING, startedAt = System.currentTimeMillis(), log = it) })
   e.state.first { st -> _run.value = _run.value.copy(now = st.last ?: stage.goal); st.phase != MissionPhase.IDLE && !st.active }
   val end = e.state.value
   collected += end.collected
   _run.value = _run.value.copy(sends = _run.value.sends + end.counters.sends)
+  pace = "${(System.currentTimeMillis() - end.startedAt) / 100 / 10.0}s, decisions=${end.counters.decisions}, actions=${end.counters.actions}, failures=${end.counters.failures}"
   // في الوردية انتهاء الوقت المخصص نهاية طبيعية للمهمة لا فشل
   if (end.phase == MissionPhase.FINISHED && (lim != null || (end.message != "time limit" && end.message != "decision budget"))) { if (local) lastSummary = end.message?.ifBlank { null } ?: if (ar) "تم." else "Done."; return true }
   val why = when {

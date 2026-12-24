@@ -91,3 +91,6 @@
 | Natural offline voices (Supertonic 3) | PASS | E2E API 29 and 34: Salim and Layan play and Whisper understands them. Sound on a real phone pending |
 | Lasting memory from conversation | PARTIAL | `FactsTest`; E2E kept, recalled and forgotten on API 29 and 34, and answered after the conversation was erased on API 34. His own dialect on a real phone pending |
 | Brightness and airplane mode commands | PARTIAL | `QuickTest`; E2E: brightness with permission (API 29) and through the system slider (API 34), airplane mode both ways. Samsung slider pending |
+| Several steps from one decision, re-check before touch, no blind repeats | PARTIAL | `BatchTest`; E2E API 34 offline: a two-field form filled by Gemma. Real apps on a phone pending |
+| Whole-word safety gate | PASS | `BatchTest.wholeWordsOnly`, `shippingIsNotAPin`; payments and deletions still refused |
+| Spoken correction of the last command | PARTIAL | `CorrectionTest`; E2E: volume on API 29 and 34, a mission redirected on API 34. His dialect on a real phone pending |
