@@ -67,7 +67,7 @@ adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/quick
 grep -q "الناتج 36" "$out/quick.txt" || { echo "::error::Quick commands did not run (API $api)"; exit 1; }
 grep "طفي الواي فاي" "$out/quick.txt" | grep -q "wifi=false" || { echo "::error::Wi-Fi was not turned off (API $api)"; exit 1; }
 grep "شغل الواي فاي" "$out/quick.txt" | grep -q "wifi=true" || { echo "::error::Wi-Fi was not turned on (API $api)"; exit 1; }
-if [ "$api" -ge 34 ]; then grep "طفي البلوتوث" "$out/quick.txt" | grep -q "bt=false" || echo "::warning::Bluetooth was not turned off (API $api)"; fi
+if [ "$api" -ge 34 ]; then grep "طفي البلوتوث" "$out/quick.txt" | grep -q "bt=false" || { echo "::error::Bluetooth was not turned off (API $api)"; exit 1; }; fi
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
 # لوحة المفاتيح لا تغطي مكان الكتابة
 adb shell settings put secure show_ime_with_hard_keyboard 1

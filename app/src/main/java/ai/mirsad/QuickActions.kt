@@ -145,11 +145,17 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
    val view = screen.observe()
    val target = view?.let { SwitchFinder.find(it, words) }
    if (target != null) {
-    if (target.checked != on) actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view)
-    repeat(20) {
-     delay(250)
-     if (state() == on) { delay(300); actions.perform(AgentAction.Back, null, null, null); return done(false) }
+    var now: ScreenState = view; var switch: UiElement? = target
+    // الضغطة الأولى قد تضيع واللوحة ما زالت تُحمّل: نعيدها فقط إن بقي المفتاح على حاله القديم
+    repeat(4) {
+     switch?.takeIf { s -> s.checked != on }?.let { s -> actions.perform(AgentAction.Tap(Selector(id = s.id)), s, null, now) }
+     repeat(8) {
+      delay(250)
+      if (state() == on) { delay(300); actions.perform(AgentAction.Back, null, null, null); return done(false) }
+     }
+     screen.observe()?.let { v -> now = v; switch = SwitchFinder.find(v, words) }
     }
+    note("tapped", now, switch)
     return if (ar) "ضغطت مفتاح $name لكنه لم يتغير. قد يكون الهاتف يمنع ذلك الآن." else "I tapped the $name switch but it didn't change. The phone may be blocking it."
    }
    if (it == 7 && view != null) note("panel", view, null)

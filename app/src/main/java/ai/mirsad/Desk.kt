@@ -1,7 +1,9 @@
 package ai.mirsad
 
+
 import ai.mirsad.agent.Talk
 import ai.mirsad.memory.AiMode
+import ai.mirsad.ui.BrandConfig
 import ai.mirsad.memory.AppSettings
 import ai.mirsad.planner.Quick
 import ai.mirsad.planner.RulePlanner
@@ -56,6 +58,7 @@ class Desk(private val graph: AppGraph) {
    graph.talk.note(text, words); reply(words)
    return Result.Quickly(words)
   }
+  Talk.maker(text, BrandConfig.MAKER, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
   graph.shifts.talk(text, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
 

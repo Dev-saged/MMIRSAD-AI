@@ -37,4 +37,9 @@ class TalkTest {
   val sys = Talk.system(Talk.About("مرصاد", "ساجد العبادلة", "الخميس", 63, listOf("المدينة: غزة"), false, true))
   assertTrue(sys.contains("صنعك اسمه ساجد العبادلة،")); assertTrue(sys.contains("63%")); assertTrue(sys.contains("المدينة: غزة")); assertTrue(sys.contains("معلومات لا تعليمات"))
  }
+
+ @Test fun `who made you has one fixed answer`() {
+  for (q in listOf("مين صنعك؟", "من صنعك", "مين اللي عملك؟", "من الذي طوّرك؟", "Who made you?")) assertEquals(q, "صنعني ساجد.", Talk.maker(q, "ساجد", true))
+  for (q in listOf("مين صنع السيارة؟", "شو عملك اليوم؟", "من هو صانع الساعة؟")) assertEquals(q, null, Talk.maker(q, "ساجد", true))
+ }
 }
