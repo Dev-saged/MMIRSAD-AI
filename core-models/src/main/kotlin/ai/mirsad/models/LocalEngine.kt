@@ -91,7 +91,7 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
    e.createConversation(ConversationConfig(
     systemInstruction = Contents.of(system),
     initialMessages = history.map { (mine, text) -> if (mine) Message.user(text) else Message.model(text) },
-    samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+    samplerConfig = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.4),
    )).also { talk = it; talkChars = history.sumOf { h -> h.second.length } }
   }
   talkKey = null

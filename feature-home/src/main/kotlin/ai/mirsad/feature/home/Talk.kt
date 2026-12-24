@@ -121,7 +121,7 @@ private fun Welcome(st: TalkUi, a: TalkActions, modifier: Modifier) {
   val low = maxHeight < 360.dp
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 12.dp else 22.dp, Alignment.CenterVertically)) {
    if (!low) item { PresenceOrb(OrbState.IDLE, size = 150.dp, label = t("كلام متواصل", "Hands-free talk")) { a.live() } }
-   item { Text(t("اسألني، فضفض، أو اطلب نكتة", "Ask me anything, or just chat"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
+   item { Text(t("اسألني، فضفض، أو فكّر معي", "Ask me anything, or just chat"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
    item {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) { st.suggestions.forEach { s -> GlassChip(s) { a.again(s) } } }
    }

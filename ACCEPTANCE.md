@@ -86,3 +86,6 @@
 | Light dot before each tap | PARTIAL | `LightDot`, `AccessibilityHub.beforeTap`; seen on a real phone pending |
 | Command field stays above the keyboard | PASS | E2E compares the field with the keyboard top on API 29 and 34 |
 | Opens and stays alive with no network | PASS | `PolicyTest.lostNetworkIsAnIOException`; E2E opens it offline on API 29 and 34 |
+| Free offline conversation | PASS | `TalkTest`; E2E API 34 with network off: answers, knows its maker, tells an order from talk, speaks its reply. Hands-free loop with a real microphone pending |
+| Instant phone commands | PASS | `QuickTest`, `SwitchFinderTest`; E2E API 29 and 34: volume and Wi-Fi really change. Torch pending (no flash on the emulator) |
+| Natural offline voices (Supertonic 3) | PASS | E2E API 29 and 34: Salim and Layan play and Whisper understands them. Sound on a real phone pending |

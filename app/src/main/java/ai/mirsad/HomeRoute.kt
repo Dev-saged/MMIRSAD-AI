@@ -131,8 +131,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   st.phase == AgentPhase.UNVERIFIED && connected == null -> t("نفّذت دون تأكيد: خدمة الوصول غير مفعّلة.", "Done without confirmation: the accessibility service is off.")
   else -> AgentController.phaseLabel(st.phase, ar)
  }
- val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "شغل الكشاف", "احكيلي نكتة", "مؤقت 10 دقائق")
- else listOf("Open YouTube and search for lofi", "Turn on the flashlight", "Tell me a joke", "Timer for 10 minutes")
+ val suggestions = if (ar) listOf("افتح يوتيوب وابحث عن تلاوة", "شغل الكشاف", "اقترحلي عشا سريع", "مؤقت 10 دقائق")
+ else listOf("Open YouTube and search for lofi", "Turn on the flashlight", "Suggest a quick dinner", "Timer for 10 minutes")
 
  val wake by WakeStatus.state.collectAsState()
  val wakeText = when (wake) {

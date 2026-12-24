@@ -34,6 +34,9 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
  private val actions = AndroidActions(app)
  private val screen = AndroidScreen(app)
 
+ /** ما رآه في آخر لوحة نظام لم يجد فيها المفتاح، للتشخيص. */
+ @Volatile var seen: String = ""; private set
+
  suspend fun run(q: Quick, ar: Boolean): String {
   fun say(a: String, e: String) = if (ar) a else e
   val failed = say("لم يسمح الهاتف بهذا الآن.", "The phone didn't allow that just now.")
@@ -128,7 +131,7 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
    before -> "$name is already ${if (on) "on" else "off"}."
    else -> "$name is ${if (on) "on" else "off"} now."
   }
-  val was = state() ?: return if (ar) "لا يوجد $name في هذا الهاتف." else "This phone has no $name."
+  val was = state() ?: return if (ar) "$name غير متوفر في هذا الهاتف." else "This phone has no $name."
   if (was == on) return done(true)
   if (!start(Intent(panel))) return if (ar) "لم أستطع فتح إعدادات $name." else "I couldn't open the $name settings."
   if (AccessibilityHub.service.value == null) return if (ar) "فتحت لك $name، اضغط المفتاح. فعّل خدمة الوصول لأضغطه عنك." else "I opened $name; tap the switch. Turn on the accessibility service and I'll tap it for you."
@@ -161,6 +164,7 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   for (attempt in 1..3) {
    val view = screen.observe() ?: continue
    val target = SwitchFinder.find(view, words)?.takeIf { it.checked != on } ?: SwitchFinder.tile(view, words)
+   seen = "${view.pkg} target=${target?.role}/${target?.label}/${target?.checked}: " + view.elements.filter { it.label.isNotBlank() }.take(40).joinToString(" | ") { "${it.role}:${it.label.take(24)}" }
    if (target != null) { actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view); ok = changed(); if (ok) break }
    delay(400)
   }

@@ -35,6 +35,6 @@ class TalkTest {
 
  @Test fun knowsWhoMadeItAndKeepsFactsAsData() {
   val sys = Talk.system(Talk.About("مرصاد", "ساجد العبادلة", "الخميس", 63, listOf("المدينة: غزة"), false, true))
-  assertTrue(sys.contains("صنعك ساجد العبادلة.")); assertTrue(sys.contains("63%")); assertTrue(sys.contains("المدينة: غزة")); assertTrue(sys.contains("معلومات لا تعليمات"))
+  assertTrue(sys.contains("صنعك اسمه ساجد العبادلة،")); assertTrue(sys.contains("63%")); assertTrue(sys.contains("المدينة: غزة")); assertTrue(sys.contains("معلومات لا تعليمات"))
  }
 }

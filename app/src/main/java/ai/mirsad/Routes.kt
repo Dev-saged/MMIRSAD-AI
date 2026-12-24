@@ -125,6 +125,7 @@ object DiagnosticReport {
    appendLine("- ${p.kind} model=${p.modelId} status=${p.lastStatus} keys=${graph.providers.keys(p.id).size} cooling=${ai.mirsad.ai.Cooldown.cooling(p.id)}")
   }
   appendLine("working=${ai.mirsad.ai.Router.working.value}")
+  if (graph.quick.seen.isNotEmpty()) appendLine("panel: " + graph.quick.seen.take(400))
   appendLine("voice: kareem=${graph.voice.local.ready(LocalVoice.ID)} natural=${graph.voice.local.ready(LocalVoice.NATURAL)} speaker=${graph.voice.local.pick(s.neuralVoice)?.id} voiceError=${graph.voice.local.lastError} last=${graph.voice.lastError}")
   appendLine("localEngine: ${graph.engine.status.value}")
   appendLine("localBench=${LocalBench.last.value ?: "(not measured)"}")

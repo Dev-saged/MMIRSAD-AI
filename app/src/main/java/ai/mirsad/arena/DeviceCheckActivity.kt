@@ -70,6 +70,7 @@ class DeviceCheckActivity : ComponentActivity() {
   for (said in listOf("خلي الصوت على 50", "ارفع الصوت", "كم البطارية؟", "كم الساعة؟", "شو اليوم؟", "كم 15% من 240؟", "شغل الكشاف", "طفي الكشاف", "مؤقت 10 دقائق", "صحيني الساعة 7 ونص الصبح", "طفي الواي فاي", "شغل الواي فاي", "طفي البلوتوث", "شغل البلوتوث")) {
    val r = graph.desk.handle(said, "text", graph.settings.settings.first().copy(arabic = true)).await()
    log("quick «$said» => $r | wifi=${wifi.isWifiEnabled} bt=${blue.adapter?.isEnabled} vol=${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)}")
+   if ("بلوتوث" in said) log("seen " + graph.quick.seen)
    delay(700)
   }
  }
