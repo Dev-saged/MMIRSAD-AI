@@ -96,7 +96,8 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
     if (!Talk.isDo(whole)) { val cut = Talk.Sentences(); (cut.add(whole) + listOfNotNull(cut.rest())).forEach(::voice) }
    } else null) ?: if (!local) null else {
     val cut = Talk.Sentences(); val out = StringBuilder(); var held = true
-    graph.engine.chat(Talk.system(about(s, false)), past.map { it.mine to it.text }, text, key(past), { reply -> key(Talk.recent(before + mine + TalkLine(false, Talk.clean(reply)))) }) { piece ->
+    val known = about(s, false)
+    graph.engine.chat(Talk.system(known), past.map { it.mine to it.text }, Talk.withFacts(text, known.facts), key(past), { reply -> key(Talk.recent(before + mine + TalkLine(false, Talk.clean(reply)))) }) { piece ->
      out.append(piece)
      if (held && Talk.mightBeDo(out.toString())) return@chat
      val fresh = if (held) out.toString() else piece

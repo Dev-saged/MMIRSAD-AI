@@ -47,6 +47,13 @@ object Talk {
  fun maker(text: String, name: String, ar: Boolean): String? =
   if (!MAKER.containsMatchIn(TextSafety.normalizeArabic(text))) null else if (ar) "صنعني $name." else "I was made by $name."
 
+ private val aboutHim = Regex("حكيتلك|حكيت لك|قلتلك|قلت لك|ذكرتلك|ذكرت لك|خبرتك|بتتذكر|تتذكر|متذكر|فاكر|remember|told you|^(?:وين|شو|ايش|مين|من|كم|قديش|ما|ماذا|where|what|who|how old)(?:\\s.*)?\\s(?:انا|اسمي|عمري|شغلي|عملي|بحب|بشتغل|ساكن|my|am i|do i)(?:\\s|$)")
+
+ /** سؤال عن نفسه: يُسلَّم المحفوظ مع السؤال، فالنموذج الصغير ينسى أحياناً ما قيل قبل سطرين. */
+ fun withFacts(text: String, facts: List<String>): String =
+  if (facts.isEmpty() || !aboutHim.containsMatchIn(TextSafety.normalizeArabic(text).trimEnd('?', '؟', ' '))) text
+  else text + "\n(تعرف عنه: " + facts.take(8).joinToString("؛ ") { TextSafety.clean(it, 120) } + ")"
+
  /** سؤال صريح: يُجاب ولا يُنفَّذ، وإن ذكر حذفاً أو إرسالاً. */
  fun isQuestion(text: String) = questions.containsMatchIn(TextSafety.normalizeArabic(text))
 

@@ -42,4 +42,11 @@ class TalkTest {
   for (q in listOf("مين صنعك؟", "من صنعك", "مين اللي عملك؟", "من الذي طوّرك؟", "Who made you?")) assertEquals(q, "صنعني ساجد.", Talk.maker(q, "ساجد", true))
   for (q in listOf("مين صنع السيارة؟", "شو عملك اليوم؟", "من هو صانع الساعة؟")) assertEquals(q, null, Talk.maker(q, "ساجد", true))
  }
+
+ @Test fun handsHimHisOwnFactsWhenHeAsks() {
+  val facts = listOf("يحب: القهوة", "السكن: غزة")
+  for (q in listOf("شو المشروب اللي حكيتلك اني بحبه؟", "وين ساكن انا؟", "شو اسمي؟", "بتتذكر وين ساكن؟", "What is my name?")) assertTrue(q, Talk.withFacts(q, facts).endsWith("(تعرف عنه: يحب: القهوة؛ السكن: غزة)"))
+  for (q in listOf("ليش السما زرقا؟", "احكيلي نكتة", "شو عاصمة أستراليا؟", "انا تعبان")) assertEquals(q, q, Talk.withFacts(q, facts))
+  assertEquals("شو اسمي؟", Talk.withFacts("شو اسمي؟", emptyList()))
+ }
 }
