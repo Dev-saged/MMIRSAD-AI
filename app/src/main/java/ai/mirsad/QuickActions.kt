@@ -1,5 +1,8 @@
 package ai.mirsad
 
+import ai.mirsad.tools.UiElement
+import ai.mirsad.tools.ScreenState
+import ai.mirsad.tools.Role
 import ai.mirsad.accessibility.AccessibilityHub
 import ai.mirsad.agent.SwitchFinder
 import ai.mirsad.execution.AndroidActions
@@ -133,6 +136,7 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   }
   val was = state() ?: return if (ar) "$name غير متوفر في هذا الهاتف." else "This phone has no $name."
   if (was == on) return done(true)
+  seen = ""
   if (!start(Intent(panel))) return if (ar) "لم أستطع فتح إعدادات $name." else "I couldn't open the $name settings."
   if (AccessibilityHub.service.value == null) return if (ar) "فتحت لك $name، اضغط المفتاح. فعّل خدمة الوصول لأضغطه عنك." else "I opened $name; tap the switch. Turn on the accessibility service and I'll tap it for you."
   screen.settle(350, 3_500)
@@ -147,11 +151,16 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
     }
     return if (ar) "ضغطت مفتاح $name لكنه لم يتغير. قد يكون الهاتف يمنع ذلك الآن." else "I tapped the $name switch but it didn't change. The phone may be blocking it."
    }
+   if (it == 7 && view != null) note("panel", view, null)
    delay(400)
   }
   if (tile(words, on, state)) return done(false)
   start(Intent(panel))
   return if (ar) "فتحت $name ولم أجد مفتاحه، اضغطه أنت." else "I opened $name but couldn't find its switch; please tap it."
+ }
+
+ private fun note(step: String, view: ScreenState, target: UiElement?) {
+  seen = seen.takeLast(1_500) + " [$step] ${view.pkg} target=${target?.role}/${target?.label}/${target?.checked}: " + view.elements.filter { it.label.isNotBlank() || it.role == Role.SWITCH }.take(40).joinToString(" | ") { "${it.role}:${it.label.take(24)}" }
  }
 
  /** المسار الثاني: بلاطة لوحة الإعدادات السريعة، ومعها مفتاح النافذة التي قد تفتحها. */
@@ -164,7 +173,7 @@ class QuickActions(private val app: Application, private val graph: AppGraph) {
   for (attempt in 1..3) {
    val view = screen.observe() ?: continue
    val target = SwitchFinder.find(view, words)?.takeIf { it.checked != on } ?: SwitchFinder.tile(view, words)
-   seen = "${view.pkg} target=${target?.role}/${target?.label}/${target?.checked}: " + view.elements.filter { it.label.isNotBlank() }.take(40).joinToString(" | ") { "${it.role}:${it.label.take(24)}" }
+   note("tile", view, target)
    if (target != null) { actions.perform(AgentAction.Tap(Selector(id = target.id)), target, null, view); ok = changed(); if (ok) break }
    delay(400)
   }
