@@ -65,7 +65,7 @@
 | Cloud-then-local brain for long work | PARTIAL | `brainComplete`; needs an active local model |
 | Gemma 4 audio/image input as the one local brain | NOT IMPLEMENTED | Whisper and OCR still used for hearing and screen image |
 | Shift window, rotation, overnight, remaining-time cap | PASS | `ShiftPlan`; `ShiftTest` |
-| Payment approval with 5-minute expiry, then continue | PARTIAL | `ApprovalBox` + `MissionEngine.payApproval`; `ShiftTest`; on-device check pending |
+| Payment: one approval of payee and amount, bank code left to the owner, never twice | PARTIAL | `RelayTest` (approval, changed amount, unknown result, bank code); never tried with a real payment |
 | Companion talk during a shift (thanks, progress, pause, resume) | PARTIAL | `ShiftTalk`, `ShiftController.talk`; voice path untested on device |
 | Achievements ledger and spoken summary from real records only | PARTIAL | `Ledger`, `ShiftController.summary`; `ShiftTest` |
 | Shift template library (stories 1.5s, DMs, comments, shop, projects) | PARTIAL | `ShiftLibrary`; real-app runs pending |
@@ -94,3 +94,7 @@
 | Several steps from one decision, re-check before touch, no blind repeats | PARTIAL | `BatchTest`; E2E API 34 offline: a two-field form filled by Gemma. Real apps on a phone pending |
 | Whole-word safety gate | PASS | `BatchTest.wholeWordsOnly`, `shippingIsNotAPin`; payments and deletions still refused |
 | Spoken correction of the last command | PARTIAL | `CorrectionTest`; E2E: volume on API 29 and 34, a mission redirected on API 34. His dialect on a real phone pending |
+| Dialect compound commands split locally into steps | PASS | `ErrandsTest` (23 commands), `RelayTest.modelMayNotDropAStep`; E2E API 34 `dialect.txt` |
+| Local first, cloud continues from the same step, then another provider | PASS | `RelayTest`; E2E API 29 and 34 `relay.txt`: a corrupt local model and a dead provider, the second provider finishes |
+| Chrome path: search, read, answer | PASS | E2E API 29 and 34 on live Google; the answer by Gemma on API 34 |
+| YouTube path: search, play, quality, timer, exit | PARTIAL | `RelayTest` on simulated screens; the emulator's YouTube is too old and refused by Google's servers, so a real phone is needed |

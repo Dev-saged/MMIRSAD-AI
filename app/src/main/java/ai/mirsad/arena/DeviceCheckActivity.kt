@@ -199,7 +199,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val dead = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود متوقف", "http://127.0.0.1:9/v1/", "x", kind.connection, priority = 0))
   val live = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود بديل", "http://127.0.0.1:${server.localPort}/v1/", "x", kind.connection, priority = 1))
   graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "imported", dryRunFirst = false) }; delay(500)
-  run(graph, "relay", "ممكن تفتح الإعدادات وتدخل على Battery ثم ترجع", 240_000)
+  run(graph, "relay", "ممكن تفتح الإعدادات وتدخل على البطارية ثم ترجع", 240_000)
   log("relay asked=$asked")
   job.cancel(); server.close(); listOfNotNull(dead, live).forEach { graph.providers.delete(it) }
   java.io.File(noBackupFilesDir, "models/imported").deleteRecursively()
