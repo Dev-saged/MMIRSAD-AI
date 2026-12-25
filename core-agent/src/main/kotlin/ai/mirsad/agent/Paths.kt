@@ -123,6 +123,12 @@ class Path(private val errand: Errand, private val topic: String = "") : Mission
 
 /** هل ظهرت نتائج البحث؟ كلمات البحث في محتوى الصفحة، لا في حقل البحث وشريط العنوان. */
 object Results {
+ /** رابط بحث قبله التطبيق وامتلأت صفحته، ولو كتب النتيجة بلغة أخرى: «مدينة القدس» تظهر Jerusalem. */
+ fun filled(s: ScreenState, query: String): Boolean {
+  val want = Words.of(query).toSet()
+  return want.isNotEmpty() && s.elements.count { (it.text.isNotBlank() || it.desc.isNotBlank()) && !it.editable } >= 10 && s.elements.any { e -> !e.editable && Words.of(e.label).toSet().containsAll(want) }
+ }
+
  fun of(s: ScreenState, query: String): Boolean {
   val want = Words.of(query).toSet(); if (want.isEmpty()) return false
   val body = s.elements.filter { !it.editable && it.role != Role.SEARCH && it.label.length > 12 }

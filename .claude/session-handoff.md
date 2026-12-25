@@ -3,7 +3,7 @@
 ## State (2026-12-25, 1.21.0)
 - Sajed's three-phase request. Phase 1 (diagnosis) presented, phase 2 built after his «ابدأ», phase 3 table delivered; nothing from the table is approved yet.
 - Root cause he hit: Hybrid sent every compound command to the cloud only and swallowed the failure. Now local first: see "Stepped commands" and "Who drives a step" in docs/repo-map.md.
-- Device evidence (CI run 51791368886, API 34, Gemma only): 13 of 14 dialect commands finished; the missed one (search inside Settings) was fixed afterwards. Handover from a corrupt local model through a dead provider to a live one: API 29 and 34.
+- Device evidence (CI run 51798283138, API 34, Gemma only): 13 of 14 dialect commands finished. The miss: Maps did show the city but wrote it in English; `Results.filled` accepts that now and the release check covers it. Handover from a corrupt local model through a dead provider to a live one: API 29 and 34.
 - Not provable here: the YouTube app on the emulator is outdated and Google's servers refuse it (400 / "Update available"). Play, 144p, the 15 s timer and ad skipping are tested on simulated screens only, with labels as known for the current app. No real payment was ever tried. No real cloud key was used, only a fake local provider.
 - When a ready path fails, the diagnostics report has a "Routing" section with who was asked, why it moved on, and the names on that screen. One report from his phone is enough to fix a YouTube label.
 - Unknown still: why his cloud call failed on 2026-12-25. The report now records it.

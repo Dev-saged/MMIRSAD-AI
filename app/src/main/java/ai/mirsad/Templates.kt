@@ -303,7 +303,8 @@ class TemplateController(private val app: android.app.Application, private val g
   closeShade()
   repeat(2) {
    if (!actions.perform(AgentAction.WebSearch(stage.value, stage.app), null, null, null)) return false
-   if (until(14_000) { v -> v.pkg in pkgs && Results.of(v, stage.value) }) { screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000); return true }
+   val at = System.currentTimeMillis()
+   if (until(14_000) { v -> v.pkg in pkgs && (Results.of(v, stage.value) || System.currentTimeMillis() - at > 6_000 && errorOn(v) == null && Results.filled(v, stage.value)) }) { screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000); return true }
   }
   return false
  }

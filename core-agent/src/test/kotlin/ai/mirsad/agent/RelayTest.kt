@@ -132,6 +132,12 @@ class RelayTest {
   assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals("سماعات لاسلكية", phone.done.last())
  }
 
+ @Test fun acceptsAPlaceWrittenInAnotherLanguage() {
+  val maps = screen(el("", "مدينة القدس", role = Role.SEARCH), *listOf("Restaurants", "Attractions", "Hotels", "Parks", "Coffee", "Jerusalem", "Israel", "Directions to Jerusalem", "Voice search", "Back").map { el(it) }.toTypedArray(), pkg = "com.google.android.apps.maps")
+  assertFalse(Results.of(maps, "مدينة القدس")); assertTrue(Results.filled(maps, "مدينة القدس"))
+  assertFalse(Results.filled(screen(el("", "مدينة القدس", role = Role.SEARCH), el("Back")), "مدينة القدس"))
+ }
+
  @Test fun openingTheSuggestionIsArriving() = runTest(StandardTestDispatcher()) {
   val app = "com.android.settings"; fun field(t: String) = UiElement(800, Role.SEARCH, text = t, hint = "Search settings", bounds = Bounds(0, 0, 900, 80), editable = true, clickable = true)
   val phone = Phone(screen(field(""), pkg = app)) { a, _ -> view = if (a is AgentAction.TypeText) this@RelayTest.screen(field(a.text), el("Bluetooth"), pkg = app) else this@RelayTest.screen(el("Connected devices", role = Role.TEXT), el("Pair"), pkg = app) }

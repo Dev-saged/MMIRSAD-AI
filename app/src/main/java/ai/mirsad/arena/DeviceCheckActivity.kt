@@ -151,7 +151,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val started = System.currentTimeMillis()
   val watch = graph.scope.launch { var seen = ""; graph.templates.run.collect { r -> val now = "${r.current + 1}/${r.stages.size} ${r.phase} ${r.now}"; if (now != seen) { seen = now; log("$tag $now".replace('\n', ' ')) } } }
   val dump = graph.scope.launch { var last = -1; while (true) { delay(2_500); val v = ai.mirsad.accessibility.AccessibilityHub.service.value?.snapshot()?.state ?: continue
-   if (v.signature != last && (tag == "steps" || tag == "chrome" || tag.startsWith("dialect"))) { last = v.signature; v.elements.filter { it.label.isNotBlank() }.take(if (tag.startsWith("dialect")) 18 else 45).chunked(9).forEachIndexed { i, c -> log("$tag screen$i ${v.pkg.substringAfterLast('.')} " + c.joinToString(" | ") { "${it.role}${if (it.clickable) "*" else ""}:${it.resourceId?.substringAfter('/').orEmpty()}:${it.text.take(40)}~${it.desc.take(70)}" }.replace('\n', ' ')) } } } }
+   if (v.signature != last && (tag == "steps" || tag == "chrome" || tag == "maps" || tag.startsWith("dialect"))) { last = v.signature; v.elements.filter { it.label.isNotBlank() }.take(if (tag.startsWith("dialect")) 18 else 45).chunked(9).forEachIndexed { i, c -> log("$tag screen$i ${v.pkg.substringAfterLast('.')} " + c.joinToString(" | ") { "${it.role}${if (it.clickable) "*" else ""}:${it.resourceId?.substringAfter('/').orEmpty()}:${it.text.take(40)}~${it.desc.take(70)}" }.replace('\n', ' ')) } } } }
   val r = withTimeoutOrNull(limitMs) { graph.desk.handle(said, "text", graph.settings.settings.first()).await() }
   watch.cancel(); dump.cancel()
   val end = graph.templates.run.value
@@ -168,6 +168,7 @@ class DeviceCheckActivity : ComponentActivity() {
   log("steps model=$model online=${graph.voice.online()} youtube=${runCatching { pm.getPackageInfo("com.google.android.youtube", 0).versionName }.getOrNull()} chrome=${runCatching { pm.getPackageInfo("com.android.chrome", 0).versionName }.getOrNull()}")
   run(graph, "steps", "ممكن تفتح اليوتيوب وتبحث عن ساجد العبادلة وتقوم بتشغيل أي فيديو له بجودة 144 ثم تسمع أول 15 ثانية ثم تخرج وتقوم بدخول على متصفح كروم وتبحث عن ساجد العبادلة وتعطيني بعض معلومات عنه؟", 600_000)
   delay(1_500); run(graph, "chrome", "ممكن تدخل على متصفح كروم وتبحث عن عاصمة اليابان وتعطيني بعض معلومات عنها وبعدين تخرج", 240_000)
+  delay(1_500); run(graph, "maps", "شوفلي على الخرائط مدينة القدس وبعدين اطلع", 120_000)
  }
 
  private suspend fun dialect(graph: ai.mirsad.AppGraph) {
