@@ -87,7 +87,7 @@ jobs:
   e2e:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.brain && 120 || 60 }}
     strategy:
       fail-fast: false
       matrix:

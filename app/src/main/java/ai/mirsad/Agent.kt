@@ -256,6 +256,8 @@ class AgentController(private val app: Application, private val graph: AppGraph)
 
 class StopReceiver : BroadcastReceiver() {
  override fun onReceive(context: Context, intent: Intent) {
-  (context.applicationContext as MirsadApp).graph.agent.stop("notification stop")
+  val graph = (context.applicationContext as MirsadApp).graph
+  graph.agent.stop("notification stop")
+  if (intent.getBooleanExtra("steps", false)) graph.templates.stop()
  }
 }

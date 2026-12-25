@@ -150,6 +150,9 @@ object DiagnosticReport {
   run.template?.stages?.forEachIndexed { i, st -> appendLine("${i + 1}. [${run.stages.getOrNull(i)}] ${st.app}: ${st.goal}") }
   run.failure?.let { appendLine("failure=$it") }
   appendLine()
+  appendLine("## Routing (who was asked, and why it moved on)")
+  graph.brains.trace.all().takeLast(60).forEach { (at, line) -> appendLine("${time(at).takeLast(8)} $line") }
+  appendLine()
   appendLine("## Mission")
   runCatching { graph.missions.state.value }.getOrNull()?.let { m ->
    appendLine("phase=${m.phase} message=${m.message} sends=${m.counters.sends} decisions=${m.counters.decisions}")

@@ -96,7 +96,7 @@ sealed interface AgentAction {
  @Serializable @SerialName("recents") data object Recents : AgentAction
  @Serializable @SerialName("wait_for") data class WaitFor(val target: Selector, val timeoutMs: Long = 4000) : AgentAction
  @Serializable @SerialName("read_screen") data class ReadScreen(val summarize: Boolean = true) : AgentAction
- @Serializable @SerialName("web_search") data class WebSearch(val query: String) : AgentAction
+ @Serializable @SerialName("web_search") data class WebSearch(val query: String, val app: String? = null) : AgentAction
  @Serializable @SerialName("mcp_call") data class McpCall(val server: String, val tool: String, val args: String = "{}") : AgentAction
  @Serializable @SerialName("done") data class Done(val answer: String? = null) : AgentAction
 }

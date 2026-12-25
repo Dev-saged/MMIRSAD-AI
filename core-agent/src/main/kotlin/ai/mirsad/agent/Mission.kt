@@ -66,6 +66,8 @@ sealed interface MissionMove {
  data class Hold(val draft: String, val why: String) : MissionMove
  /** يحفظ نص الشاشة الحالية في ذاكرة المهمة لتلخيصه لاحقاً. */
  data class Collect(val why: String = "") : MissionMove
+ /** لا يوجد من يكمل: تتوقف المهمة بهذا السبب. */
+ data class GiveUp(val reason: String) : MissionMove
 }
 
 data class MissionContext(val goal: String, val screen: ScreenState, val recent: List<String>, val counters: MissionCounters, val permit: MissionPermit, val elapsedMin: Int,
@@ -96,7 +98,10 @@ object PermitGate {
  /** أفعال حساسة: لا تمر إلا إذا طلبها المستخدم بنفسه في أمره. */
  fun isHard(text: String?): Boolean { val w = Words.of(text); return isPay(text) || Words.has(w, hard) && !Words.has(w, pin) }
 
- /** الدفع ثابت المنع: لا ينفذه مرصاد آلياً أبداً، حتى لو طُلب. صيغ الفعل كلها تُحسب: ادفعي، ادفعها، اشتريه. */
+ /** أمر لا حساس فيه إلا الدفع: موافقته تُطلب مرة واحدة حين يظهر المبلغ والجهة، لا قبل البدء أيضاً. */
+ fun onlyPay(text: String): Boolean = isPay(text) && !Words.has(Words.of(text).map { if (it.length > 3) it.removePrefix("و") else it }, hard) && !LocalDriver.asksToSend(text)
+
+ /** الدفع: لا يُنفَّذ إلا بموافقة صاحبه على الجهة والمبلغ. صيغ الفعل كلها تُحسب: ادفعي، ادفعها، اشتريه. */
  fun isPay(text: String?): Boolean { val w = Words.of(text); return Words.has(w, pay) || w.any { it.startsWith("ادفع") || it.startsWith("اشتري") } }
 
  /** هل الضغط على هذا العنصر يرسل أو ينشر؟ النص الطويل محتوى يُفتح لا زر، ما لم يكن زراً صريحاً. */
@@ -132,7 +137,7 @@ object PermitGate {
   data class No(val reason: String) : Verdict
  }
 
- const val PAY = "payment is never automated"
+ const val PAY = "payment needs approval"
 
  fun check(step: PlannedStep, screen: ScreenState?, target: ai.mirsad.tools.UiElement?, permit: MissionPermit, counters: MissionCounters, selfPackage: String, payOk: Boolean = false): Verdict {
   val a = step.action
@@ -146,9 +151,12 @@ object PermitGate {
   if (pkg != null && pkg !in pkgs && pkg != selfPackage && a !is AgentAction.Back && a !is AgentAction.Home && a !is AgentAction.Done && a !is AgentAction.WaitFor && a !is AgentAction.ReadScreen) return Verdict.No("outside permitted apps")
   val asked = (a as? AgentAction.Tap)?.target
   val label = listOfNotNull(target?.text, target?.desc, target?.resourceId?.substringAfter('/'), asked?.text, asked?.desc).joinToString(" ")
-  if (isPay(label) && !payOk) return Verdict.No(PAY)
-  if (isHard(label) && !userAsked(label, permit.request)) return Verdict.No("forbidden in missions")
-  val isSend = isSend(a, target)
+  val pays = isPay(label)
+  if (pays && !payOk) return Verdict.No(PAY)
+  // الدفع الموافَق عليه يمر، وما في الزر نفسه من حذف أو تثبيت يبقى ممنوعاً
+  val other = Words.of(label).let { Words.has(it, hard) && !Words.has(it, pin) }
+  if ((if (pays) other else isHard(label)) && !userAsked(label, permit.request)) return Verdict.No("forbidden in missions")
+  val isSend = isSend(a, target) && !pays
   if (a is AgentAction.TypeText && !permit.allowTyping) return Verdict.No("typing not permitted")
   if (isSend && !permit.allowSend) return Verdict.No("sending not permitted")
   if (isSend && counters.sends >= permit.maxSends) return Verdict.No("send cap reached")
@@ -187,8 +195,8 @@ class MissionEngine(
  private val onCheckpoint: (MissionState) -> Unit = {},
  private val onAim: (ai.mirsad.tools.Bounds?) -> Unit = {},
  private val atlas: AppAtlas? = null,
- /** في الوردية: الدفع ينتظر موافقة صاحبه؛ إن لم يوافق في الوقت يُلغى وتكمل المهمة. */
- private val payApproval: (suspend (PlannedStep, String) -> Boolean)? = null,
+ /** الدفع ينتظر موافقة صاحبه على الجهة والمبلغ؛ إن لم يوافق في الوقت يُلغى وتكمل المهمة. */
+ private val pay: PayGuard? = null,
  private val stopOnBlock: Boolean = false,
  /** النموذج المحلي يعمل بلا إنترنت، ويحتاج وقتاً أطول لأول قرار. */
  private val needsNetwork: Boolean = true,
@@ -285,6 +293,7 @@ class MissionEngine(
    alive(gen)
    when (move) {
     null -> { consecutiveFails++; note(gen, "no decision"); if (consecutiveFails >= 6) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "brain unavailable") }; return }; delay(3_000 * consecutiveFails.toLong()) }
+    is MissionMove.GiveUp -> { set(gen) { it.copy(phase = MissionPhase.FAILED, message = move.reason.take(400)) }; return }
     is MissionMove.Finish -> { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = move.summary.take(300)) }; return }
     is MissionMove.Wait -> { set(gen) { it.copy(phase = MissionPhase.WAITING) }; note(gen, "wait: ${move.why.take(80)}"); delay(move.ms.coerceIn(1_000, 5 * 60_000)) }
     is MissionMove.Collect -> {
@@ -295,6 +304,7 @@ class MissionEngine(
     is MissionMove.Hold -> { set(gen) { it.copy(review = (it.review + move.draft.take(500)).takeLast(30)) }; note(gen, "held for review: ${move.why}") }
     is MissionMove.Act -> {
      val done = act(gen, move.step, move.why, view, permit)
+     if (!_state.value.active) return
      // تغيّرت الشاشة أثناء التفكير: ننظر من جديد، ولا يُحسب ذلك فشلاً ما لم يتكرر
      if (done == null) { if (++movedInRow <= 4) continue; movedInRow = 0; fail(gen); consecutiveFails++; continue }
      movedInRow = 0
@@ -403,12 +413,22 @@ class MissionEngine(
    set(gen) { it.copy(review = (it.review + a.text.take(500)).takeLast(30)) }; note(gen, "held for review ($why)"); return true
   }
   var verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage)
-  val ask = payApproval
-  if (verdict is PermitGate.Verdict.No && verdict.reason == PermitGate.PAY && ask != null) {
-   val what = listOfNotNull(target?.text, target?.desc).joinToString(" ").ifBlank { Describe.action(a, true) }
-   note(gen, "payment waiting for approval: ${what.take(80)}")
-   if (ask(step, what)) verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage, payOk = true)
-   else { note(gen, "payment cancelled: no approval in time"); actions.perform(AgentAction.Back, null, null, view); screen.settle(pacer.quietWindow(), 3_000); return true }
+  val guard = pay; var order: PayOrder? = null
+  if (verdict is PermitGate.Verdict.No && verdict.reason == PermitGate.PAY && guard != null) {
+   val button = listOfNotNull(target?.text, target?.desc).joinToString(" ").ifBlank { Describe.action(a, true) }
+   val o = PayScreen.order(view, Apps.byPackage(view.pkg)?.ar ?: view.pkg, button)
+   note(gen, "payment waiting for approval: ${o.say(true)}")
+   when (val may = guard.may(o)) {
+    PayGuard.Answer.Pay -> {
+     // مرت دقائق ربما: المبلغ والزر يُقرآن من جديد قبل اللمس، وأي اختلاف يعيد القرار من أوله
+     val fresh = screen.observe() ?: return null
+     if (PayScreen.order(fresh, Apps.byPackage(fresh.pkg)?.ar ?: fresh.pkg, button) != o) { note(gen, "payment page changed while waiting"); return null }
+     target = target?.let { Anchor.find(it, view, fresh) } ?: return null
+     view = fresh; order = o; verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage, payOk = true) }
+    PayGuard.Answer.No -> { note(gen, "payment cancelled: no approval in time"); actions.perform(AgentAction.Back, null, null, view); screen.settle(pacer.quietWindow(), 3_000); return true }
+    PayGuard.Answer.Declined -> { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "لم توافق على ${o.say(true)}، فلم أدفع.") }; return true }
+    is PayGuard.Answer.Already -> { set(gen) { it.copy(phase = if (may.paid) MissionPhase.FINISHED else MissionPhase.FAILED, message = if (may.paid) "تم الدفع: ${o.say(true)}" else unknownPay(o)) }; return true }
+   }
   }
   if (verdict is PermitGate.Verdict.No) { note(gen, "not permitted: ${verdict.reason}"); fail(gen); return false }
   val spot = target?.takeIf { a is AgentAction.Tap || a is AgentAction.LongPress || a is AgentAction.DoubleTap }?.let { view.signature to Anchor.key(it) }
@@ -418,6 +438,7 @@ class MissionEngine(
   alive(gen)
   // مؤشر يعاين مكان النقر قبل تنفيذه
   if (target != null) { onAim(target.bounds); delay(160) }
+  order?.let { guard?.sending(it) }
   val sent = withTimeoutOrNull(ToolRegistry.of(a).timeoutMs.coerceAtLeast(1000)) { actions.perform(a, target, null, view) } == true
   onAim(null)
   val kind = ToolRegistry.of(a).id
@@ -434,7 +455,36 @@ class MissionEngine(
   if (still && spot != null) missed[spot] = if (isSend) MAX_MISSES else (missed[spot] ?: 0) + 1
   note(gen, (if (ok) "" else if (still || a is AgentAction.Scroll) "no effect: " else "failed: ") + say(step, target) + if (why.isNotBlank()) " · " + why.take(60) else "")
   if (!ok) fail(gen)
+  if (order != null && guard != null) return paid(gen, guard, order, target?.label.orEmpty(), sent)
   return ok
+ }
+
+ private fun unknownPay(o: PayOrder) = "أُرسل طلب ${o.say(true)} ولم تظهر نتيجته. تحقق من حسابك أولاً؛ لن أعيد المحاولة حتى لا يُخصم المبلغ مرتين."
+
+ /** بعد الضغطة: ننتظر النتيجة، ونترك رمز البنك وبصمته لصاحبهما ثم نكمل. لا ضغطة ثانية قبل أن تُعرف النتيجة. */
+ private suspend fun paid(gen: Long, guard: PayGuard, o: PayOrder, button: String, sent: Boolean): Boolean {
+  if (!sent) { guard.notYet(o); return false }
+  var left = PAY_WAIT_MS; var told = false
+  while (true) {
+   alive(gen)
+   val now = screen.observe()
+   if (now != null) {
+    PayScreen.result(now)?.let { ok ->
+     guard.result(o, ok); note(gen, if (ok) "تم ${o.say(true)}" else "رُفض ${o.say(true)}")
+     if (!ok) set(gen) { it.copy(phase = MissionPhase.FAILED, message = "رفض البنك أو المتجر ${o.say(true)}. لم أعد المحاولة.") }
+     return true
+    }
+    if (PayScreen.asksOwner(now)) {
+     if (!told) { told = true; left = OWNER_WAIT_MS; set(gen) { it.copy(phase = MissionPhase.WAITING) }; note(gen, "البنك يطلب رمزاً أو بصمة. أدخلها بنفسك وسأكمل بعدها") }
+    } else {
+     if (told) { told = false; left = PAY_WAIT_MS; set(gen) { it.copy(phase = MissionPhase.RUNNING) } }
+     // صفحة تأكيد أخرى بزر دفع مختلف: العملية نفسها لم تُرسل بعد، والموافقة نفسها تكفيها
+     if (now.elements.any { it.enabled && it.clickable && PermitGate.isPay(it.label) && Words.of(it.label) != Words.of(button) } && now.elements.none { it.label == button }) { guard.notYet(o); return true }
+    }
+   }
+   if (left <= 0) { guard.result(o, null); set(gen) { it.copy(phase = MissionPhase.FAILED, message = unknownPay(o)) }; return true }
+   delay(1_500); left -= 1_500
+  }
  }
 
  /** وصف الخطوة باسم الهدف الظاهر لا برقمه، ليفهمه صاحبه والعقل في الدورة التالية. */
@@ -450,6 +500,9 @@ class MissionEngine(
   const val MAX_MISSES = 2
   /** أقدم لقطة يُلمس على أساسها دون نظرة جديدة. */
   const val STALE_MS = 700L
+  /** انتظار نتيجة الدفع، ثم انتظار صاحبه ليدخل رمز البنك. */
+  const val PAY_WAIT_MS = 45_000L
+  const val OWNER_WAIT_MS = 5 * 60_000L
  }
 
  private fun fail(gen: Long) = set(gen) { it.copy(counters = it.counters.copy(failures = it.counters.failures + 1)) }

@@ -101,6 +101,20 @@ top=$(adb shell dumpsys window InputMethod | grep -oE "touchable region=SkRegion
 echo "field=$x,$y bottom=$bottom keyboardTop=$top raw=$ime" | tee "$out/ime.txt"
 if [ -n "$top" ] && [ "$bottom" -gt 0 ] && [ "$bottom" -gt "$top" ]; then echo "::error::The keyboard covers the command field (API $api)"; exit 1; fi
 adb shell am force-stop ai.mirsad
+# أمر مركّب كامل بلا أي نموذج: المسارات الجاهزة وحدها على يوتيوب وكروم؛ ثم سحابي يكمل عن محلي تالف
+bind() { adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; adb shell settings put secure enabled_accessibility_services '""'; sleep 2; adb shell settings put secure enabled_accessibility_services ai.mirsad/ai.mirsad.accessibility.MirsadAccessibilityService; adb shell settings put secure accessibility_enabled 1; sleep 5; adb logcat -c; }
+adb logcat -G 16M >/dev/null 2>&1 || true
+bind
+(for n in $(seq 1 24); do sleep 10; adb exec-out screencap -p > "$out/shots/steps-$n.png" 2>/dev/null; done &)
+adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check steps >/dev/null 2>&1
+wait_check steps 220
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/steps.txt" | grep -v " screen[0-9]"
+bind
+adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check relay >/dev/null 2>&1
+wait_check relay 90
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/relay.txt"
+grep "relay RESULT DONE" "$out/relay.txt" >/dev/null && grep -q "gave up.*next: مزود بديل" "$out/relay.txt" || { echo "::error::The cloud did not continue from the same step (API $api)"; exit 1; }
+adb shell am force-stop ai.mirsad
 # التطبيق يفتح ويبقى حياً والإنترنت مقطوع
 adb shell svc wifi disable; adb shell svc data disable; sleep 4; adb logcat -b crash -c
 adb shell am start -S -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 10
@@ -129,6 +143,12 @@ if [ "${BRAIN:-0}" = 1 ]; then
  wait_check talk 120
  adb logcat -d -s MIRSAD_CHECK:I | grep -E "talk|aloud|kept |after clear" | tee "$out/talk.txt"
  grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
+ # أوامر عامية مركّبة على تطبيقات مختلفة، بالنموذج المحلي وحده والإنترنت متاح للبحث
+ adb shell svc wifi enable; adb shell svc data enable; sleep 8; bind
+ adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check steps >/dev/null 2>&1; wait_check steps 260
+ adb logcat -d -s MIRSAD_CHECK:I > "$out/steps-brain.txt"; grep -v " screen[0-9]" "$out/steps-brain.txt"
+ bind; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check dialect >/dev/null 2>&1; wait_check dialect 900
+ adb logcat -d -s MIRSAD_CHECK:I > "$out/dialect.txt"; grep -v " screen[0-9]" "$out/dialect.txt"
  adb shell cat /proc/meminfo | head -3; adb logcat -d -b crash | tail -30
  adb logcat -d -b events | grep -E "am_(crash|kill|proc_died|anr|low_memory)|wm_(set_resumed|resume|restart|finish|pause)_?[a-z]*activity" | tail -40 > "$out/brain-events.txt"
  adb logcat -d -b crash > "$out/brain-crash.txt"

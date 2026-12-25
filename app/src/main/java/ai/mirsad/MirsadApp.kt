@@ -35,6 +35,8 @@ class AppGraph(val app: Application) {
  val vision by lazy { VisionReader(app) }
  val mcp by lazy { McpRegistry(app, SecretBox(Keys.MCP).asSealer()) }
  val missions by lazy { MissionController(app, this) }
+ val brains by lazy { Brains(this) }
+ val payments by lazy { PayStore(app) }
  val templates by lazy { TemplateController(app, this) }
  val atlas by lazy { AtlasHub(app, scope) { this } }
  val shifts by lazy { ShiftController(app, this) }

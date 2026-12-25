@@ -33,11 +33,32 @@ class LocalDriver(private val command: String, private val opened: String?, priv
   val s = ctx.screen.copy(elements = ctx.screen.elements.filterNot { it.id in ctx.dead })
   s.elements.filter { it.editable && it.text.isBlank() && it.label.isNotBlank() }.forEach { names[place(it)] = it.label }
   // تمرير لم يغيّر شيئاً: الشاشة هي التي أجاب عنها للتو، فلا داعي لسؤاله ثانية
-  if (s.signature != asked || !scrollsDown(answer)) { answer = complete(SYSTEM, user(command, opened, ctx.recent, s, names))?.let { parse(it, s, ctx.recent, command) }; asked = s.signature }
+  if (s.signature != asked || !scrollsDown(answer)) { answer = decide(user(command, opened, ctx.recent, s, names), s, ctx.recent); asked = s.signature }
   return if (scrollsDown(answer)) search(ctx.recent) else answer
  }
 
+ /** رد لا يُقرأ أو رقم غير موجود: يُسأل مرة ثانية مع بيان الخطأ، فالسؤال نفسه يعيد الجواب نفسه. */
+ private suspend fun decide(ask: String, s: ScreenState, recent: List<String>): MissionMove? {
+  val first = complete(SYSTEM, ask) ?: return null
+  parse(first, s, recent, command)?.let { return it }
+  val second = complete(SYSTEM, ask + "\n" + fault(first, s)) ?: return null
+  return parse(second, s, recent, command)
+ }
+
  companion object {
+  /** ما الخطأ في الرد، بلغة يفهمها النموذج الصغير. */
+  fun fault(raw: String, s: ScreenState): String {
+   val o = OBJECT.find(raw)?.value?.let { runCatching { json.parseToJsonElement(it) as JsonObject }.getOrNull() }
+   val id = runCatching { o?.get("id")?.jsonPrimitive?.intOrNull }.getOrNull()
+   val bad = TextSafety.clean(raw, 120)
+   return when {
+    o == null -> "Your reply \"$bad\" was not one of the JSON lines. Reply with exactly one of them and no other words."
+    id != null && rows(s).none { it.id == id } -> "Your reply $bad used id $id, which is not in SCREEN. Use one of: ${rows(s).take(30).joinToString(", ") { it.id.toString() }}."
+    id != null && rows(s).first { it.id == id }.let { !it.editable } && o["do"]?.jsonPrimitive?.contentOrNull == "type" -> "#$id is not a text field, so nothing can be typed there. Tap it first, or type in an INPUT or SEARCH."
+    else -> "Your reply $bad cannot be done here. Choose a different line."
+   }
+  }
+
   private const val MAX_ROWS = 60
   private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -48,6 +69,8 @@ You control an Android phone for its owner. Look at SCREEN, compare with GOAL an
 {"do":"open","app":"<app name>"}
 {"do":"scroll","dir":"down"}  (dir: down, up, left, right)
 {"do":"back"}
+{"do":"wait","seconds":5}
+{"do":"read"}
 {"do":"finish","say":"<short result in Arabic>"}
 Rules:
 - Use only ids that appear in SCREEN. Never invent an id.
@@ -155,9 +178,11 @@ Rules:
    val o = runCatching { json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: return null
    fun str(k: String) = runCatching { o[k]?.jsonPrimitive?.contentOrNull }.getOrNull()?.trim()
    val target = runCatching { o["id"]?.jsonPrimitive?.intOrNull }.getOrNull()?.let { id -> rows(s).firstOrNull { it.id == id } }
-   val action: AgentAction = when (str("do")?.lowercase()) {
+   val action: AgentAction = when ((str("do") ?: str("action") ?: str("verb"))?.lowercase()) {
+    "wait" -> return MissionMove.Wait((str("seconds")?.toDoubleOrNull() ?: 2.0).coerceIn(1.0, 60.0).times(1000).toLong(), "طلب الانتظار")
+    "read", "read_screen", "collect" -> return MissionMove.Collect("قرأ الشاشة")
     "finish", "done" -> return MissionMove.Finish(TextSafety.clean(str("say").orEmpty(), 300))
-    "tap", "click" -> {
+    "tap", "click", "press" -> {
      target ?: return null
      // المفتاح الذي قلبناه للتو وصار في وضعه الجديد لا يُقلب مرة ثانية
      if ((target.role == Role.SWITCH || target.role == Role.CHECKBOX) && recent.takeLast(3).any { did(it) && (target.label.isNotBlank() && it.contains(target.label) || it.contains(Describe.action(AgentAction.Tap(selector(target, s)), true))) }) return MissionMove.Finish("")
@@ -165,12 +190,13 @@ Rules:
      if (target.role == Role.SWITCH && !asksToToggle(command)) return if (recent.any(::did)) MissionMove.Finish("") else null
      AgentAction.Tap(selector(target, s))
     }
-    "type" -> {
+    "type", "write", "input" -> {
      val text = str("text")?.takeIf { it.isNotBlank() } ?: return null
-     val field = target?.takeIf { it.editable } ?: s.elements.firstOrNull { it.editable } ?: return null
+     // يطلب الكتابة على أيقونة بحث لا على حقل: تُضغط أولاً ليظهر الحقل
+     val field = target?.takeIf { it.editable } ?: s.elements.firstOrNull { it.editable } ?: return target?.takeIf { it.clickable && Words.isSearchLabel(it) }?.let { go(AgentAction.Tap(selector(it, s))) }
      AgentAction.TypeText(Selector(id = field.id), text, submit = Words.isSearchField(field))
     }
-    "open" -> AgentAction.OpenApp(str("app")?.takeIf { it.isNotBlank() } ?: return null)
+    "open", "open_app" -> AgentAction.OpenApp(str("app")?.takeIf { it.isNotBlank() } ?: return null)
     "scroll" -> AgentAction.Scroll(runCatching { Direction.valueOf(str("dir").orEmpty().uppercase()) }.getOrDefault(Direction.DOWN))
     "back" -> AgentAction.Back
     else -> return null

@@ -208,7 +208,7 @@ class ShiftController(private val app: android.app.Application, private val grap
   _ui.value = _ui.value.copy(active = true, task = tpl.name, now = null, issue = null)
   log(JournalEntry.TASK, (if (rehearsal) "بروفة دون إرسال: «${tpl.name}» لمدة دقيقتين" else "بدأ «${tpl.name}» لمدة ${task.minutes} دقيقة"))
   val minutes = if (rehearsal) 2 else task.minutes
-  val limits = ShiftLimits(task.permissions.typing, wantsSend, task.permissions.maxSends.coerceAtMost(remaining.coerceAtLeast(0)), minutes) { step, what -> approvePay(step, what, ar) }
+  val limits = ShiftLimits(task.permissions.typing, wantsSend, task.permissions.maxSends.coerceAtMost(remaining.coerceAtLeast(0)), minutes) { o, before -> askPay(o, before, ar) }
   val terminal = setOf(RunPhase.DONE, RunPhase.FAILED, RunPhase.STOPPED)
   withContext(Dispatchers.Main) { graph.templates.start(tpl, tpl.params + task.params.filterValues { it.isNotBlank() }, 0, limits) }
   val watch = graph.scope.launch { graph.templates.run.collect { r -> _ui.value = _ui.value.copy(now = r.now) } }
@@ -297,16 +297,41 @@ class ShiftController(private val app: android.app.Application, private val grap
   today().forEach { appendLine(fmt.format(java.util.Date(it.at)) + " " + it.category + " " + it.text) }
  }
 
- private suspend fun approvePay(step: ai.mirsad.tools.PlannedStep, what: String, ar: Boolean): Boolean {
+ /** موافقة واحدة على جهة ومبلغ محددين، من الإشعار أو من التطبيق. دفعة سابقة مثلها تُذكر بحالتها. */
+ suspend fun askPay(o: ai.mirsad.agent.PayOrder, before: ai.mirsad.agent.PayStatus?, ar: Boolean): Boolean {
+  val warn = when (before) {
+   ai.mirsad.agent.PayStatus.SENT -> if (ar) ". أُرسلت دفعة مثلها سابقاً ولم تُعرف نتيجتها؛ تأكد من حسابك أنها لم تُخصم قبل أن توافق" else ". A payment like this was sent before and its result is unknown; check your account before you approve"
+   ai.mirsad.agent.PayStatus.PAID -> if (ar) ". دُفعت عملية مثلها سابقاً بنجاح" else ". A payment like this already went through before"
+   else -> ""
+  }
+  val what = o.say(ar) + warn
   val id = box.open(what)
-  log(JournalEntry.PAY, "طلب موافقة دفع: $what")
+  if (_ui.value.armed) log(JournalEntry.PAY, "طلب موافقة: $what")
   _ui.value = _ui.value.copy(approvals = box.all())
-  runCatching { graph.voice.say(if (ar) "أحتاج موافقتك على دفع: $what. أنتظرك خمس دقائق." else "I need your approval to pay: $what. I'll wait five minutes.", graph.settings.settings.first()) }
-  val ok = ApprovalCenter.ask(step, "payment", what, box.timeoutMs)
+  payNotice(id, what, ar)
+  runCatching { graph.voice.say(if (ar) "أحتاج موافقتك على $what. أنتظرك خمس دقائق." else "I need your approval: $what. I'll wait five minutes.", graph.settings.settings.first()) }
+  val ok = ApprovalCenter.ask(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.Tap(ai.mirsad.tools.Selector(text = o.say(ar)))), "payment", what, box.timeoutMs)
+  runCatching { app.getSystemService(android.app.NotificationManager::class.java)?.cancel(PAY_NOTE) }
   box.resolve(id, ok)
   _ui.value = _ui.value.copy(approvals = box.all())
-  log(JournalEntry.PAY, if (ok) "وافقت على الدفع" else "أُلغي الدفع (لا موافقة خلال 5 دقائق أو رُفض) وأكملت الوردية")
+  runCatching { graph.security.log("payment", (if (ok) "approved: " else "declined: ") + o.say(false)) }
+  if (_ui.value.armed) log(JournalEntry.PAY, if (ok) "وافقت على ${o.say(true)}" else "أُلغي الدفع (لا موافقة خلال 5 دقائق أو رُفض) وأكملت الوردية")
   return ok
+ }
+
+ /** الموافقة من الإشعار دون مغادرة صفحة الدفع؛ على أندرويد 12 فأحدث لا تعمل والهاتف مقفل. */
+ private fun payNotice(id: Long, what: String, ar: Boolean) {
+  val nm = app.getSystemService(android.app.NotificationManager::class.java) ?: return
+  if (!nm.areNotificationsEnabled()) return
+  nm.createNotificationChannel(android.app.NotificationChannel("payments", if (ar) "موافقات الدفع" else "Payment approvals", android.app.NotificationManager.IMPORTANCE_HIGH))
+  fun act(ok: Boolean, label: String): android.app.Notification.Action {
+   val i = android.app.PendingIntent.getBroadcast(app, if (ok) 61 else 62, android.content.Intent(app, PayAnswerReceiver::class.java).putExtra("id", id).putExtra("ok", ok), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+   return android.app.Notification.Action.Builder(null, label, i).apply { if (android.os.Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build()
+  }
+  val n = android.app.Notification.Builder(app, "payments").setSmallIcon(R.drawable.ic_notification).setContentTitle(if (ar) "موافقتك على الدفع" else "Approve this payment")
+   .setContentText(what).setStyle(android.app.Notification.BigTextStyle().bigText(what)).setOngoing(true)
+   .addAction(act(true, if (ar) "أوافق" else "Approve")).addAction(act(false, if (ar) "أرفض" else "Decline")).build()
+  runCatching { nm.notify(PAY_NOTE, n) }
  }
 
  /** رد الرفيق أثناء الوردية؛ يعيد null إن لم يكن الكلام موجهاً للوردية فيكمل كأمر عادي. */
@@ -354,4 +379,6 @@ class ShiftController(private val app: android.app.Application, private val grap
  }
 
  private fun release() { runCatching { lock?.takeIf { it.isHeld }?.release() }; lock = null }
+
+ private companion object { const val PAY_NOTE = 53 }
 }

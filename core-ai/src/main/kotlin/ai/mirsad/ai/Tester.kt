@@ -63,7 +63,7 @@ class ProviderTester(private val client: ChatClient = ChatClient()) {
 
 /**
  * الموجّه: يختار المزودين المفعّلين حسب الاستخدام والقدرة المطلوبة والأولوية وآخر حالة.
- * يجرب التالي فقط إذا فشل الطلب قبل وصول أي رد أو بسبب حد الاستخدام أو عطل الخادم،
+ * أي فشل ينقل الطلب إلى المزود التالي: نموذج موقوف أو طلب مرفوض عند أحدهم قد يقبله غيره.
  * ولا يعيد نفس الطلب لنفس المزود.
  */
 object Router {
@@ -74,18 +74,12 @@ object Router {
   all.filter { it.enabled && usage in it.usages && (!needVision || it.capabilities.vision != false) }
    .sortedWith(compareBy<ProviderConfig> { Cooldown.cooling(it.id) }.thenBy { it.lastStatus == ConnectionStatus.ERROR }.thenBy { it.priority }.thenBy { it.name })
 
- fun shouldFallback(e: Throwable): Boolean {
-  val p = e as? ProviderException ?: return false
-  return p.beforeResponse || p.code == ErrorCode.QUOTA || p.http in 500..599 || p.code == ErrorCode.AUTH
- }
-
- suspend fun <T> firstSuccess(list: List<ProviderConfig>, call: suspend (ProviderConfig) -> T): Pair<ProviderConfig, T> {
+ suspend fun <T> firstSuccess(list: List<ProviderConfig>, onFail: (ProviderConfig, Throwable) -> Unit = { _, _ -> }, call: suspend (ProviderConfig) -> T): Pair<ProviderConfig, T> {
   var last: Throwable = ProviderException(ErrorCode.UNSUPPORTED, message = "no provider")
   for (cfg in list) {
    try { return (cfg to call(cfg)).also { working.value = cfg.name } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) {
-    last = e
+    last = e; onFail(cfg, e)
     if ((e as? ProviderException)?.code == ErrorCode.QUOTA) Cooldown.hit(cfg.id)
-    if (!shouldFallback(e)) break
    }
   }
   throw last

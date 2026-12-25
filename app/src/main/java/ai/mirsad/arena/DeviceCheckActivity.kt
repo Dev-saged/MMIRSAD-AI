@@ -34,7 +34,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
@@ -144,5 +144,62 @@ class DeviceCheckActivity : ComponentActivity() {
   val end = withTimeoutOrNull(240_000) { m.state.first { it.phase != ai.mirsad.agent.MissionPhase.IDLE && !it.active } } ?: m.state.value
   val fields = screen.observe()?.elements?.filter { it.editable }?.joinToString(" | ") { "${it.desc}=${it.text}" }
   log("form ${end.phase} decisions=${end.counters.decisions} actions=${end.counters.actions} ms=${System.currentTimeMillis() - end.startedAt} fields=$fields log=${end.log}")
+ }
+
+ /** ينفذ أمراً كما يقوله صاحبه ويسجل كل خطوة ونتيجتها، وشاشة يوتيوب كما تُقرأ حين تتعثر خطوة. */
+ private suspend fun run(graph: ai.mirsad.AppGraph, tag: String, said: String, limitMs: Long): String {
+  val started = System.currentTimeMillis()
+  val watch = graph.scope.launch { var seen = ""; graph.templates.run.collect { r -> val now = "${r.current + 1}/${r.stages.size} ${r.phase} ${r.now}"; if (now != seen) { seen = now; log("$tag $now".replace('\n', ' ')) } } }
+  val dump = graph.scope.launch { var last = -1; while (true) { delay(2_500); val v = ai.mirsad.accessibility.AccessibilityHub.service.value?.snapshot()?.state ?: continue
+   if (v.signature != last && (v.pkg.contains("youtube") || v.pkg.contains("chrome"))) { last = v.signature; v.elements.filter { it.label.isNotBlank() }.take(45).chunked(9).forEachIndexed { i, c -> log("$tag screen$i ${v.pkg.substringAfterLast('.')} " + c.joinToString(" | ") { "${it.role}${if (it.clickable) "*" else ""}:${it.resourceId?.substringAfter('/').orEmpty()}:${it.text.take(40)}~${it.desc.take(70)}" }.replace('\n', ' ')) } } } }
+  val r = withTimeoutOrNull(limitMs) { graph.desk.handle(said, "text", graph.settings.settings.first()).await() }
+  watch.cancel(); dump.cancel()
+  val end = graph.templates.run.value
+  graph.brains.trace.all().filter { it.first >= started }.forEach { log("$tag trace ${it.second}") }
+  log("$tag RESULT ${end.phase} stages=${end.stages.joinToString(",") { it.name.take(1) }} ms=${System.currentTimeMillis() - started} «$said» => ${r.toString().replace('\n', ' ').take(900)}")
+  return end.phase.name
+ }
+
+ private suspend fun steps(graph: ai.mirsad.AppGraph) {
+  val model = graph.planner.localPath(graph.settings.settings.first().copy(localModel = "gemma-4-e2b")) != null
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = if (model) "gemma-4-e2b" else "", dryRunFirst = false) }
+  delay(500)
+  val pm = packageManager
+  log("steps model=$model online=${graph.voice.online()} youtube=${runCatching { pm.getPackageInfo("com.google.android.youtube", 0).versionName }.getOrNull()} chrome=${runCatching { pm.getPackageInfo("com.android.chrome", 0).versionName }.getOrNull()}")
+  run(graph, "steps", "ممكن تفتح اليوتيوب وتبحث عن ساجد العبادلة وتقوم بتشغيل أي فيديو له بجودة 144 ثم تسمع أول 15 ثانية ثم تخرج وتقوم بدخول على متصفح كروم وتبحث عن ساجد العبادلة وتعطيني بعض معلومات عنه؟", 600_000)
+ }
+
+ private suspend fun dialect(graph: ai.mirsad.AppGraph) {
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
+  delay(500); var ok = 0
+  val all = listOf(
+   "بدي تفوت على الإعدادات وتدخل على Battery وبعدها ارجع", "افتحلي الساعة وبعدين استنى 5 ثواني وسكرها", "دورلي بجوجل على عاصمة اليابان وقولي شو هي",
+   "خش على الإعدادات وادخل على Display ثم اطلع وافتح الساعة", "ممكن تفتح كروم وتبحث عن طقس غزة وتلخصلي النتيجة", "افتح الإعدادات وشغل Airplane mode ثم اخرج",
+   "روح ع الإعدادات وفوت على Storage واقرالي كم المساحة المستخدمة", "افتح جهات الاتصال ثم انتظر 3 ثواني ثم اخرج وافتح التقويم", "ابحث عن مساحة فلسطين واعطيني الجواب وبعدين افتح الإعدادات", "عايزك تفتح الملفات وبعدين ترجع وتفتح الكاميرا")
+  for ((i, said) in all.withIndex()) if (run(graph, "dialect$i", said, 300_000) == "DONE") ok++
+  log("dialect SCORE $ok/${all.size}")
+ }
+
+ /** النموذج المحلي ملف تالف عمداً، ومزود يعمل داخل الجهاز: هل يكمل السحابي من الخطوة نفسها؟ */
+ private suspend fun relay(graph: ai.mirsad.AppGraph) {
+  java.io.File(noBackupFilesDir, "models/imported").apply { mkdirs() }.resolve("model.litertlm").writeBytes(ByteArray(2_000_000) { 7 })
+  val server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")); var asked = 0
+  val job = graph.scope.launch(Dispatchers.IO) { while (true) runCatching { server.accept().use { c ->
+   val input = c.getInputStream().bufferedReader(); var length = 0
+   while (true) { val l = input.readLine() ?: break; if (l.isEmpty()) break; if (l.startsWith("content-length:", true)) length = l.substringAfter(':').trim().toInt() }
+   val bytes = StringBuilder(); var got = 0; while (got < length) { val ch = input.read(); if (ch < 0) break; bytes.append(ch.toChar()); got += ch.toChar().toString().toByteArray().size }
+   val body = bytes.toString().replace("\\\"", "\""); asked++
+   val row = Regex("#(\\d+) [A-Z_]+ \"Battery\"").find(body.substringAfter("<screen"))
+   val move = when { "اضغط على «Battery»" in body.substringBefore("<screen") -> "{\"move\":\"finish\",\"summary\":\"وصلت عبر السحابي\"}"; row != null -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"tap\",\"target\":{\"id\":${row.groupValues[1]}}}]}"; else -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"scroll\",\"direction\":\"DOWN\"}]}" }
+   val out = "{\"choices\":[{\"message\":{\"content\":${kotlinx.serialization.json.JsonPrimitive(move)}}}]}".toByteArray()
+   c.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(out); flush() } } } }
+  val kind = ai.mirsad.ai.ProviderKind.OLLAMA
+  val dead = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود متوقف", "http://127.0.0.1:9/v1/", "x", kind.connection, priority = 0))
+  val live = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود بديل", "http://127.0.0.1:${server.localPort}/v1/", "x", kind.connection, priority = 1))
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "imported", dryRunFirst = false) }; delay(500)
+  run(graph, "relay", "ممكن تفتح الإعدادات وتدخل على Battery ثم ترجع", 240_000)
+  log("relay asked=$asked")
+  job.cancel(); server.close(); listOfNotNull(dead, live).forEach { graph.providers.delete(it) }
+  java.io.File(noBackupFilesDir, "models/imported").deleteRecursively()
  }
 }
