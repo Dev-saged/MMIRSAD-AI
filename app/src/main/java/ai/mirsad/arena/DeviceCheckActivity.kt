@@ -167,6 +167,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val pm = packageManager
   log("steps model=$model online=${graph.voice.online()} youtube=${runCatching { pm.getPackageInfo("com.google.android.youtube", 0).versionName }.getOrNull()} chrome=${runCatching { pm.getPackageInfo("com.android.chrome", 0).versionName }.getOrNull()}")
   run(graph, "steps", "ممكن تفتح اليوتيوب وتبحث عن ساجد العبادلة وتقوم بتشغيل أي فيديو له بجودة 144 ثم تسمع أول 15 ثانية ثم تخرج وتقوم بدخول على متصفح كروم وتبحث عن ساجد العبادلة وتعطيني بعض معلومات عنه؟", 600_000)
+  delay(1_500); run(graph, "chrome", "ممكن تدخل على متصفح كروم وتبحث عن عاصمة اليابان وتعطيني بعض معلومات عنها وبعدين تخرج", 240_000)
  }
 
  private suspend fun dialect(graph: ai.mirsad.AppGraph) {
@@ -189,8 +190,8 @@ class DeviceCheckActivity : ComponentActivity() {
    while (true) { val l = input.readLine() ?: break; if (l.isEmpty()) break; if (l.startsWith("content-length:", true)) length = l.substringAfter(':').trim().toInt() }
    val bytes = StringBuilder(); var got = 0; while (got < length) { val ch = input.read(); if (ch < 0) break; bytes.append(ch.toChar()); got += ch.toChar().toString().toByteArray().size }
    val body = bytes.toString().replace("\\\"", "\""); asked++
-   val row = Regex("#(\\d+) [A-Z_]+ \"Battery\"").find(body.substringAfter("<screen"))
-   val move = when { "اضغط على «Battery»" in body.substringBefore("<screen") -> "{\"move\":\"finish\",\"summary\":\"وصلت عبر السحابي\"}"; row != null -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"tap\",\"target\":{\"id\":${row.groupValues[1]}}}]}"; else -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"scroll\",\"direction\":\"DOWN\"}]}" }
+   val row = Regex("#(\\d+) [A-Z_]+ \"Battery\"").find(body.substringAfterLast("<screen app="))
+   val move = when { "اضغط على «Battery»" in body.substringBeforeLast("<screen app=") -> "{\"move\":\"finish\",\"summary\":\"وصلت عبر السحابي\"}"; row != null -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"tap\",\"target\":{\"id\":${row.groupValues[1]}}}]}"; else -> "{\"move\":\"act\",\"steps\":[{\"verb\":\"scroll\",\"direction\":\"DOWN\"}]}" }
    val out = "{\"choices\":[{\"message\":{\"content\":${kotlinx.serialization.json.JsonPrimitive(move)}}}]}".toByteArray()
    c.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(out); flush() } } } }
   val kind = ai.mirsad.ai.ProviderKind.OLLAMA

@@ -24,12 +24,12 @@ object Obstacles {
  private val adMarks = Regex("(?:^|\\s)(?:sponsored|visit advertiser|اعلان ممول|دعايه|برعايه|زياره المعلن|زياره موقع المعلن)(?:\\s|$)|^(?:ad|اعلان)(?:$|\\s*[·•:.]|\\s\\d)|^\\d+ (?:of|من) \\d+ [·•]")
  private val permission = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.samsung.android.permissioncontroller")
 
- private fun all(e: UiElement) = listOf(e.text, e.desc).filter { it.isNotBlank() }.map { TextSafety.normalizeArabic(it).trim() }
+ private fun all(e: UiElement) = listOf(e.text, e.desc).filter { it.isNotBlank() }.map { TextSafety.normalizeArabic(TextSafety.clean(it, 200)) }
 
  fun isYouTube(pkg: String) = pkg == "com.google.android.youtube"
 
  /** زر تخطي الإعلان إن ظهر. */
- fun skip(s: ScreenState): UiElement? = s.elements.firstOrNull { e -> e.enabled && all(e).any { it in skip || isYouTube(s.pkg) && it in skipInPlayer } || e.resourceId?.endsWith("/skip_ad_button") == true }
+ fun skip(s: ScreenState): UiElement? = s.elements.firstOrNull { e -> e.enabled && all(e).any { it in skip || isYouTube(s.pkg) && it in skipInPlayer } || e.clickable && e.resourceId?.substringAfter('/')?.contains("skip_ad") == true }
 
  /** هل يعمل إعلان الآن في المشغّل؟ وقته لا يُحسب من وقت الفيديو. */
  fun ad(s: ScreenState): Boolean = skip(s) != null || isYouTube(s.pkg) && s.elements.any { e -> e.resourceId?.let { it.endsWith("/ad_progress_text") || it.endsWith("/ad_badge") || it.endsWith("/visit_advertiser") } == true || (e.bounds.top < s.height * 45 / 100 || s.height == 0) && all(e).any { it.length < 40 && adMarks.containsMatchIn(it) } }
@@ -98,7 +98,8 @@ class Path(private val errand: Errand, private val topic: String = "") : Mission
 
 /** قراءة شاشة يوتيوب: النتائج والمشغّل وقائمة الجودة، بالعربية والإنجليزية. */
 object Player {
- private fun n(s: String?) = TextSafety.normalizeArabic(s.orEmpty())
+ /** علامات الاتجاه الخفية والأرقام الهندية في الواجهة العربية تُوحَّد قبل المطابقة. */
+ private fun n(s: String?) = TextSafety.normalizeArabic(TextSafety.clean(s.orEmpty(), 300)).map { if (it in '٠'..'٩') '0' + (it - '٠') else it }.joinToString("")
  private val length = Regex("\\d+ (?:seconds?|minutes?|hours?|ثانيه|ثواني|ثوان|دقيقه|دقائق|ساعه|ساعات)|(?:دقيقه|دقيقتان|ثانيه|ساعه) ")
  private val plays = Regex("play video|تشغيل الفيديو|تشغيل فيديو")
  private val not = Regex("sponsored|play short|تشغيل فيديو قصير|تشغيل short|(?:^|\\W)shorts?(?:\\W|$)|playlist|قائمه تشغيل|mix|مزيج|^(?:ad|اعلان)(?:\\W|$)|subscribe|اشترك|live now|بث مباشر")

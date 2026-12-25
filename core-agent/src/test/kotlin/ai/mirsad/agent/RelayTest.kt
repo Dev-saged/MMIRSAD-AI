@@ -57,6 +57,21 @@ class RelayTest {
   assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals("144p", phone.done.last()); assertNull(path.note)
  }
 
+ @Test fun readsTheArabicPlayer() {
+  val menu = player(el("\u200Eالجودة\u200E", "الجودة • تلقائية (‎٣٦٠p‎)", top = 1500))
+  assertEquals("\u200Eالجودة\u200E", Player.qualityRow(menu)!!.text)
+  assertEquals(listOf(720, 144), Player.levels(player(el("\u200E720p"), el("‎١٤٤p‎"))).map { it.first })
+  assertNotNull(Player.advanced(player(el("متقدّمة"))))
+  assertEquals(1, Player.videos(screen(el("", "شرح مونتاج - ٣ دقائق، ٢٠ ثانية - ساجد العبادلة - تشغيل الفيديو"), el("", "إعلان · تطبيق توصيل - ٣٠ ثانية - تشغيل الفيديو")), "ساجد").size)
+  assertNotNull(Obstacles.skip(player(el("تخطّي")))); assertTrue(Obstacles.ad(player(el("إعلان ممول · ١ من ٢", role = Role.TEXT, top = 500))))
+  assertEquals("ليس الآن", Obstacles.popup(screen(el("تفعيل الإشعارات؟", role = Role.TEXT), el("تفعيل"), el("ليس الآن")))!!.text)
+ }
+
+ @Test fun scrollingToTheEndIsNotAFailure() {
+  val s = "no effect: " + Describe.action(AgentAction.Scroll(Direction.DOWN), true)
+  assertEquals(0, Relay.trailing(listOf("اضغط على «أ»", s, s))); assertEquals(2, Relay.trailing(listOf("اضغط على «أ»", "failed: اضغط", s, "no effect: اضغط على «ب»")))
+ }
+
  @Test fun picksTheLowestAndSaysSo() = runTest(StandardTestDispatcher()) {
   val phone = qualityPhone("1080p60 HD", "480p", "240p"); val path = Path(Errand(Act.QUALITY, "youtube", "144"))
   go(phone, Relay(path, emptyList()))

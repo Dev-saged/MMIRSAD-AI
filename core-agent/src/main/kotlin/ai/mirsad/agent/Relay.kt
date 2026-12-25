@@ -58,11 +58,12 @@ class Relay(
  private class Got(val move: MissionMove?)
 
  companion object {
+  private val SCROLL = "no effect: " + Describe.action(ai.mirsad.tools.AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN), true).substringBefore(' ')
   /** كم خطوة فاشلة في آخر السجل دون نجاح بينها. البحث بالتمرير والانتظار ليسا فشلاً. */
   fun trailing(recent: List<String>): Int {
    var n = 0
    for (l in recent.asReversed()) {
-    if (l.startsWith("wait") || l.startsWith("atlas:") || l.startsWith("screen moved") || l.startsWith("no effect: مرر") || l.startsWith(LocalDriver.EARLIER)) continue
+    if (l.startsWith("wait") || l.startsWith("atlas:") || l.startsWith("screen moved") || l.startsWith(SCROLL) || l.startsWith(LocalDriver.EARLIER)) continue
     if (LocalDriver.did(l)) return n
     n++
    }
