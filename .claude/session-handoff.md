@@ -1,11 +1,13 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-24, 1.20.0)
-- After reviewing Stardive (github.com/DanielOu1208/stardive) Sajed approved five points: whole-word gate, several steps per decision, re-check before touch, no blind repeats, spoken correction. All done.
-- Proven on the emulator (CI run 51652388125): the offline Battery mission takes about 11-13 s (14-22 s before), a two-field form takes 2 decisions, a mission leaves a nested page, "لا، قصدي Display" redirects it.
-- Found by reading the log of a green run: remembered routes looped between look-alike Settings pages; fixed (names only, no Back/Scroll). Always read brain.txt and fix.txt, not only the job color.
-- Known gap, left as is and reported to Sajed: in the shift, a payment he approves is still refused by `PermitGate.check` ("forbidden in missions") because `isHard` includes payment. Nothing is paid automatically either way. Needs his decision.
-- Not verified on a real phone: everything since 1.17.0, hands-free talk, torch, Bluetooth and brightness on Samsung.
+## State (2026-12-25, 1.21.0)
+- Sajed's three-phase request. Phase 1 (diagnosis) presented, phase 2 built after his «ابدأ», phase 3 table delivered; nothing from the table is approved yet.
+- Root cause he hit: Hybrid sent every compound command to the cloud only and swallowed the failure. Now local first: see "Stepped commands" and "Who drives a step" in docs/repo-map.md.
+- Device evidence (CI run 51798283138, API 34, Gemma only): 13 of 14 dialect commands finished. The miss: Maps did show the city but wrote it in English; `Results.filled` accepts that now and the release check covers it. Handover from a corrupt local model through a dead provider to a live one: API 29 and 34.
+- Not provable here: the YouTube app on the emulator is outdated and Google's servers refuse it (400 / "Update available"). Play, 144p, the 15 s timer and ad skipping are tested on simulated screens only, with labels as known for the current app. No real payment was ever tried. No real cloud key was used, only a fake local provider.
+- When a ready path fails, the diagnostics report has a "Routing" section with who was asked, why it moved on, and the names on that screen. One report from his phone is enough to fix a YouTube label.
+- Unknown still: why his cloud call failed on 2026-12-25. The report now records it.
+- Read the logs, not the job colour: `steps.txt`, `relay.txt`, `dialect.txt`, `fix.txt` in the e2e artifacts.
 - Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin`. Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
 
 ## Added in 1.13–1.14
@@ -44,5 +46,6 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- Sajed installs 1.20.0 and tries: a command that ends in a page, a correction while it runs, search inside YouTube, and tapping the inbox. If anything fails, ask for the diagnostics report ("last mission:" line).
-- Suggested, not started: skeletons instead of the remaining spinners (`ui_audit.py` lists them), a Home Screen widget for the talk button.
+- He installs 1.21.0 and says his YouTube command 10 times with mode «محلي فقط» (target 9/10), then 10 compound commands on other apps (target 8/10). If any stops, ask for Settings → Diagnostics → share.
+- Then he chooses from the phase 3 table (notification access, triggers by time/notification, GPU for Gemma, assistant role, safe-step countdown, benchmark set).
+- Suggested, not started: shift and long missions still think cloud first; free chat in Hybrid asks the cloud first.

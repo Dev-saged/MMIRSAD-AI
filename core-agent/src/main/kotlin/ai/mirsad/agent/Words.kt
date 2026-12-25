@@ -27,6 +27,8 @@ object Words {
 
  private val search = phrases("بحث", "ابحث", "search", "find", "query")
 
+ fun isSearchLabel(e: UiElement): Boolean = has(of(listOf(e.text, e.desc, e.resourceId?.substringAfter('/').orEmpty()).joinToString(" ")), search)
+
  /** حقل بحث: الإدخال فيه يبحث ولا يرسل شيئاً لأحد. */
  fun isSearchField(e: UiElement?): Boolean = e != null && (e.role == Role.SEARCH || e.editable && has(of(listOf(e.hint, e.desc, e.resourceId?.substringAfter('/').orEmpty()).joinToString(" ")), search))
 }

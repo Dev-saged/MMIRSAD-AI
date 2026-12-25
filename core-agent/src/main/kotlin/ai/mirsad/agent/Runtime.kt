@@ -47,6 +47,8 @@ data class Settle(val elapsedMs: Long, val meanGapMs: Long?, val loading: Boolea
 
 interface ScreenPort {
  suspend fun observe(): ScreenState?
+ /** الشاشة كما هي دون إزالة أي عائق: على صفحة الدفع لا يُضغط شيء نيابة عن صاحبها. */
+ suspend fun look(): ScreenState? = observe()
  fun unlocked(): Boolean
  /** ينتظر حتى تهدأ الشاشة (لا أحداث تغيير خلال نافذة السكون) أو ينتهي الحد الأقصى. */
  suspend fun settle(quietMs: Long, maxMs: Long): Settle { kotlinx.coroutines.delay(quietMs); return Settle(quietMs, null, false, true) }

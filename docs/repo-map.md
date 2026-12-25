@@ -38,7 +38,7 @@
 - Native libs fetched with pinned SHA (sherpa-onnx) or pinned JitPack group (Tesseract); never committed.
 - MCP calls and model-typed text are always HIGH; skill-typed text treated like rules (user-provided).
 - Release signing only from repository secrets; evaluation-signed builds are never published.
-- Payments are never automated: outside a shift they are refused; inside a shift they wait for the owner up to 5 minutes, then are cancelled and the shift continues.
+- Payments (1.21, Sajed's rule of 2026-12-25): one approval of payee + amount completes the operation; a change in either asks again; a bank code or biometric waits for him; an unknown result is never retried. `core-agent/Payments.kt` (`PayScreen` reads payee/amount/result, `PayGuard`, `PayLedger`) → `MissionEngine.paid`; `app/Payments.kt` (`PayStore` keeps status 7 days by hash, `PayAnswerReceiver`), `ShiftController.askPay` (notification with Approve/Decline).
 - The shift summary reads only from the ledger, so it never states a number that wasn't observed.
 - LiteRT-LM 0.21.0 with Kotlin 2.4.21 (KGP on the root `buildscript` classpath, over AGP's built-in 2.2.10). 0.16.1 and 0.17.1 cannot open the current Gemma 4 E2B file; 0.19.1 and 0.21.0 can. onnxruntime-android 1.28.2 is not on Maven, so the diacritizer is pure Kotlin.
 - One entry for everything said or typed, from any screen or the wake word: `Desk.handle` → `Quick.parse` (instant, no model) → rules/skills → `TalkHub.ask` → `act` (plan or mission). A question never becomes a command (`Talk.isQuestion`); the model answers `DO` alone when talk is really a request to act.
@@ -53,11 +53,23 @@
 - Motion helpers (1.19): `RevealOf`, `softColor`, `LazyItemScope.row()` in `MirsadMotion.kt`; `ui_audit.py` now knows the project helpers.
 - Quick commands: `QuickActions`. Android blocks apps from toggling Wi-Fi/Bluetooth, so it opens the system panel and taps the switch (`SwitchFinder`), then pages through the quick-settings tiles (they open on the last visited page; Android 14 has no switch on the Bluetooth settings page), re-taps only while the switch still shows the old state, and reports the state it read back. `QuickActions.seen` (diagnostics screen, "panel:") records what the panel showed on failure. "Who made you?" has a fixed answer (`Talk.maker`).
 - Offline voices: `LocalVoice.voices`; Kareem (Piper, MIT) and four speakers of Supertonic 3 (OpenRAIL-M, commercial use allowed with use-based restrictions, notice in release notes). Measured on 23 sentences (sherpa 2.0.4, Whisper small, UTMOS): Kareem 4.1/6.4% CER, 3.35; Salim 4.3/5.9%, 3.48; Faris 5.1/4.9%, 3.42; Layan 2.0/4.4%, 3.50; Hala 6.1/6.4%, 3.72. Rejected: Nabra-82M/7M (11–13% CER, 2.5–2.8, merges emphatic letters).
-- Offline brain: `LocalDriver` decides one flat JSON move per screen (`MissionEngine(needsNetwork=false)`); a whole plan from the phone model is unreliable. Hybrid order: provider when online, local model when offline or when the provider fails (`PlanningService.LOCAL_STEPS`). Switches are tapped only when the command asks to toggle.
+- Offline brain: `LocalDriver` decides one flat JSON move per screen (`MissionEngine(needsNetwork=false)`); a whole plan from the phone model is unreliable. Hybrid order since 1.21: local first, cloud only as a fallback (see Stepped commands). Switches are tapped only when the command asks to toggle.
 - Voice path: `SpokenText` (numbers, time, Latin names → Arabic words) → `Tashkeel` → `ArabicPhonemes` → sherpa `GenerationConfig.phonemeCodepoints`. Measured on sherpa 2.0.4 with Whisper-small: 4.1% CER vs 5.0% for the original espeak phonemes (15 sentences, 4 runs each).
 - Kareem noise 0.45/0.6. Pausal endings (no final vowel, ة → ه) measured equal to full endings (4.7% vs 4.6% CER) and kept because spoken Arabic does it.
 
+- Stepped commands (1.21): `core-planner/Errands.kt` splits any dialect into `Errand(act, app, value)` by verb after a joiner, no model; `core-agent/Splitter.kt` asks local Gemma only when a clause was not understood and rejects a reply that drops a known act or adds words he never said. `Stage.of` turns errands into stages with a success condition. `TemplateController.take/runStage` runs them.
+- Who drives a step: `core-agent/Relay.kt` = ready path (`Paths.kt`: `Path`, `Reach`, `Player`, `Results`) → local `LocalDriver` → each cloud provider in order. Moves on after two failures in a row, a timeout or `BrainDown(reason)`, and continues from the same screen and log. `app/Brains.kt` builds the rungs, heals a retired model id from the live list, and keeps `RunTrace` (report section "Routing").
+- `ClearScreen` wraps the screen for owner commands: skips ads, refuses welcome/notification dialogs by exact name, and presses Back on a window Android hides from accessibility (Android 14 permission dialogs give a null root). `ScreenPort.look()` is the raw view; payment pages use it so nothing is pressed for him.
+- Search opens results by link where the app supports it (`SearchLinks`), else `Path.search` types in the app's own field.
+- Shift stages and long missions still think cloud first (`brainComplete`): not part of the 1.21 request.
+- Providers checked in official docs on 2026-12-25: Gemini `gemini-3.5-flash-lite` first (free tier, sees images; `gemini-2.5-flash` was retired and rerouted on Dec 1), Groq `openai/gpt-oss-120b` second (30 RPM, 1K RPD, 8K TPM, 200K TPD; no images; `llama-3.3-70b-versatile` shut down Aug 16), OpenRouter `:free` third (50/day). Cerebras free is now a 30-day $5 trial that needs a payment method. Thinking models get `reasoning_effort=low` and 1500 extra tokens or the reply comes back empty; Gemini gets no `temperature`.
+
 ## Solved bugs
+- Compound command stopped with "needs a cloud provider" in Hybrid (1.20): `PlanningService.plan` returned STAGED before looking at the local model, and `cloudComplete` swallowed the reason with `getOrNull()`. Fixed by local-first routing and `Relay`.
+- One provider refusing (400/404) stopped the whole chain: `Router.shouldFallback`. Removed; any failure moves on.
+- Everything after one step failed with "opened but not shown": the notification shade stayed open and covered the app. `closeShade()` first.
+- Page read before it loaded: the query is in the address bar immediately. Wait for real text (`Results.of`, long lines) before reading.
+- «تدخل على Battery» looped after arriving: `LocalDriver.arrived` knew imperatives only. Uses `Errands.opens`.
 - Missing gradle-wrapper.jar broke every CI build (0.2.2).
 - Calendar package mismatch in `<queries>` (0.2.2). `Observer.onInterrupt` cleared the service reference (0.2.2).
 - Cross-module smart cast on `resourceId` (0.4.0): use locals.

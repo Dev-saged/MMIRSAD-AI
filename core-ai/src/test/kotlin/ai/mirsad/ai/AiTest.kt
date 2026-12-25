@@ -38,10 +38,31 @@ class AiTest {
   assertEquals("2", cfg.id); assertEquals("ok", out); assertEquals(2, calls)
  }
 
- @Test fun badRequestDoesNotFallBack() {
-  var calls = 0
-  assertThrows(ProviderException::class.java) { runBlocking { Router.firstSuccess(listOf(openai, anthropic)) { calls++; throw ProviderException(ErrorCode.UNKNOWN, 400) } } }
-  assertEquals(1, calls)
+ @Test fun anyRefusalMovesToTheNextProvider() = runBlocking {
+  for (e in listOf(ProviderException(ErrorCode.UNKNOWN, 400), ProviderException(ErrorCode.NOT_FOUND, 404))) {
+   val failed = mutableListOf<String>()
+   val (cfg, _) = Router.firstSuccess(listOf(openai, anthropic), { c, _ -> failed += c.id }) { p -> if (p.id == "1") throw e else "ok" }
+   assertEquals("2", cfg.id); assertEquals(listOf("1"), failed)
+  }
+  assertThrows(ProviderException::class.java) { runBlocking { Router.firstSuccess(listOf(openai, anthropic)) { throw ProviderException(ErrorCode.UNKNOWN, 400) } } }
+  Unit
+ }
+
+ @Test fun aRetiredModelIsNamedAsSuch() = runBlocking {
+  val c = ChatClient(fake { 400 to """{"error":{"code":"model_decommissioned","message":"The model `llama-3.3-70b-versatile` has been decommissioned and is no longer supported."}}""" })
+  val e = runCatching { c.complete(openai, "sk-abcdefghijklmnopqrstuvwxyz", "s", "u") }.exceptionOrNull() as ProviderException
+  assertEquals(ErrorCode.NOT_FOUND, e.code); assertTrue(e.message!!.contains("decommissioned"))
+  val leak = ChatClient(fake { 401 to """{"error":{"message":"Bad key gsk_abcdefghijklmnopqrstuvwxyz0123"}}""" })
+  assertFalse((runCatching { leak.complete(openai, "k", "s", "u") }.exceptionOrNull()!!.message!!).contains("gsk_abc"))
+ }
+
+ @Test fun thinkingModelsGetRoomAndNoTemperature() = runBlocking {
+  var body = ""
+  val c = ChatClient(fake { r -> body = okio.Buffer().also { r.body!!.writeTo(it) }.readUtf8(); 200 to """{"choices":[{"message":{"content":"{}"}}]}""" })
+  c.complete(openai.copy(kind = ProviderKind.GEMINI, modelId = "gemini-3.5-flash-lite"), "k", "s", "u", maxTokens = 500, json = true)
+  assertFalse(body, body.contains("temperature")); assertTrue(body, body.contains("\"max_tokens\":2000") && body.contains("reasoning_effort") && body.contains("json_object"))
+  c.complete(openai, "k", "s", "u", maxTokens = 500)
+  assertTrue(body, body.contains("temperature") && !body.contains("reasoning_effort"))
  }
 
  @Test fun routerRespectsUsageAndVision() {

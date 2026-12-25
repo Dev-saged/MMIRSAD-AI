@@ -10,7 +10,7 @@ object Apps {
   AppAlias("whatsapp", "واتساب", "WhatsApp", listOf("واتساب", "واتس اب", "واتس", "الواتس", "whatsapp", "whats app"), listOf("com.whatsapp", "com.whatsapp.w4b")),
   AppAlias("chrome", "كروم", "Chrome", listOf("كروم", "جوجل كروم", "المتصفح", "متصفح", "chrome", "browser"), listOf("com.android.chrome")),
   AppAlias("youtube", "يوتيوب", "YouTube", listOf("يوتيوب", "اليوتيوب", "youtube"), listOf("com.google.android.youtube")),
-  AppAlias("settings", "الإعدادات", "Settings", listOf("الاعدادات", "اعدادات", "الضبط", "settings"), listOf("com.android.settings")),
+  AppAlias("settings", "الإعدادات", "Settings", listOf("الاعدادات", "اعدادات", "الضبط", "settings"), listOf("com.android.settings", "com.google.android.settings.intelligence", "com.android.settings.intelligence")),
   AppAlias("maps", "الخرائط", "Maps", listOf("الخرائط", "خرائط", "خرائط جوجل", "maps", "google maps"), listOf("com.google.android.apps.maps")),
   AppAlias("calendar", "التقويم", "Calendar", listOf("التقويم", "تقويم", "الرزنامه", "calendar"), listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar")),
   AppAlias("gmail", "جيميل", "Gmail", listOf("جيميل", "الجيميل", "البريد", "الايميل", "gmail", "email"), listOf("com.google.android.gm")),

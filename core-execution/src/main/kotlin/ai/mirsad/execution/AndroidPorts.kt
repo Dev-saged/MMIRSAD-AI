@@ -120,12 +120,18 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
    is AgentAction.OpenApp -> {
     val pkg = apps.resolve(action.app) ?: return false
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+    // الإعدادات تعود إلى الصفحة الداخلية التي تُركت عليها، فتُفتح من أولها
+    if (pkg == "com.android.settings") intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
     start(intent)
    }
    is AgentAction.WebSearch -> {
-    val uri = Uri.parse("https://www.google.com/search").buildUpon().appendQueryParameter("q", action.query).build()
-    val intent = Intent(Intent.ACTION_VIEW, uri)
-    if (apps.installed("com.android.chrome")) intent.setPackage("com.android.chrome")
+    val app = action.app ?: "chrome"
+    val pkg = if (app == "chrome" || app == "browser") "com.android.chrome".takeIf(apps::installed) else apps.resolve(app) ?: return false
+    val byQuery = Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(android.app.SearchManager.QUERY, action.query)
+    // يوتيوب يستقبل طلب البحث نفسه، وهو أسرع من الرابط
+    if (app == "youtube" && context.packageManager.resolveActivity(byQuery, 0) != null) return start(byQuery)
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ai.mirsad.planner.SearchLinks.of(app, Uri.encode(action.query))))
+    if (pkg != null) intent.setPackage(pkg)
     start(intent)
    }
    AgentAction.Back -> service?.global(AccessibilityService.GLOBAL_ACTION_BACK) == true

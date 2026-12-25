@@ -6,6 +6,7 @@ import ai.mirsad.agent.Talk
 import ai.mirsad.memory.AiMode
 import ai.mirsad.ui.BrandConfig
 import ai.mirsad.memory.AppSettings
+import ai.mirsad.planner.Errands
 import ai.mirsad.planner.Quick
 import ai.mirsad.planner.RulePlanner
 import ai.mirsad.tools.Risk
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -48,8 +50,7 @@ class Desk(private val graph: AppGraph) {
  /** يفتح النموذج المحلي مع أول حرف أو لحظة بدء الكلام، إن كان هو من سيرد. */
  fun prepare(s: AppSettings) {
   graph.scope.launch {
-   val cloud = s.aiMode != AiMode.LOCAL && graph.voice.online() && graph.providers.enabled().isNotEmpty()
-   if (!cloud && s.aiMode != AiMode.CLOUD && graph.planner.prepareEngine(s)) graph.engine.prewarm()
+   if (s.aiMode != AiMode.CLOUD && graph.planner.prepareEngine(s)) graph.engine.prewarm()
   }
  }
 
@@ -67,7 +68,7 @@ class Desk(private val graph: AppGraph) {
   if (graph.agent.state.value.busy) graph.agent.stop("corrected")
   return when (r) {
    is Correction.Result.Command -> Fix(r.text, done)
-   is Correction.Result.Rewrite -> Fix(Correction.accept(r, brainComplete(graph, Correction.SYSTEM, Correction.user(r), 120)), done)
+   is Correction.Result.Rewrite -> Fix(Correction.accept(r, graph.brains.text(graph.settings.settings.first(), "correction", Correction.SYSTEM, Correction.user(r), 120)), done)
   }
  }
 
@@ -90,7 +91,7 @@ class Desk(private val graph: AppGraph) {
   graph.shifts.talk(text, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
 
   val known = runCatching { graph.skills.find(text) }.getOrNull() != null || RulePlanner.plan(text)?.let { p -> p.steps.none { it.note == "sensitive" } } == true
-  val order = known && !(Talk.isQuestion(text) && !RulePlanner.readsScreen(text)) || (Talk.isOrder(text) && !Talk.isQuestion(text))
+  val order = known && !(Talk.isQuestion(text) && !RulePlanner.readsScreen(text)) || ((Talk.isOrder(text) || Errands.isPlan(text)) && !Talk.isQuestion(text))
   if (!order) when (val r = graph.talk.ask(text, s, aloud)) {
    is TalkHub.Reply.Said -> return Result.Talked(r.text)
    is TalkHub.Reply.Failed -> return fail(r.why)

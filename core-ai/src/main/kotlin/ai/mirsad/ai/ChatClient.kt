@@ -46,10 +46,21 @@ class ChatClient(private val http: OkHttpClient = defaultClient()) {
    val src = body.source()
    if (src.request(MAX_BODY + 1)) throw ProviderException(ErrorCode.UNKNOWN, r.code, message = "response too large")
    val text = src.buffer.readUtf8()
-   if (!r.isSuccessful) throw ProviderException(Http.codeOf(r.code), r.code)
+   if (!r.isSuccessful) throw refusal(r.code, text)
    return runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse { throw ProviderException(ErrorCode.UNKNOWN, r.code, message = "invalid json") }
   }
  }
+
+ /** سبب الرفض كما كتبه المزود، بلا مفاتيح. نموذج موقوف يُصنَّف «غير موجود» ولو جاء برمز 400. */
+ private fun refusal(http: Int, body: String): ProviderException {
+  val e = runCatching { Json.parseToJsonElement(body).let { if (it is JsonArray) it.first() else it }.jsonObject["error"] }.getOrNull()
+  val said = when (e) { is JsonObject -> listOfNotNull(e["code"], e["message"]).mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString(": "); is JsonPrimitive -> e.contentOrNull.orEmpty(); else -> "" }
+  val gone = http in setOf(400, 404) && Regex("decommissioned|no longer (?:available|supported)|model.{0,60}(?:not found|does not exist|not exist)|model_not_found", RegexOption.IGNORE_CASE).containsMatchIn(said)
+  return ProviderException(if (gone) ErrorCode.NOT_FOUND else Http.codeOf(http), http, message = ai.mirsad.common.Redact.text(said).replace(Regex("\\s+"), " ").take(160))
+ }
+
+ /** نماذج تفكّر قبل الرد: تفكيرها يُحسب من حد الرد، فيُخفَّض ويُترك له متسع حتى لا يعود الرد فارغاً. */
+ private fun thinks(cfg: ProviderConfig) = cfg.modelId.contains("gpt-oss") && cfg.kind in setOf(ProviderKind.GROQ, ProviderKind.CEREBRAS) || cfg.kind == ProviderKind.GEMINI && Regex("gemini-(?:[3-9]|\\d{2})").containsMatchIn(cfg.modelId)
 
  private fun userContent(cfg: ProviderConfig, text: String, image: ByteArray?): JsonElement {
   if (image == null) return JsonPrimitive(text)
@@ -63,14 +74,18 @@ class ChatClient(private val http: OkHttpClient = defaultClient()) {
   }
  }
 
- suspend fun complete(cfg: ProviderConfig, key: String?, system: String, user: String, maxTokens: Int = 1500, image: ByteArray? = null, withTool: Boolean = false): Completion {
+ suspend fun complete(cfg: ProviderConfig, key: String?, system: String, user: String, maxTokens: Int = 1500, image: ByteArray? = null, withTool: Boolean = false, json: Boolean = false): Completion {
   val started = System.nanoTime()
   val body = if (cfg.kind.protocol == Protocol.ANTHROPIC_MESSAGES) buildJsonObject {
    put("model", cfg.modelId); put("max_tokens", maxTokens); put("system", system); put("temperature", 0)
    putJsonArray("messages") { add(buildJsonObject { put("role", "user"); put("content", userContent(cfg, user, image)) }) }
    if (withTool) putJsonArray("tools") { add(buildJsonObject { put("name", "ping"); put("description", "Connectivity check"); putJsonObject("input_schema") { put("type", "object"); putJsonObject("properties") {} } }) }
   } else buildJsonObject {
-   put("model", cfg.modelId); put("max_tokens", maxTokens); put("temperature", 0)
+   put("model", cfg.modelId); put("max_tokens", if (thinks(cfg)) maxTokens + 1500 else maxTokens)
+   // جوجل أوقفت temperature في نماذجها الحالية، وسترفض الطلب الذي يحملها
+   if (cfg.kind != ProviderKind.GEMINI) put("temperature", 0)
+   if (thinks(cfg)) put("reasoning_effort", "low")
+   if (json && cfg.kind in setOf(ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.CEREBRAS)) putJsonObject("response_format") { put("type", "json_object") }
    putJsonArray("messages") {
     add(buildJsonObject { put("role", "system"); put("content", system) })
     add(buildJsonObject { put("role", "user"); put("content", userContent(cfg, user, image)) })
@@ -78,14 +93,14 @@ class ChatClient(private val http: OkHttpClient = defaultClient()) {
    if (withTool) putJsonArray("tools") { add(buildJsonObject { put("type", "function"); putJsonObject("function") { put("name", "ping"); put("description", "Connectivity check"); putJsonObject("parameters") { put("type", "object"); putJsonObject("properties") {} } } }) }
   }
   val path = if (cfg.kind.protocol == Protocol.ANTHROPIC_MESSAGES) "messages" else "chat/completions"
-  val json = exec(Request.Builder().url(url(cfg, path)).auth(cfg, key).post(body.toString().toRequestBody(JSON)).build())
+  val reply = exec(Request.Builder().url(url(cfg, path)).auth(cfg, key).post(body.toString().toRequestBody(JSON)).build())
   val ms = (System.nanoTime() - started) / 1_000_000
   return if (cfg.kind.protocol == Protocol.ANTHROPIC_MESSAGES) {
-   val blocks = json["content"]?.jsonArray.orEmpty()
+   val blocks = reply["content"]?.jsonArray.orEmpty()
    Completion(blocks.filter { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }, ms,
     blocks.any { it.jsonObject["type"]?.jsonPrimitive?.content == "tool_use" })
   } else {
-   val msg = json["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+   val msg = reply["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
    Completion(msg?.get("content")?.let { if (it is JsonNull) "" else it.jsonPrimitive.content }.orEmpty(), ms, (msg?.get("tool_calls") as? JsonArray)?.isNotEmpty() == true)
   }
  }

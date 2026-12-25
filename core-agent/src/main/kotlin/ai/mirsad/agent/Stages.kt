@@ -2,7 +2,10 @@ package ai.mirsad.agent
 
 import ai.mirsad.common.TextSafety
 import ai.mirsad.planner.ActionParser
+import ai.mirsad.planner.Act
 import ai.mirsad.planner.Apps
+import ai.mirsad.planner.Errand
+import ai.mirsad.planner.Errands
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,7 +17,18 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** مرحلة واحدة من قالب: تطبيق، هدف، علامة نجاح، وهل نجمع نص الشاشة منها. */
 @Serializable
-data class Stage(val app: String, val goal: String, val done: String = "", val collect: Boolean = false)
+data class Stage(val app: String, val goal: String, val done: String = "", val collect: Boolean = false,
+ /** نوع الخطوة وقيمتها حين يعرفها المخطِّط؛ الفارغ هدف حر يقوده العقل. */
+ val act: String = "", val value: String = "", val topic: String = "") {
+ val errand: Errand? get() = runCatching { Act.valueOf(act) }.getOrNull()?.let { Errand(it, app, value, goal) }
+
+ companion object {
+  fun of(list: List<Errand>, ar: Boolean): List<Stage> {
+   var topic = ""
+   return list.map { e -> if (e.act == Act.SEARCH) topic = e.value; Stage(if (e.act == Act.EXIT) "home" else e.app ?: "any", e.title(ar), e.done(ar), e.act == Act.READ, e.act.name, e.value, topic) }
+  }
+ }
+}
 
 /** قالب جاهز للتنفيذ: مراحل بمعاملات {name} تُستبدل عند التشغيل، وتلخيص ختامي اختياري. */
 @Serializable

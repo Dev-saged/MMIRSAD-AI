@@ -61,8 +61,8 @@ internal suspend fun cloudComplete(graph: AppGraph, system: String, user: String
  val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
  if (candidates.isEmpty()) return null
  return runCatching {
-  Router.firstSuccess(candidates) { cfg -> graph.planner.withKeys(cfg) { key -> graph.chat.complete(cfg, key, system, user, maxTokens = maxTokens).text } }.second
- }.getOrNull()
+  Router.firstSuccess(candidates, { c, e -> graph.brains.trace.add("cloud: ${c.name}/${c.modelId} failed: ${(e as? ai.mirsad.ai.ProviderException)?.let { "${it.code} ${it.http} ${it.message}" } ?: e.javaClass.simpleName}") }) { cfg -> graph.brains.ask(cfg, system, user, maxTokens) }.second
+ }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 }
 
 /** إعداد المهمة الأخير: الهدف وملف البائع والتصريح، ليعود المستخدم إليه دون إعادة كتابة. */
