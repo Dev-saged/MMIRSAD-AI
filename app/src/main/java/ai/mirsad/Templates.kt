@@ -220,7 +220,7 @@ class TemplateController(private val app: android.app.Application, private val g
 
  fun start(template: TaskTemplate, values: Map<String, String> = template.params, from: Int = 0, shift: ShiftLimits? = null) {
   job?.cancel(); engine?.stop("replaced")
-  limits = shift; lastSummary = null; answers.clear(); notes.clear()
+  limits = shift; lastSummary = null; answers.clear(); notes.clear(); appSaid = null
   val t = template.fill(values)
   val statuses = MutableList(t.stages.size) { i -> if (i < from) StageStatus.DONE else StageStatus.WAITING }
   _run.value = TemplateRun(RunPhase.RUNNING, template, statuses.toList())
@@ -255,7 +255,7 @@ class TemplateController(private val app: android.app.Application, private val g
 
  private fun stop(i: Int, t: TaskTemplate, stage: Stage, cause: String, ar: Boolean, last: String? = null, blocked: Boolean = false): Boolean {
   // حين يعرض التطبيق نفسه خطأً فهو السبب الحقيقي، ويُنقل كما كُتب
-  val shown = if (blocked) null else AccessibilityHub.lastSnapshot?.state?.takeIf { it.pkg in packagesFor(stage) }?.elements?.firstNotNullOfOrNull { e -> e.text.takeIf { it.length in 6..120 && appError.containsMatchIn(TextSafety.normalizeArabic(it)) } }
+  val shown = if (blocked) null else AccessibilityHub.lastSnapshot?.state?.takeIf { it.pkg in packagesFor(stage) }?.let(::errorOn) ?: appSaid?.takeIf { it.first in packagesFor(stage) }?.second
   val why = if (shown == null) cause else if (ar) "التطبيق يعرض: «$shown»" else "The app shows: “$shown”"
   graph.brains.trace.add("step ${i + 1} ${stage.act}@${stage.app} stopped: $why" + if (shown != null) " ($cause)" else "")
   // أسماء ما على الشاشة حين يتعثر مسار جاهز: بها يُصلح المسار من تقرير واحد
@@ -268,10 +268,14 @@ class TemplateController(private val app: android.app.Application, private val g
 
  private fun now(text: String) { _run.value = _run.value.copy(now = text) }
 
+ /** خطأ عرضه التطبيق أثناء العمل عليه: قد يختفي قبل أن نتوقف، وهو أصدق سبب. */
+ private var appSaid: Pair<String, String>? = null
+ private fun errorOn(v: ScreenState): String? = v.elements.firstNotNullOfOrNull { e -> e.text.takeIf { it.length in 6..120 && appError.containsMatchIn(TextSafety.normalizeArabic(it)) } }
+
  /** ينتظر حتى يتحقق الشرط على الشاشة، ويزيل ما يعترضها في الطريق. */
  private suspend fun until(ms: Long, ok: (ScreenState) -> Boolean): Boolean {
   val end = System.currentTimeMillis() + ms
-  while (System.currentTimeMillis() < end) { if (clear.observe()?.let(ok) == true) return true; delay(500) }
+  while (System.currentTimeMillis() < end) { clear.observe()?.let { v -> errorOn(v)?.let { appSaid = v.pkg to it }; if (ok(v)) return true }; delay(500) }
   return false
  }
 

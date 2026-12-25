@@ -94,7 +94,7 @@
 | Several steps from one decision, re-check before touch, no blind repeats | PARTIAL | `BatchTest`; E2E API 34 offline: a two-field form filled by Gemma. Real apps on a phone pending |
 | Whole-word safety gate | PASS | `BatchTest.wholeWordsOnly`, `shippingIsNotAPin`; payments and deletions still refused |
 | Spoken correction of the last command | PARTIAL | `CorrectionTest`; E2E: volume on API 29 and 34, a mission redirected on API 34. His dialect on a real phone pending |
-| Dialect compound commands split locally into steps | PASS | `ErrandsTest` (23 commands), `RelayTest.modelMayNotDropAStep`; E2E API 34 `dialect.txt` |
+| Dialect compound commands split locally into steps | PASS | `ErrandsTest` (24 commands), `RelayTest.modelMayNotDropAStep`; E2E API 34 `dialect.txt` |
 | Local first, cloud continues from the same step, then another provider | PASS | `RelayTest`; E2E API 29 and 34 `relay.txt`: a corrupt local model and a dead provider, the second provider finishes |
 | Chrome path: search, read, answer | PASS | E2E API 29 and 34 on live Google; the answer by Gemma on API 34 |
 | YouTube path: search, play, quality, timer, exit | PARTIAL | `RelayTest` on simulated screens; the emulator's YouTube is too old and refused by Google's servers, so a real phone is needed |

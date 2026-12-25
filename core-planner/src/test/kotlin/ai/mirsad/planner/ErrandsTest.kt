@@ -29,6 +29,8 @@ class ErrandsTest {
   "فوتلي عالفيس وعلق على اخر منشور بكلمة مبروك وبعدين سكره" to "open[facebook] > do[facebook:علق على اخر منشور بكلمة مبروك] > exit[facebook]",
   "افتح الإعدادات وفوت على Storage واقرالي كم المساحة المستخدمة" to "open[settings] > do[settings:فوت على Storage] > read[settings:اقرالي كم المساحة المستخدمة]",
   "دورلي بجوجل على عاصمة اليابان وقولي شو هي" to "search[chrome:عاصمة اليابان] > read[chrome:قولي شو هي]",
+  "افتح الإعدادات وشغل الوضع الداكن وبعدين طفي البلوتوث ثم اخرج" to "open[settings] > do[settings:شغل الوضع الداكن] > do[settings:طفي البلوتوث] > exit[settings]",
+  "افتح ملفاتي وادخل على سلة المحذوفات واحذف كل ما فيها وافرغها" to "open[files] > do[files:ادخل على سلة المحذوفات واحذف كل ما فيها وافرغها]",
   "عايزك تفتح الساعة وتضيف منبه الساعة 7 وبعدين تقفلها" to "open[clock] > do[clock:تضيف منبه الساعة 7] > exit[clock]",
   "افتح الآلة الحاسبة واحسب 25 ضرب 4 وقولي الناتج" to "open[calculator] > do[calculator:احسب 25 ضرب 4] > read[calculator:قولي الناتج]",
  )

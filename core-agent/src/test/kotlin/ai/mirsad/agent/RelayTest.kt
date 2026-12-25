@@ -130,6 +130,13 @@ class RelayTest {
   assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals("سماعات لاسلكية", phone.done.last())
  }
 
+ @Test fun openingTheSuggestionIsArriving() = runTest(StandardTestDispatcher()) {
+  val app = "com.android.settings"; fun field(t: String) = UiElement(800, Role.SEARCH, text = t, hint = "Search settings", bounds = Bounds(0, 0, 900, 80), editable = true, clickable = true)
+  val phone = Phone(screen(field(""), pkg = app)) { a, _ -> view = if (a is AgentAction.TypeText) this@RelayTest.screen(field(a.text), el("Bluetooth"), pkg = app) else this@RelayTest.screen(el("Connected devices", role = Role.TEXT), el("Pair"), pkg = app) }
+  val end = go(phone, Relay(Path(Errand(Act.SEARCH, "settings", "Bluetooth")), emptyList()), p = permit.copy(apps = setOf(app)))
+  assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals(2, phone.done.size)
+ }
+
  @Test fun picksTheLowestAndSaysSo() = runTest(StandardTestDispatcher()) {
   val phone = qualityPhone("1080p60 HD", "480p", "240p"); val path = Path(Errand(Act.QUALITY, "youtube", "144"))
   go(phone, Relay(path, emptyList()))

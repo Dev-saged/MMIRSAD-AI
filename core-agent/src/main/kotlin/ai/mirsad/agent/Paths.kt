@@ -51,12 +51,14 @@ class Path(private val errand: Errand, private val topic: String = "") : Mission
  private var scrolls = 0
  private var pokes = 0
  private val target = if (errand.act == Act.DO) Errands.named(errand.value)?.let(::Reach) else null
- private var typed = false
+ private var types = 0
+ private val typed get() = types > 0
+ private var chosen = false
  private var waits = 0
 
  override fun reached(ctx: MissionContext): Boolean = when (errand.act) {
   Act.PLAY -> Obstacles.isYouTube(ctx.screen.pkg) && Player.open(ctx.screen)
-  Act.SEARCH -> typed && Results.of(ctx.screen, errand.value)
+  Act.SEARCH -> typed && (Results.of(ctx.screen, errand.value) || chosen && ctx.recent.lastOrNull()?.let(LocalDriver::did) == true)
   Act.DO -> target?.reached(ctx) == true
   else -> false
  }
@@ -80,10 +82,10 @@ class Path(private val errand: Errand, private val topic: String = "") : Mission
  private fun search(ctx: MissionContext): MissionMove? {
   val s = ctx.screen; val field = s.elements.firstOrNull { it.enabled && Words.isSearchField(it) && it.editable }
   val has = field != null && Words.of(field.text) == Words.of(errand.value)
-  if (field != null && !has && !typed) { typed = true; return MissionMove.Act(PlannedStep(AgentAction.TypeText(Selector(id = field.id), errand.value, submit = true), Expectation.ScreenChanged, note = "path")) }
+  if (field != null && !has && types < 3) { types++; return MissionMove.Act(PlannedStep(AgentAction.TypeText(Selector(id = field.id), errand.value, submit = true), Expectation.ScreenChanged, note = "path")) }
   if (typed) {
    // الإدخال لا يُرسل بنفسه على الأجهزة القديمة: يُضغط اقتراح بالكلمات نفسها
-   s.elements.firstOrNull { !it.editable && it.enabled && it.id !in ctx.dead && Words.of(it.label) == Words.of(errand.value) }?.let { return tap(it) }
+   s.elements.firstOrNull { !it.editable && it.enabled && it.id !in ctx.dead && Words.of(it.label) == Words.of(errand.value) }?.let { chosen = true; return tap(it) }
    return if (waits++ < 3) MissionMove.Wait(1_500, "ينتظر النتائج") else null
   }
   return s.elements.firstOrNull { it.enabled && it.clickable && it.id !in ctx.dead && Words.isSearchLabel(it) && Words.of(it.label).size <= 4 }?.let(::tap)

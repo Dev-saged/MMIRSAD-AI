@@ -296,8 +296,11 @@ object Errands {
  /** أهداف حرة متتالية في التطبيق نفسه هدف واحد: «ادخل على السلة واحذف ما فيها وأفرغها» يفقد معناه مقطّعاً. */
  private fun join(list: List<Errand>): List<Errand> = list.fold(emptyList()) { acc, e ->
   val last = acc.lastOrNull()
-  if (last?.act == Act.DO && e.act == Act.DO && last.app == e.app) acc.dropLast(1) + last.copy(value = last.value + " و" + e.value, said = last.said + " و" + e.said) else acc + e
+  if (last?.act == Act.DO && e.act == Act.DO && last.app == e.app && !(alone(last.value) && alone(e.value))) acc.dropLast(1) + last.copy(value = last.value + " و" + e.value, said = last.said + " و" + e.said) else acc + e
  }
+
+ /** هدف مفهوم وحده: اسم يُفتح أو مفتاح يُقلب، فلا حاجة لما حوله. */
+ private fun alone(goal: String) = named(goal) != null || Quick.parse(goal) != null
 
  /** خطوات لها مسارات معروفة، لا مجرد فتح تطبيق وهدف داخله. */
  fun hasPaths(list: List<Errand>): Boolean = list.any { it.act !in setOf(Act.OPEN, Act.DO) } || list.count { it.act == Act.OPEN } > 1
