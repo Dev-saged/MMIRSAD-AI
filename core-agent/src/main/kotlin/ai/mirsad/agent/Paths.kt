@@ -22,6 +22,8 @@ object Obstacles {
   "لا شكرا", "لا، شكرا", "لا شكرًا", "ليس الآن", "في وقت لاحق", "ربما لاحقا", "عدم السماح", "إغلاق الإعلان", "رفض الكل", "الاستخدام بدون حساب", "استخدام بدون حساب", "متابعة بدون تسجيل الدخول", "حسنا، فهمت", "فهمت")
  /** لا بد من قبول شروط المتصفح في أول تشغيل ليفتح. */
  private val firstRun = names("Accept & continue", "القبول والمتابعة", "قبول ومتابعة")
+ /** «تخطي» في شاشة ترحيب تعرض تسجيل الدخول: يكمل بلا حساب. */
+ private val signIn = names("Sign in", "Log in", "تسجيل الدخول")
  private val adMarks = Regex("(?:^|\\s)(?:sponsored|visit advertiser|اعلان ممول|دعايه|برعايه|زياره المعلن|زياره موقع المعلن)(?:\\s|$)|^(?:ad|اعلان)(?:$|\\s*[·•:.]|\\s\\d)|^\\d+ (?:of|من) \\d+ [·•]")
  internal val permission = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.samsung.android.permissioncontroller")
 
@@ -37,7 +39,8 @@ object Obstacles {
 
  /** نافذة تُغلق دون موافقة على شيء. */
  fun popup(s: ScreenState): UiElement? {
-  val found = s.elements.firstOrNull { e -> e.enabled && !e.editable && all(e).any { it in refuse || s.pkg in setOf("com.android.chrome") && it in firstRun } } ?: return null
+  val found = s.elements.firstOrNull { e -> e.enabled && !e.editable && all(e).any { it in refuse || s.pkg in setOf("com.android.chrome") && it in firstRun } }
+   ?: s.takeIf { it.elements.any { e -> all(e).any { t -> t in signIn } } }?.elements?.firstOrNull { e -> e.enabled && e.clickable && all(e).any { it in skipInPlayer } } ?: return null
   return found.takeUnless { s.elements.any { e -> PermitGate.isPay(e.label) && e.role == Role.BUTTON } }
  }
 

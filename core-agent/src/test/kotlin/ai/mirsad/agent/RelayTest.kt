@@ -64,6 +64,8 @@ class RelayTest {
   assertNotNull(Player.advanced(player(el("متقدّمة"))))
   assertEquals(1, Player.videos(screen(el("", "شرح مونتاج - ٣ دقائق، ٢٠ ثانية - ساجد العبادلة - تشغيل الفيديو"), el("", "إعلان · تطبيق توصيل - ٣٠ ثانية - تشغيل الفيديو")), "ساجد").size)
   assertNotNull(Obstacles.skip(player(el("تخطّي")))); assertTrue(Obstacles.ad(player(el("إعلان ممول · ١ من ٢", role = Role.TEXT, top = 500))))
+  assertEquals("SKIP", Obstacles.popup(screen(el("SKIP"), el("Make it your map", role = Role.TEXT), el("Sign in"), pkg = "com.google.android.apps.maps"))!!.text)
+  assertNull(Obstacles.popup(screen(el("Skip"), el("Next track"), pkg = "com.music")))
   assertEquals("ليس الآن", Obstacles.popup(screen(el("تفعيل الإشعارات؟", role = Role.TEXT), el("تفعيل"), el("ليس الآن")))!!.text)
  }
 
