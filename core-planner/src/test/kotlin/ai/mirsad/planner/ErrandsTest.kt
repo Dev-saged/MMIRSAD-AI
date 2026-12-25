@@ -26,6 +26,9 @@ class ErrandsTest {
   "دورلي بجوجل على وصفة مقلوبة واعطيني المكونات" to "search[chrome:وصفة مقلوبة] > read[chrome:اعطيني المكونات]",
   "ابي تدخل اليوتيوب وتشغل اغنية فيروز نص دقيقة وتسكره" to "open[youtube] > search[youtube:اغنية فيروز] > play[youtube] > wait[youtube:30] > exit[youtube]",
   "افتح بنك فلسطين ثم انتظر 5 ثواني ثم اخرج" to "open[بنك فلسطين] > wait[بنك فلسطين:5] > exit[بنك فلسطين]",
+  "فوتلي عالفيس وعلق على اخر منشور بكلمة مبروك وبعدين سكره" to "open[facebook] > do[facebook:علق على اخر منشور بكلمة مبروك] > exit[facebook]",
+  "افتح الإعدادات وفوت على Storage واقرالي كم المساحة المستخدمة" to "open[settings] > do[settings:فوت على Storage] > read[settings:اقرالي كم المساحة المستخدمة]",
+  "دورلي بجوجل على عاصمة اليابان وقولي شو هي" to "search[chrome:عاصمة اليابان] > read[chrome:قولي شو هي]",
   "عايزك تفتح الساعة وتضيف منبه الساعة 7 وبعدين تقفلها" to "open[clock] > do[clock:تضيف منبه الساعة 7] > exit[clock]",
   "افتح الآلة الحاسبة واحسب 25 ضرب 4 وقولي الناتج" to "open[calculator] > do[calculator:احسب 25 ضرب 4] > read[calculator:قولي الناتج]",
  )
@@ -33,6 +36,11 @@ class ErrandsTest {
  @Test fun knowsAPlanFromTalk() {
   for (t in listOf(corpus[0].first, "ممكن تفتح اليوتيوب؟", "بدي تشغل فيديو عن الطبخ")) assertTrue(t, Errands.isPlan(t))
   for (t in listOf("كيف حالك اليوم؟", "احكيلي قصة قصيرة", "شو رأيك بالقهوة", "بحب ارجع على البيت بدري", "اعطيني نصيحة", "انا رحت على السوق وشفت محمد")) assertFalse(t, Errands.isPlan(t))
+ }
+
+ @Test fun rulesLeaveWhatTheyCannotDo() {
+  for (t in listOf("دورلي بجوجل على عاصمة اليابان وقولي شو هي", "ابحث عن مساحة فلسطين واعطيني الجواب وبعدين افتح الإعدادات", corpus[0].first)) assertTrue(t, Errands.beyondRules(t))
+  for (t in listOf("افتح يوتيوب وابحث عن تلاوة", "افتح الخرائط ثم افتح التقويم", "اقرا الشاشة", "ابحث عن طقس غزة")) assertFalse(t, Errands.beyondRules(t))
  }
 
  @Test fun readsTimes() {

@@ -115,11 +115,11 @@ class RelayTest {
  }
 
  @Test fun modelMayNotDropAStep() = runTest(StandardTestDispatcher()) {
-  val said = "افتح اليوتيوب وابحث عن فيروز ثم سوي شغلة غريبة ثم اخرج"
+  val said = "افتح اليوتيوب وابحث عن فيروز ثم زبط شغلة غريبة ثم اخرج"
   assertFalse(Errands.split(said).sure)
   val replies = mutableListOf(
-   "{\"app\":\"YouTube\",\"do\":\"open\",\"value\":\"\"}\n{\"app\":\"YouTube\",\"do\":\"search\",\"value\":\"فيروز\"}\n{\"app\":\"YouTube\",\"do\":\"do\",\"value\":\"سوي شغلة غريبة\"}",
-   "{\"app\":\"YouTube\",\"do\":\"open\",\"value\":\"\"}\n{\"app\":\"YouTube\",\"do\":\"search\",\"value\":\"فيروز\"}\n{\"app\":\"YouTube\",\"do\":\"do\",\"value\":\"سوي شغلة غريبة\"}\n{\"app\":\"YouTube\",\"do\":\"exit\",\"value\":\"\"}")
+   "{\"app\":\"YouTube\",\"do\":\"open\",\"value\":\"\"}\n{\"app\":\"YouTube\",\"do\":\"search\",\"value\":\"فيروز\"}\n{\"app\":\"YouTube\",\"do\":\"do\",\"value\":\"زبط شغلة غريبة\"}",
+   "{\"app\":\"YouTube\",\"do\":\"open\",\"value\":\"\"}\n{\"app\":\"YouTube\",\"do\":\"search\",\"value\":\"فيروز\"}\n{\"app\":\"YouTube\",\"do\":\"do\",\"value\":\"زبط شغلة غريبة\"}\n{\"app\":\"YouTube\",\"do\":\"exit\",\"value\":\"\"}")
   val asks = mutableListOf<String>()
   val it = Splitter.plan(said, { false }) { _, u -> asks += u; replies.removeAt(0) }
   assertTrue(it.sure); assertEquals(listOf(Act.OPEN, Act.SEARCH, Act.DO, Act.EXIT), it.errands.map { e -> e.act }); assertTrue(asks[1].contains("exit"))

@@ -64,11 +64,11 @@ object Errands {
   Verb.SEARCH to rx("بحث|دور|فتش|search|find|google|look"),
   Verb.PLAY to rx("شغل|تشغيل|play"),
   Verb.READ to rx("قرا|قراءه|لخص|تلخيص|عطي|عطيني|خبر|خبرني|قول|قل|حكي|هات|هاتلي|جيب|جمع|حضر|read|summarize|summarise|tell|give"),
-  Verb.SEE to rx("شوف|شوفلي|نظر|check|see"),
+  Verb.SEE to rx("شوف|شوفلي|نظر|ورجي|ورجيني|فرجي|فرجيني|وريني|check|see"),
   Verb.WAIT to rx("سمع|ستمع|استماع|نتظر|انتظار|ستني|ستنا|شاهد|مشاهده|تفرج|خلي|خليه|خليها|wait|listen|watch"),
   Verb.EXIT to rx("خرج|خروج|طلع|سكر|غلق|اغلاق|قفل|exit|close|quit|leave"),
   Verb.BACK to rx("رجع|رجوع|back"),
-  Verb.DO to rx("كتب|كتابه|حسب|رسل|ارسال|بعث|بعت|رد|حذف|مسح|فرغ|ضغط|نقر|ختر|ختار|فعل|تفعيل|عطل|تعطيل|طفي|طفئ|نزل|حمل|تحميل|حفظ|نسخ|تصل|اتصال|صور|سجل|علق|عمل|حط|ضيف|ضف|غير|تغيير|نشر|شارك|حجز|دفع|شتري|بدل|كبر|صغر|رفع|وطي|زيد|قلل|تابع|مرر|type|write|send|tap|press|turn|set|add|delete|call|save|scroll|enable|disable"),
+  Verb.DO to rx("كتب|كتابه|حسب|رسل|ارسال|بعث|بعت|رد|رن|حذف|مسح|فرغ|ضغط|نقر|ختر|ختار|فعل|تفعيل|عطل|تعطيل|طفي|طفئ|نزل|حمل|تحميل|حفظ|نسخ|تصل|اتصال|صور|سجل|علق|عمل|حط|ضيف|ضف|غير|تغيير|نشر|شارك|حجز|سوي|ساوي|دفع|شتري|بدل|كبر|صغر|رفع|وطي|زيد|قلل|تابع|مرر|type|write|send|tap|press|turn|set|add|delete|call|save|scroll|enable|disable"),
  )
  private val nouns = Regex("^(?:فتح|دخول|ذهاب|بحث|تشغيل|قراءه|تلخيص|استماع|انتظار|مشاهده|خروج|اغلاق|رجوع|كتابه|ارسال|تفعيل|تعطيل|تحميل|اتصال|تغيير)$")
  private fun verb(word: String): Verb? {
@@ -154,7 +154,7 @@ object Errands {
   for (i in ws.indices) for (n in 3 downTo 1) {
    if (i + n > ws.size) continue
    val name = ws.subList(i, i + n).norm()
-   val bare = listOf(name, name.removePrefix("ب"), name.removePrefix("لل"), name.removePrefix("ل"), name.removePrefix("عال")).distinct()
+   val bare = listOf(name, name.removePrefix("ب"), name.removePrefix("لل"), name.removePrefix("ل"), name.removePrefix("عال"), name.replace(Regex("^عال"), "ال")).distinct()
    if (bare.any { it in web }) return Triple(i, n, WEB)
    bare.firstNotNullOfOrNull { b -> b.takeIf { it.length >= 3 }?.let { Apps.find(it) } }?.let { a ->
     // «متصفح كروم» اسم واحد من كلمتين كل منهما اسم
@@ -282,6 +282,9 @@ object Errands {
 
  /** خطوات لها مسارات معروفة، لا مجرد فتح تطبيق وهدف داخله. */
  fun hasPaths(list: List<Errand>): Boolean = list.any { it.act !in setOf(Act.OPEN, Act.DO) } || list.count { it.act == Act.OPEN } > 1
+
+ /** خطوات لا تعرفها القواعد الثابتة: لولا هذا لعدّت «وقولي شو هي» من كلمات البحث. */
+ fun beyondRules(text: String): Boolean = split(text).let { r -> r.sure && r.errands.size >= 2 && r.errands.any { it.act in setOf(Act.PLAY, Act.QUALITY, Act.WAIT, Act.READ) } }
 
  /** أمر من خطوتين فأكثر مفهوم كله، أو خطوة لها مسار جاهز. */
  fun isPlan(text: String): Boolean = split(text).let { it.sure && it.errands.any { e -> e.act != Act.DO && e.act != Act.READ } }

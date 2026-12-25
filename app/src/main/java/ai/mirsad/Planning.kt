@@ -70,7 +70,7 @@ class PlanningService(private val graph: AppGraph) {
   if (allowRules) {
    runCatching { graph.skills.find(text) }.getOrNull()?.let { sk -> runCatching { graph.skills.markRun(sk.id) }; return PlanOutcome(sk.plan, null) }
    // طلب تلخيص أو إعداد داخل مشغّل لا تكفيه القواعد الثابتة
-   rules = if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text)) RulePlanner.plan(text) else null
+   rules = if (!ai.mirsad.agent.TemplatePrompt.needsScreen(text) && !Errands.beyondRules(text)) RulePlanner.plan(text) else null
    // «احذف كذا» بلا شاشة معروفة ليست خطة: العقل يقودها إن وُجد، وإلا يبقى البحث عن زر بالاسم
    rules?.takeIf { p -> p.steps.none { it.note == "sensitive" } }?.let { return PlanOutcome(it, null) }
   }

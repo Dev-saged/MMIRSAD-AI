@@ -17,29 +17,39 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object Splitter {
  val SYSTEM = """
-Split a phone owner's command (Arabic, any dialect) into ordered steps for a phone agent. Reply with one JSON object per line and nothing else:
-{"app":"<app>","do":"<open|search|play|quality|wait|read|exit|do>","value":"<words from the command>"}
+Split a phone owner's command (Arabic, any dialect) into ordered steps. Reply with one JSON object per line and nothing else. "do" is only one of: open, search, play, quality, wait, read, exit, do.
+Example command: خش عاليوتيوب ودور على فيروز وشغلها بجودة 240 دقيقة وحط لايك وبعدين سكره
+{"app":"youtube","do":"open","value":""}
+{"app":"youtube","do":"search","value":"فيروز"}
+{"app":"youtube","do":"play","value":""}
+{"app":"youtube","do":"quality","value":"240"}
+{"app":"youtube","do":"wait","value":"60"}
+{"app":"youtube","do":"do","value":"حط لايك"}
+{"app":"youtube","do":"exit","value":""}
 Rules:
 - Every action he said is one step, in his order. Never add or drop one.
-- search: value is only the search words. quality: the number. wait: the seconds. read: what he wants to know. do: any other action, value is his own words for it.
-- exit leaves the app.
+- search: only the search words. wait: seconds. read: what he wants to know.
+- do: any action not in the list (write, send, like, comment, turn on), with his own words as value.
 """.trim()
 
  private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+ private val same = mapOf("close" to Act.EXIT, "quit" to Act.EXIT, "leave" to Act.EXIT, "launch" to Act.OPEN, "watch" to Act.PLAY, "listen" to Act.WAIT, "summarize" to Act.READ, "open_app" to Act.OPEN, "home" to Act.EXIT)
  private val line = Regex("\\{[^{}]*\\}")
 
  fun parse(raw: String, command: String): List<Errand>? {
   val known = Words.of(command).toSet()
   val out = ArrayList<Errand>()
-  for (m in line.findAll(raw).take(Errands.MAX)) {
+  // هفوات صغيرة يكتبها النموذج: مفتاح بلا قيمة، وأسماء أخرى للأفعال نفسها
+  val tidy = raw.replace(Regex("\"(value|app)\"\\s*(?=[,}])"), "\"$1\":\"\"")
+  for (m in line.findAll(tidy).take(Errands.MAX)) {
    val o = runCatching { json.parseToJsonElement(m.value) as JsonObject }.getOrNull() ?: return null
    fun str(k: String) = runCatching { o[k]?.jsonPrimitive?.contentOrNull }.getOrNull()?.let { TextSafety.clean(it, 200) }.orEmpty()
-   val act = runCatching { Act.valueOf(str("do").uppercase()) }.getOrNull() ?: return null
+   val act = same[str("do").lowercase()] ?: runCatching { Act.valueOf(str("do").uppercase()) }.getOrNull() ?: if (str("value").isNotBlank()) Act.DO else return null
    val app = str("app").takeIf { it.isNotBlank() && it.lowercase() !in setOf("same", "none", "null") }?.let { Apps.find(it)?.key ?: it } ?: out.lastOrNull()?.app
    var value = str("value")
    when (act) {
     Act.QUALITY -> value = Regex("\\d{3,4}").find(value)?.value ?: return null
-    Act.WAIT -> value = (Regex("\\d+").find(value)?.value?.toInt() ?: Errands.seconds(value) ?: return null).coerceIn(1, 3600).toString()
+    Act.WAIT -> value = (Errands.seconds(command) ?: Regex("\\d+").find(value)?.value?.toInt() ?: return null).coerceIn(1, 3600).toString()
     Act.OPEN, Act.EXIT, Act.BACK, Act.PLAY -> value = ""
     else -> {
      // كلمات لم يقلها صاحبه لا تدخل الخطة
