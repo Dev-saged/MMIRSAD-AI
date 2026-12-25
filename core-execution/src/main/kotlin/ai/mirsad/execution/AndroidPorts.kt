@@ -120,6 +120,8 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
    is AgentAction.OpenApp -> {
     val pkg = apps.resolve(action.app) ?: return false
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+    // الإعدادات تعود إلى الصفحة الداخلية التي تُركت عليها، فتُفتح من أولها
+    if (pkg == "com.android.settings") intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
     start(intent)
    }
    is AgentAction.WebSearch -> {

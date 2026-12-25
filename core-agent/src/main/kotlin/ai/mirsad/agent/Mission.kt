@@ -250,7 +250,7 @@ class MissionEngine(
 
  private suspend fun loop(gen: Long, goal: String, permit: MissionPermit) {
   val endAt = _state.value.startedAt + permit.maxMinutes * 60_000L
-  var consecutiveFails = 0
+  var consecutiveFails = 0; var unseen = 0
   while (true) {
    alive(gen)
    val st = _state.value
@@ -264,7 +264,11 @@ class MissionEngine(
    }
    set(gen) { it.copy(phase = MissionPhase.RUNNING) }
    val view = screen.observe()
-   if (view == null) { delay(1_500); continue }
+   if (view == null) {
+    if (++unseen >= 20) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = "لا أستطيع قراءة هذه الشاشة؛ نافذة يحميها النظام أو التطبيق مفتوحة فوقها") }; return }
+    delay(1_500); continue
+   }
+   unseen = 0
    seenAt = clock()
    val hit = AccountSafety.restricted(view.elements.map { it.label })
    if (hit != null && stopOnBlock) {
@@ -421,7 +425,7 @@ class MissionEngine(
    when (val may = guard.may(o)) {
     PayGuard.Answer.Pay -> {
      // مرت دقائق ربما: المبلغ والزر يُقرآن من جديد قبل اللمس، وأي اختلاف يعيد القرار من أوله
-     val fresh = screen.observe() ?: return null
+     val fresh = screen.look() ?: return null
      if (PayScreen.order(fresh, Apps.byPackage(fresh.pkg)?.ar ?: fresh.pkg, button) != o) { note(gen, "payment page changed while waiting"); return null }
      target = target?.let { Anchor.find(it, view, fresh) } ?: return null
      view = fresh; order = o; verdict = PermitGate.check(step, view, target, permit, _state.value.counters, selfPackage, payOk = true) }
@@ -467,7 +471,7 @@ class MissionEngine(
   var left = PAY_WAIT_MS; var told = false
   while (true) {
    alive(gen)
-   val now = screen.observe()
+   val now = screen.look()
    if (now != null) {
     PayScreen.result(now)?.let { ok ->
      guard.result(o, ok); note(gen, if (ok) "تم ${o.say(true)}" else "رُفض ${o.say(true)}")

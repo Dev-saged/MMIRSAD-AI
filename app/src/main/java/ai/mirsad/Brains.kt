@@ -22,7 +22,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 /** آخر ما قرره التوجيه: من سُئل، ولماذا انتقل، وبأي سبب. يظهر في تقرير التشخيص، بلا مفاتيح ولا نصوص شاشات. */
 class RunTrace {
  private val lines = ArrayDeque<String>()
- @Synchronized fun add(line: String) { lines += "${System.currentTimeMillis()} ${ai.mirsad.common.Redact.text(line).take(300)}"; while (lines.size > 120) lines.removeFirst() }
+ @Synchronized fun add(line: String, max: Int = 300) { lines += "${System.currentTimeMillis()} ${ai.mirsad.common.Redact.text(line).take(max)}"; while (lines.size > 120) lines.removeFirst() }
  @Synchronized fun all(): List<Pair<Long, String>> = lines.map { it.substringBefore(' ').toLong() to it.substringAfter(' ') }
 }
 

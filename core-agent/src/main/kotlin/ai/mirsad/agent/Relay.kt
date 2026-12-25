@@ -19,11 +19,14 @@ class Relay(
  private val maxFails: Int = 2,
  /** كم قراراً متتالياً لمنفذ واحد قبل أن يُعدّ دائراً في مكانه. */
  private val maxTurns: Int = 16,
+ /** التطبيق الذي تجري فيه الخطوة: إن خرجنا منه بالرجوع أو قاطعنا غيره، يُفتح من جديد. */
+ private val home: String? = null,
  private val onSwitch: (from: String, reason: String, to: String?) -> Unit = { _, _, _ -> },
 ) : MissionBrain {
  private var at = 0
  private var turns = 0
  private var failsBefore = 0
+ private var returns = 0
  private val reasons = LinkedHashMap<String, String>()
  /** من يقود الآن، للعرض والتقرير. */
  val driver: String? get() = rungs.getOrNull(at)?.name
@@ -37,6 +40,8 @@ class Relay(
  }
 
  override suspend fun next(ctx: MissionContext): MissionMove? {
+  val pkgs = ctx.permit.packages()
+  if (home != null && ctx.screen.pkg !in pkgs && ctx.screen.pkg != "ai.mirsad" && returns < 3) { returns++; return MissionMove.Act(ai.mirsad.tools.PlannedStep(ai.mirsad.tools.AgentAction.OpenApp(home), ai.mirsad.tools.Expectation.AppForeground(home), note = "return")) }
   val fails = trailing(ctx.recent)
   if (fails < 1) path?.next(ctx)?.let { return it }
   if (fails == 0) failsBefore = 0

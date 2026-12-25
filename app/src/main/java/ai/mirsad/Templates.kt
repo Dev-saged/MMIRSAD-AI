@@ -97,6 +97,7 @@ class TemplateController(private val app: android.app.Application, private val g
   const val LOCAL = "local-"
   /** ما يتسع له النموذج المحلي مع تعليماته. */
   const val SUMMARY_CHARS = 6_000
+  private val appError = Regex("problem with the server|something went wrong|you.?re offline|no (?:internet )?connection|couldn.?t connect|check your (?:internet )?connection|حدث خطا|حدثت مشكله|لا يوجد اتصال|انت غير متصل|تعذر الاتصال|تحقق من اتصالك|^update youtube|^(?:حدث|تحديث) (?:تطبيق )?يوتيوب")
   private val chats = setOf("whatsapp", "telegram", "messages", "instagram", "facebook")
   /** هدف الخطوة للنموذج: بكلام صاحبه، والبحث في تطبيق محادثة معناه فتح المحادثة. */
   fun ownGoal(stage: Stage): String = when (stage.errand?.act) {
@@ -250,8 +251,13 @@ class TemplateController(private val app: android.app.Application, private val g
   }
  }
 
- private fun stop(i: Int, t: TaskTemplate, stage: Stage, why: String, ar: Boolean, last: String? = null, blocked: Boolean = false): Boolean {
-  graph.brains.trace.add("step ${i + 1} ${stage.act}@${stage.app} stopped: $why")
+ private fun stop(i: Int, t: TaskTemplate, stage: Stage, cause: String, ar: Boolean, last: String? = null, blocked: Boolean = false): Boolean {
+  // حين يعرض التطبيق نفسه خطأً فهو السبب الحقيقي، ويُنقل كما كُتب
+  val shown = if (blocked) null else AccessibilityHub.lastSnapshot?.state?.takeIf { it.pkg in packagesFor(stage) }?.elements?.firstNotNullOfOrNull { e -> e.text.takeIf { it.length in 6..120 && appError.containsMatchIn(TextSafety.normalizeArabic(it)) } }
+  val why = if (shown == null) cause else if (ar) "التطبيق يعرض: «$shown»" else "The app shows: “$shown”"
+  graph.brains.trace.add("step ${i + 1} ${stage.act}@${stage.app} stopped: $why" + if (shown != null) " ($cause)" else "")
+  // أسماء ما على الشاشة حين يتعثر مسار جاهز: بها يُصلح المسار من تقرير واحد
+  if (stage.errand?.act in setOf(Act.SEARCH, Act.PLAY, Act.QUALITY)) AccessibilityHub.lastSnapshot?.state?.let { v -> graph.brains.trace.add("screen ${v.pkg}: " + v.elements.filter { it.label.isNotBlank() && !it.password }.take(40).joinToString(" | ") { "${it.resourceId?.substringAfter('/').orEmpty()}:${it.label.take(32)}" }, 2_400) }
   val before = t.stages.take(i).joinToString(if (ar) "، " else ", ") { it.goal }
   _run.value = _run.value.copy(phase = RunPhase.FAILED, failedAt = i, reason = why, blocked = blocked, now = null, failure = if (ar) "توقفت عند الخطوة ${i + 1} من ${t.stages.size}: «${stage.goal}».\nالسبب: ${why.trimEnd('.')}." + (if (before.isEmpty()) "" else "\nتم قبلها: $before.") + (last?.let { "\nآخر محاولة: $it" } ?: "")
    else "Stopped at step ${i + 1} of ${t.stages.size}: “${stage.goal}”.\nWhy: ${why.trimEnd('.')}." + (if (before.isEmpty()) "" else "\nDone before it: $before.") + (last?.let { "\nLast attempt: $it" } ?: ""))
@@ -267,9 +273,17 @@ class TemplateController(private val app: android.app.Application, private val g
   return false
  }
 
+ /** لوحة الإشعارات المفتوحة تحجب أي تطبيق يُفتح تحتها. */
+ private suspend fun closeShade() {
+  if (screen.observe()?.pkg != "com.android.systemui") return
+  actions.perform(AgentAction.Back, null, null, null); screen.settle(300, 2_000)
+  if (screen.observe()?.pkg == "com.android.systemui") { actions.perform(AgentAction.Home, null, null, null); screen.settle(300, 2_000) }
+ }
+
  private suspend fun openApp(stage: Stage): Boolean {
   val pkgs = packagesFor(stage)
   if (screen.observe()?.pkg in pkgs) return true
+  closeShade()
   repeat(2) {
    if (!actions.perform(AgentAction.OpenApp(if (stage.app == "browser") "chrome" else stage.app), null, null, null)) return false
    if (until(10_000) { it.pkg in pkgs }) return true
@@ -280,6 +294,7 @@ class TemplateController(private val app: android.app.Application, private val g
  /** رابط البحث يفتح النتائج مباشرة في التطبيقات التي تدعمه؛ النجاح أن تظهر كلمات البحث نفسها فيها. */
  private suspend fun searchByLink(stage: Stage): Boolean {
   val pkgs = packagesFor(stage); val words = Words.of(stage.value)
+  closeShade()
   repeat(2) {
    if (!actions.perform(AgentAction.WebSearch(stage.value, stage.app), null, null, null)) return false
    if (until(14_000) { v -> v.pkg in pkgs && Words.of(v.elements.joinToString(" ") { it.label }).toSet().let { seen -> words.count { it in seen } * 2 >= words.size } }) { screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000); return true }
@@ -302,9 +317,11 @@ class TemplateController(private val app: android.app.Application, private val g
  /** يقرأ ثلاث شاشات ثم يجيب صاحبه مما قرأ فقط. */
  private suspend fun readAndAnswer(stage: Stage, ar: Boolean): Boolean {
   val pages = ArrayList<String>()
+  // الصفحة تُكتب بعد شريطها بثوانٍ: ننتظر نصاً حقيقياً لا العنوان والأزرار
+  until(9_000) { v -> v.elements.count { !it.editable && maxOf(it.text.length, it.desc.length) > 25 } >= 3 }
   for (n in 0 until 3) {
    val v = clear.observe() ?: break
-   ScreenReader.summarize(v, 70).takeIf { it.isNotBlank() && it !in pages }?.let { pages += it } ?: break
+   ScreenReader.summarize(v.copy(elements = v.elements.filter { it.text.isNotBlank() || it.desc.isNotBlank() }), 70).takeIf { it.isNotBlank() && it !in pages }?.let { pages += it } ?: break
    if (n == 2 || v.elements.none { it.scrollable }) break
    actions.perform(AgentAction.Scroll(ai.mirsad.tools.Direction.DOWN), null, null, v)
    screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000)
@@ -351,7 +368,7 @@ class TemplateController(private val app: android.app.Application, private val g
   val s = graph.settings.settings.first()
   // خارج الوردية: مسار جاهز، ثم المحلي، ثم السحابي، ثم بديله؛ كل منهم يكمل من الشاشة نفسها
   val path = stage.errand?.let { Path(it, stage.topic) }
-  val relay = if (lim != null) null else Relay(path, graph.brains.rungs(s, stage, ownGoal(stage), goal), onSwitch = { from, why, to ->
+  val relay = if (lim != null) null else Relay(path, graph.brains.rungs(s, stage, ownGoal(stage), goal), home = stage.app.takeIf { it != "any" }, onSwitch = { from, why, to ->
    graph.brains.trace.add("step ${i + 1}: $from gave up: $why; next: ${to ?: "nobody"}")
    if (to != null) now(if (ar) "$from: $why. يكمل الآن $to من الخطوة نفسها" else "$from: $why. $to continues from the same step")
   })

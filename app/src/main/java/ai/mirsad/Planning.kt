@@ -97,7 +97,7 @@ class PlanningService(private val graph: AppGraph) {
    })
   }
   val candidates = Router.candidates(graph.providers.enabled(), Usage.PLANNING, false)
-  if (candidates.isEmpty()) return PlanOutcome(null, if (s.arabic) "لا يوجد مزود مفعّل للتخطيط. أضف مزوداً من تبويب الذكاء." else "No provider is enabled for planning. Add one in the AI tab.")
+  if (candidates.isEmpty()) return PlanOutcome(null, if (s.arabic) "لا يوجد مزود مفعّل للتخطيط. أضف مزوداً من تبويب «العقل»." else "No provider is enabled for planning. Add one in the AI tab.")
   val shared = if (s.shareScreenWithCloud) screen else null
   return try {
    val (_, result) = Router.firstSuccess(candidates, { c, e -> graph.brains.trace.add("plan: ${c.name}/${c.modelId} failed: ${(e as? ProviderException)?.let { "${it.code} ${it.http} ${it.message}" } ?: e.javaClass.simpleName}") }) { cfg ->

@@ -2,6 +2,7 @@ package ai.mirsad.agent
 
 import ai.mirsad.common.TextSafety
 import ai.mirsad.planner.ActionParser
+import ai.mirsad.planner.Errands
 import ai.mirsad.tools.AgentAction
 import ai.mirsad.tools.Direction
 import ai.mirsad.tools.PlannedStep
@@ -34,7 +35,8 @@ class LocalDriver(private val command: String, private val opened: String?, priv
   s.elements.filter { it.editable && it.text.isBlank() && it.label.isNotBlank() }.forEach { names[place(it)] = it.label }
   // تمرير لم يغيّر شيئاً: الشاشة هي التي أجاب عنها للتو، فلا داعي لسؤاله ثانية
   if (s.signature != asked || !scrollsDown(answer)) { answer = decide(user(command, opened, ctx.recent, s, names), s, ctx.recent); asked = s.signature }
-  return if (scrollsDown(answer)) search(ctx.recent) else answer
+  // لا قرار صالحاً بعد محاولتين: المطلوب ليس على هذه الشاشة، فيُبحث عنه قبل الاستسلام
+  return if (answer == null || scrollsDown(answer)) search(ctx.recent) else answer
  }
 
  /** رد لا يُقرأ أو رقم غير موجود: يُسأل مرة ثانية مع بيان الخطأ، فالسؤال نفسه يعيد الجواب نفسه. */
@@ -158,8 +160,8 @@ Rules:
    if (name.isEmpty() || c.size <= name.size || c.takeLast(name.size) != name) return false
    val verb = c.dropLast(name.size).lastOrNull { it !in LINKS } ?: return false
    val sw = s.elements.firstOrNull { it.role == Role.SWITCH && Words.of(it.label) == name }
-   if (sw != null) return verb in ON && sw.checked || verb in OFF && !sw.checked
-   return verb in OPEN
+   if (sw != null) return (verb in ON || Errands.turnsOn(verb)) && sw.checked || (verb in OFF || Errands.turnsOff(verb)) && !sw.checked
+   return verb in OPEN || Errands.opens(verb)
   }
 
   /** سطر خطوة تمت فعلاً، لا محاولة فاشلة ولا ملاحظة. */

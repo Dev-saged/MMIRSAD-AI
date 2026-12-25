@@ -72,6 +72,31 @@ class RelayTest {
   assertEquals(0, Relay.trailing(listOf("اضغط على «أ»", s, s))); assertEquals(2, Relay.trailing(listOf("اضغط على «أ»", "failed: اضغط", s, "no effect: اضغط على «ب»")))
  }
 
+ @Test fun reopensTheAppWhenHeFallsOutOfIt() = runTest(StandardTestDispatcher()) {
+  val phone = Phone(screen(el("Launcher"), pkg = "com.launcher")) { a, _ -> if (a is AgentAction.OpenApp) view = this@RelayTest.screen(el("الهدف")) }
+  val end = go(phone, Relay(null, listOf(Rung("محلي", 60_000) { MissionMove.Finish("تم") }), home = yt))
+  assertEquals("تم", end.message); assertEquals(1, phone.done.size)
+ }
+
+ @Test fun closesAWindowTheSystemHides() = runTest(StandardTestDispatcher()) {
+  var hidden = true; val s = screen(el("الهدف")); var backs = 0
+  val port = object : ScreenPort, ActionPort {
+   override suspend fun observe() = if (hidden) null else s
+   override fun unlocked() = true
+   override suspend fun perform(action: AgentAction, target: UiElement?, second: UiElement?, screen: ScreenState?): Boolean { if (action == AgentAction.Back) { backs++; hidden = false }; return true }
+   override fun packagesFor(app: String) = setOf(app)
+  }
+  val clear = ClearScreen(port, port)
+  repeat(3) { assertNull(clear.observe()) }; assertEquals(s, clear.observe()); assertEquals(1, backs)
+  hidden = true; repeat(9) { clear.look() }; assertEquals(1, backs)
+ }
+
+ @Test fun knowsHeArrivedInAnyDialect() {
+  val s = screen(el("Battery usage"), pkg = "com.android.settings")
+  for (c in listOf("ادخل على Battery", "تدخل على Battery", "تفوت على Battery", "بتفتح Battery")) assertTrue(c, LocalDriver.arrived(c, listOf("اضغط على «Battery»"), s))
+  assertFalse(LocalDriver.arrived("تمسح Battery", listOf("اضغط على «Battery»"), s))
+ }
+
  @Test fun picksTheLowestAndSaysSo() = runTest(StandardTestDispatcher()) {
   val phone = qualityPhone("1080p60 HD", "480p", "240p"); val path = Path(Errand(Act.QUALITY, "youtube", "144"))
   go(phone, Relay(path, emptyList()))

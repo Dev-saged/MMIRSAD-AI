@@ -78,6 +78,11 @@ object Errands {
   return null
  }
 
+ /** هل الكلمة بأي صيغة من صيغها فعل دخول أو تشغيل أو إطفاء؟ «تدخل» مثل «ادخل». */
+ fun opens(word: String) = verb(word) == Verb.OPEN
+ fun turnsOn(word: String) = Regex("^$P(?:شغل|فعل|enable|on)$S$").matches(word)
+ fun turnsOff(word: String) = Regex("^$P(?:طفي|طفئ|عطل|سكر|وقف|off|disable)$S$").matches(word)
+
  private val joiners = setOf("ثم", "بعدين", "بعدها", "بعد", "وبعد", "وبعدين", "وبعدها", "ذلك", "هيك", "كده", "then", "and", "after", "that", "كمان", "ايضا")
  private val filler = setOf("ممكن", "بدي", "بدك", "عايزك", "عاوزك", "ابيك", "ابغاك", "ياك", "بدنا", "اريد", "اريدك", "عايز", "عاوز", "ابغي", "ابي", "قم", "قوم", "تقوم", "لو", "سمحت", "فضلك", "من", "رجاء", "ياريت", "ريت", "يا", "ان", "انك", "خليني", "خلينا", "حاول", "please", "can", "you", "could", "i", "want", "to", "الان", "هلا", "هلق", "اذا", "تكرمت")
  private val preps = setOf("عن", "علي", "على", "ع", "عال", "في", "الي", "الى", "ل", "لي", "for", "on", "in", "to", "at", "about", "the", "from", "من", "a", "app", "application", "تطبيق", "برنامج")
