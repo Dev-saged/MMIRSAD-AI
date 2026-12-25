@@ -97,6 +97,39 @@ class RelayTest {
   assertFalse(LocalDriver.arrived("تمسح Battery", listOf("اضغط على «Battery»"), s))
  }
 
+ @Test fun reachesAnItemByItsNameWithoutAModel() = runTest(StandardTestDispatcher()) {
+  val pages = listOf(listOf("Network & internet", "Apps", "Battery"), listOf("Storage", "Display & touch", "Sound"))
+  var at = 0
+  fun page() = screen(*pages[at].map { el(it) }.toTypedArray())
+  val phone = Phone(page()) { a, t -> when { a is AgentAction.Scroll && a.direction == Direction.DOWN && at == 0 -> { at = 1; view = page() }; a is AgentAction.Tap -> view = this@RelayTest.screen(el(t!!.label, role = Role.TEXT), el("Brightness")) } }
+  val end = go(phone, Relay(Path(Errand(Act.DO, "settings", "تدخل على Display", "")), emptyList()))
+  assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals("Display & touch", phone.done.last())
+ }
+
+ @Test fun flipsOnlyTheSwitchHeNamed() = runTest(StandardTestDispatcher()) {
+  fun sw(on: Boolean) = screen(el("Adaptive brightness", role = Role.SWITCH), UiElement(900, Role.SWITCH, text = "Dark theme", bounds = Bounds(0, 900, 1000, 980), clickable = true, checked = on))
+  val phone = Phone(sw(false)) { _, t -> if (t!!.label == "Dark theme") view = sw(true) }
+  assertEquals(MissionPhase.FINISHED, go(phone, Relay(Path(Errand(Act.DO, "settings", "شغل Dark theme", "")), emptyList())).phase); assertEquals(listOf("Dark theme"), phone.done)
+  val already = Phone(sw(true)) { _, _ -> }
+  assertEquals(MissionPhase.FINISHED, go(already, Relay(Path(Errand(Act.DO, "settings", "شغل Dark theme", "")), emptyList())).phase); assertTrue(already.done.isEmpty())
+ }
+
+ @Test fun handsOverWhatIsNotThereByName() = runTest(StandardTestDispatcher()) {
+  val phone = Phone(screen(el("Display"), el("Sound"))) { _, _ -> }
+  val end = go(phone, Relay(Path(Errand(Act.DO, "settings", "ادخل على الشاشة", "")), listOf(Rung("محلي", 60_000) { MissionMove.Finish("النموذج") })))
+  assertEquals("النموذج", end.message); assertEquals(2, phone.done.size)
+ }
+
+ @Test fun searchesByHandInAnyApp() = runTest(StandardTestDispatcher()) {
+  val app = "com.shop.app"
+  val phone = Phone(screen(el("", "Search"), el("عروض"), pkg = app)) { a, t -> view = when {
+   a is AgentAction.TypeText -> this@RelayTest.screen(UiElement(800, Role.SEARCH, text = a.text, hint = "Search", bounds = Bounds(0, 0, 900, 80), editable = true, clickable = true), el("سماعات لاسلكية"), pkg = app)
+   t?.label == "Search" -> this@RelayTest.screen(UiElement(800, Role.SEARCH, hint = "Search", bounds = Bounds(0, 0, 900, 80), editable = true, clickable = true), pkg = app)
+   else -> this@RelayTest.screen(el("سماعات لاسلكية بلوتوث 5.3"), el("سماعات لاسلكية رياضية"), pkg = app) } }
+  val end = go(phone, Relay(Path(Errand(Act.SEARCH, "shop", "سماعات لاسلكية")), emptyList()), p = permit.copy(apps = setOf(app)))
+  assertEquals(end.log.toString(), MissionPhase.FINISHED, end.phase); assertEquals("سماعات لاسلكية", phone.done.last())
+ }
+
  @Test fun picksTheLowestAndSaysSo() = runTest(StandardTestDispatcher()) {
   val phone = qualityPhone("1080p60 HD", "480p", "240p"); val path = Path(Errand(Act.QUALITY, "youtube", "144"))
   go(phone, Relay(path, emptyList()))

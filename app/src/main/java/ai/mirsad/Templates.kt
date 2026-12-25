@@ -17,6 +17,7 @@ import ai.mirsad.agent.PayOrder
 import ai.mirsad.agent.PayStatus
 import ai.mirsad.agent.PermitGate
 import ai.mirsad.agent.ReadPrompt
+import ai.mirsad.agent.Results
 import ai.mirsad.agent.Relay
 import ai.mirsad.agent.ScreenReader
 import ai.mirsad.agent.Splitter
@@ -30,6 +31,7 @@ import ai.mirsad.execution.AndroidScreen
 import ai.mirsad.planner.Act
 import ai.mirsad.planner.Apps
 import ai.mirsad.planner.Errands
+import ai.mirsad.planner.Quick
 import ai.mirsad.planner.RulePlanner
 import ai.mirsad.planner.SearchLinks
 import ai.mirsad.tools.AgentAction
@@ -97,7 +99,7 @@ class TemplateController(private val app: android.app.Application, private val g
   const val LOCAL = "local-"
   /** ما يتسع له النموذج المحلي مع تعليماته. */
   const val SUMMARY_CHARS = 6_000
-  private val appError = Regex("problem with the server|something went wrong|you.?re offline|no (?:internet )?connection|couldn.?t connect|check your (?:internet )?connection|حدث خطا|حدثت مشكله|لا يوجد اتصال|انت غير متصل|تعذر الاتصال|تحقق من اتصالك|^update youtube|^(?:حدث|تحديث) (?:تطبيق )?يوتيوب")
+  private val appError = Regex("problem with the server|something went wrong|you.?re offline|no (?:internet )?connection|couldn.?t connect|check your (?:internet )?connection|حدث خطا|حدثت مشكله|لا يوجد اتصال|انت غير متصل|تعذر الاتصال|تحقق من اتصالك|^update youtube|^update available|old version of|تحديث متوفر|^(?:حدث|تحديث) (?:تطبيق )?يوتيوب")
   private val chats = setOf("whatsapp", "telegram", "messages", "instagram", "facebook")
   /** هدف الخطوة للنموذج: بكلام صاحبه، والبحث في تطبيق محادثة معناه فتح المحادثة. */
   fun ownGoal(stage: Stage): String = when (stage.errand?.act) {
@@ -171,8 +173,8 @@ class TemplateController(private val app: android.app.Application, private val g
   graph.brains.trace.add("split: sure=${it.sure} " + it.errands.joinToString(" > ") { e -> e.act.name + (e.app?.let { a -> "@$a" } ?: "") })
   val local = note == PlanningService.LOCAL_STEPS
   val t = when {
-   // هدف واحد داخل تطبيق: يقوده العقل كاملاً كما قاله صاحبه
-   local && !Errands.hasPaths(it.errands) -> TaskTemplate(id = LOCAL + UUID.randomUUID(), name = command.take(80), stages = listOf(Stage(LocalDriver.firstApp(command, ::installed) ?: it.errands.firstNotNullOfOrNull { e -> e.app } ?: "any", command)), source = command, allowSend = LocalDriver.asksToSend(command))
+   // هدف حر داخل تطبيق: يقوده العقل كاملاً كما قاله صاحبه
+   local && !Errands.hasPaths(it.errands) && !(it.sure && it.errands.all { e -> e.act == Act.OPEN || Errands.named(e.value) != null }) -> TaskTemplate(id = LOCAL + UUID.randomUUID(), name = command.take(80), stages = listOf(Stage(LocalDriver.firstApp(command, ::installed) ?: it.errands.firstNotNullOfOrNull { e -> e.app } ?: "any", command)), source = command, allowSend = LocalDriver.asksToSend(command))
    it.sure || local -> TaskTemplate(id = LOCAL + UUID.randomUUID(), name = command.take(80), stages = Stage.of(it.errands, ar), source = command, allowSend = LocalDriver.asksToSend(command))
    else -> when (val c = compile(command)) {
     is Compile.Ok -> c.template
@@ -293,11 +295,11 @@ class TemplateController(private val app: android.app.Application, private val g
 
  /** رابط البحث يفتح النتائج مباشرة في التطبيقات التي تدعمه؛ النجاح أن تظهر كلمات البحث نفسها فيها. */
  private suspend fun searchByLink(stage: Stage): Boolean {
-  val pkgs = packagesFor(stage); val words = Words.of(stage.value)
+  val pkgs = packagesFor(stage)
   closeShade()
   repeat(2) {
    if (!actions.perform(AgentAction.WebSearch(stage.value, stage.app), null, null, null)) return false
-   if (until(14_000) { v -> v.pkg in pkgs && Words.of(v.elements.joinToString(" ") { it.label }).toSet().let { seen -> words.count { it in seen } * 2 >= words.size } }) { screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000); return true }
+   if (until(14_000) { v -> v.pkg in pkgs && Results.of(v, stage.value) }) { screen.settle(graph.agent.runtime.pacer.quietWindow(), 4_000); return true }
   }
   return false
  }
@@ -342,6 +344,8 @@ class TemplateController(private val app: android.app.Application, private val g
    Act.READ -> return readAndAnswer(stage, ar) || stop(i, t, stage, if (ar) "لا نص مقروءاً على هذه الشاشة" else "There is no readable text on this screen", ar)
    Act.BACK -> { actions.perform(AgentAction.Back, null, null, null); screen.settle(graph.agent.runtime.pacer.quietWindow(), 3_000); return true }
    Act.SEARCH -> if (stage.app in SearchLinks.apps && searchByLink(stage)) return true else graph.brains.trace.add("search link did not show results, driving by hand")
+   // «وطفي البلوتوث» وسط أمر مركّب: الأوامر الفورية تعرفها أينما كنا
+   Act.DO -> (Quick.parse(stage.value) ?: Quick.parse(stage.value.removePrefix("ت")))?.let { q -> graph.quick.run(q, ar).let { words -> notes += words; now(words) }; return true }
    else -> Unit
   }
   if (stage.app == "home") {

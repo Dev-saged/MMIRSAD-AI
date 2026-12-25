@@ -43,6 +43,11 @@ class ErrandsTest {
   for (t in listOf("افتح يوتيوب وابحث عن تلاوة", "افتح الخرائط ثم افتح التقويم", "اقرا الشاشة", "ابحث عن طقس غزة")) assertFalse(t, Errands.beyondRules(t))
  }
 
+ @Test fun namesTheTarget() {
+  for ((t, w) in listOf("ادخل على Battery" to ("Battery" to null), "تفوت على صفحة التخزين" to ("التخزين" to null), "شغل الوضع الداكن" to ("الوضع الداكن" to true), "تطفي Dark theme" to ("Dark theme" to false), "اضغط على زر المتابعة" to ("المتابعة" to null))) assertEquals(t, w, Errands.named(t)?.let { it.name to it.on })
+  for (t in listOf("سوي لايك على الفيديو", "ادخل على السلة وامسح ما فيها", "علق على اخر منشور بكلمة مبروك", "اكتب سامي", "افتح اول نتيجة")) assertNull(t, Errands.named(t))
+ }
+
  @Test fun readsTimes() {
   for ((t, s) in listOf("أول ١٥ ثانية" to 15, "دقيقتين" to 120, "نص دقيقة" to 30, "خمس دقايق" to 300, "دقيقة" to 60, "15 seconds" to 15)) assertEquals(t, s, Errands.seconds(t))
   assertNull(Errands.seconds("فيديو قصير"))

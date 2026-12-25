@@ -83,6 +83,20 @@ object Errands {
  fun turnsOn(word: String) = Regex("^$P(?:شغل|فعل|enable|on)$S$").matches(word)
  fun turnsOff(word: String) = Regex("^$P(?:طفي|طفئ|عطل|سكر|وقف|off|disable)$S$").matches(word)
 
+ /** هدف واحد باسمه: «ادخل على Battery»، «شغل الوضع الداكن». [on] فارغ حين يكون فتحاً لا مفتاحاً. */
+ data class Named(val name: String, val on: Boolean?)
+
+ fun named(goal: String): Named? {
+  val ws = goal.split(Regex("\\s+")).map(::Word).filter { it.shown.isNotEmpty() }
+  if (ws.size !in 2..7) return null
+  val first = ws[0].norm
+  val on = when { turnsOn(first) -> true; turnsOff(first) -> false; opens(first) || Regex("^$P(?:ضغط|نقر|كبس|ختار|ختر|tap|press|select|choose)$S$").matches(first) -> null; else -> return null }
+  val rest = ws.drop(1).dropWhile { it.norm in preps || it.norm in setOf("زر", "قسم", "صفحه", "قائمه", "تبويب", "خيار", "button") }
+  // فعل ثانٍ في الجملة يعني هدفاً مركباً لا اسماً
+  if (rest.isEmpty() || rest.size > 5 || rest.any { w -> loose(w.norm)?.let(::verb) != null } || rest.any { it.norm in anyWords }) return null
+  return Named(rest.shown(), on)
+ }
+
  private val joiners = setOf("ثم", "بعدين", "بعدها", "بعد", "وبعد", "وبعدين", "وبعدها", "ذلك", "هيك", "كده", "then", "and", "after", "that", "كمان", "ايضا")
  private val filler = setOf("ممكن", "بدي", "بدك", "عايزك", "عاوزك", "ابيك", "ابغاك", "ياك", "بدنا", "اريد", "اريدك", "عايز", "عاوز", "ابغي", "ابي", "قم", "قوم", "تقوم", "لو", "سمحت", "فضلك", "من", "رجاء", "ياريت", "ريت", "يا", "ان", "انك", "خليني", "خلينا", "حاول", "please", "can", "you", "could", "i", "want", "to", "الان", "هلا", "هلق", "اذا", "تكرمت")
  private val preps = setOf("عن", "علي", "على", "ع", "عال", "في", "الي", "الى", "ل", "لي", "for", "on", "in", "to", "at", "about", "the", "from", "من", "a", "app", "application", "تطبيق", "برنامج")
