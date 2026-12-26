@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -87,11 +88,26 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
   idle = scope.launch { delay(45_000); lock.withLock { rec?.release(); rec = null; loadedId = null } }
  }
 
- override suspend fun recognize(locale: String, onLevel: (Float) -> Unit): String? {
+ override suspend fun recognize(locale: String, onLevel: (Float) -> Unit, onPartial: (String, Boolean) -> Unit): String? {
   if (!available()) return null
-  val samples = AudioCapture().utterance(onLevel = onLevel) ?: return ""
-  return transcribe(samples, locale)
+  return live(locale, onLevel = onLevel, onPartial = onPartial) ?: ""
  }
+
+ /**
+  * يسمع ويفهم معاً: عند كل وقفة قصيرة يبدأ تفريغ ما قيل، فإن كانت هي النهاية فالنص جاهز بلا انتظار،
+  * وإن أكمل صاحبه كلامه فقد عرفنا أول الأمر. مرتان على الأكثر كي لا يتأخر التفريغ الأخير.
+  */
+ suspend fun live(locale: String, maxMs: Long = 12_000, waitMs: Long = 6_000, vad: ai.mirsad.voice.EnergyVad = ai.mirsad.voice.EnergyVad(), onLevel: (Float) -> Unit = {}, onPartial: (String, Boolean) -> Unit = { _, _ -> }): String? = kotlinx.coroutines.coroutineScope {
+  var ahead: Pair<Int, kotlinx.coroutines.Deferred<String?>>? = null; var tries = 0
+  val samples = AudioCapture().utterance(maxMs, waitMs, vad, onLevel) { soFar ->
+   if (ahead?.second?.isCompleted != false && tries++ < 2) ahead = soFar.size to async { transcribe(soFar, locale).also { if (!it.isNullOrBlank()) onPartial(it, false) } }
+  } ?: run { ahead?.second?.cancel(); return@coroutineScope null }
+  // لم يُقل شيء بعد الوقفة الأخيرة: تفريغها هو الجواب
+  val done = ahead?.takeIf { samples.size - it.first <= AudioCapture.FRAME * TAIL_FRAMES }?.second?.await()
+  if (!done.isNullOrBlank()) done else transcribe(samples, locale)
+ }
+
+ private companion object { /** صمت نهاية الجملة بعد الوقفة: 18 إطاراً ناقص 8، وإطاران احتياط. */ const val TAIL_FRAMES = 12 }
 
  override fun cancel() = Unit
 }
@@ -129,7 +145,9 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
   engine = r
   _listening.value = true
   job = scope.launch {
-   val heard = runCatching { r.recognize(s.speechLocale) { _level.value = it } }.getOrNull()
+   graph().desk.listening()
+   // فتح تطبيق آخر يقطع ميكروفون مرصاد، إلا حين تعمل خدمة النداء؛ بدونها يُنتظر آخر كلمة
+   val heard = runCatching { r.recognize(s.speechLocale, { _level.value = it }) { part, ended -> if (ended || WakeService.running.value) graph().desk.early(part, s) } }.getOrNull()
    _listening.value = false; _level.value = 0f
    withContext(Dispatchers.Main) { result(heard) }
   }

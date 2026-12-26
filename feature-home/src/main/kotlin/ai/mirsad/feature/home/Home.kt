@@ -72,6 +72,8 @@ data class HomeUiState(
  val wakeLive: Boolean = false,
  /** ما حدث للتو من أمر فوري، يُقرأ بنظرة تحت الكرة. */
  val said: String? = null,
+ /** ما ينقص الأمر، وخياراته. */
+ val question: Pair<String, List<String>>? = null,
 )
 
 data class HomeActions(
@@ -89,6 +91,8 @@ data class HomeActions(
  val missionLive: String? = null,
  val onTalk: () -> Unit = {},
  val onTyping: () -> Unit = {},
+ val onPick: (String) -> Unit = {},
+ val onDropQuestion: () -> Unit = {},
 )
 
 /**
@@ -138,6 +142,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
   work()
+  state.question?.let { (ask, options) -> QuestionCard(ask, options, onDismiss = actions.onDropQuestion, onPick = actions.onPick) }
   state.error?.let { why ->
    Row(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.large).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Icon(MirsadIcons.Info, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)

@@ -52,6 +52,8 @@ object MirsadIcons {
  val Globe: ImageVector by lazy { icon("Globe", false, "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M3 12h18", "M12 3c2.8 3 2.8 15 0 18", "M12 3c-2.8 3-2.8 15 0 18") }
  val Sparkle: ImageVector by lazy { icon("Sparkle", false, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z") }
  val Clock: ImageVector by lazy { icon("Clock", false, "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M12 7v5l3 2") }
+ val Bell: ImageVector by lazy { icon("Bell", false, "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z", "M10 20.5a2.2 2.2 0 0 0 4 0", "M12 5V3.5") }
+ val Plug: ImageVector by lazy { icon("Plug", false, "M9 3v5", "M15 3v5", "M6.5 8h11v3a5.5 5.5 0 0 1-11 0z", "M12 16.5V21") }
  val Pip: ImageVector by lazy { icon("Pip", false, "M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M12 12h6v5h-6z") }
  val History: ImageVector by lazy { icon("History", false, "M4 12a8 8 0 1 0 2.4-5.7", "M4 4v4h4", "M12 8v4l3 2") }
  val Speaker: ImageVector by lazy { icon("Speaker", false, "M5 9h3l5-4v14l-5-4H5z", "M16 9a4 4 0 0 1 0 6", "M18.5 6.5a7.5 7.5 0 0 1 0 11") }

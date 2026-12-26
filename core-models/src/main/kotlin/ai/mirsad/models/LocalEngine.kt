@@ -30,10 +30,10 @@ enum class EngineProblem { MEMORY, MISSING, DEVICE, OPEN, SLOW, OTHER }
 
 class EngineException(val problem: EngineProblem, val detail: String = "", cause: Throwable? = null) : Exception("$problem $detail", cause)
 
-data class EngineStatus(val loaded: String? = null, val lastLatencyMs: Long? = null, val busy: Boolean = false, val problem: EngineProblem? = null, val detail: String = "")
+data class EngineStatus(val loaded: String? = null, val lastLatencyMs: Long? = null, val busy: Boolean = false, val problem: EngineProblem? = null, val detail: String = "", val gpu: Boolean = false)
 
 /**
- * محرك LiteRT-LM على المعالج: يُحمَّل عند الحاجة، ويُفرَّغ بعد دقيقة خمول أو عند ضغط الذاكرة،
+ * محرك LiteRT-LM على معالج الرسوميات حين تثبت التجربة أنه أسرع وسليم، وإلا على المعالج: يُحمَّل عند الحاجة، ويُفرَّغ بعد دقيقة خمول أو عند ضغط الذاكرة،
  * ولا يعمل نموذجان معاً. الإلغاء يوقف التوليد فوراً.
  */
 class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) : TextModel {
@@ -49,6 +49,20 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
  val status: StateFlow<EngineStatus> = _status
  @Volatile var activePath: String? = null
  @Volatile var lowMemory: Boolean = false
+ /** إذن صاحب الهاتف باستعمال معالج الرسوميات. */
+ @Volatile var gpuAllowed: Boolean = true
+ val gpuStore = GpuStore(ctx)
+ val probe = GpuProbe(ctx, gpuStore)
+ private var onGpu = false
+
+ fun threads() = if (lowMemory) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+
+ /** يجرّب الرسوميات لهذا النموذج إن لم يُجرَّب، والمحرك فارغ لا يعمل. */
+ suspend fun tryGpu(path: String): GpuReport? {
+  if (!gpuAllowed || lowMemory || !File(path).isFile || gpuStore.get(path).verdict != GpuVerdict.UNTRIED) return null
+  lock.withLock { unloadNow() }
+  return probe.run(path, threads()).also { r -> if (r?.verdict == GpuVerdict.GOOD) unload() }
+ }
 
  fun memory(): ActivityManager.MemoryInfo = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
 
@@ -63,13 +77,21 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
    throw EngineException(EngineProblem.MEMORY, "${mem.availMem / Limits.MiB}/${Limits.needed(f.length()) / Limits.MiB}")
   if (!android.os.Process.is64Bit()) throw EngineException(EngineProblem.DEVICE)
   val cache = File(ctx.cacheDir, "litertlm").apply { mkdirs() }
-  val threads = if (lowMemory) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
-  val e = Inference(EngineConfig(modelPath = path, backend = Backend.CPU(threads), maxNumTokens = if (lowMemory) 2048 else 4096, cacheDir = cache.path))
-  try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw EngineException(EngineProblem.OPEN, t.message.orEmpty().lineSequence().firstOrNull().orEmpty().take(120), t) }
+  fun open(backend: Backend): Inference {
+   val e = Inference(EngineConfig(modelPath = path, backend = backend, maxNumTokens = if (lowMemory) 2048 else 4096, cacheDir = cache.path))
+   try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw t }
+   return e
+  }
+  val fast = if (!gpuAllowed || lowMemory || gpuStore.get(path).verdict != GpuVerdict.GOOD || !GpuRule.fits(f.length(), mem.availMem)) null
+  else try { gpuStore.busy(path); open(Backend.GPU()) } catch (t: Throwable) { gpuFailed(path, t); null }
+  onGpu = fast != null
+  val e = fast ?: try { open(Backend.CPU(threads())) } catch (t: Throwable) { throw EngineException(EngineProblem.OPEN, t.message.orEmpty().lineSequence().firstOrNull().orEmpty().take(120), t) }
   engine = e; loadedPath = path
-  _status.value = _status.value.copy(loaded = f.parentFile?.name ?: f.name, problem = null)
+  _status.value = _status.value.copy(loaded = f.parentFile?.name ?: f.name, problem = null, gpu = onGpu)
   return e
  }
+
+ private fun gpuFailed(path: String, t: Throwable) { gpuStore.busy(null); gpuStore.put(path, GpuReport(GpuVerdict.FAILED, detail = (t.message ?: t.javaClass.simpleName).lineSequence().first().take(160))) }
 
  override suspend fun generate(system: String, user: String): String = session(60_000) { e ->
   // المحرك يخدم محادثة واحدة في كل وقت
@@ -130,12 +152,17 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
 
  private suspend fun <T> session(keepMs: Long, block: suspend (Inference) -> T): T = withContext(Dispatchers.Default) {
   val path = activePath ?: throw EngineException(EngineProblem.MISSING)
+  probe.cancel()
   lock.withLock {
    idle?.cancel()
    _status.value = _status.value.copy(busy = true)
    val started = System.nanoTime()
    try {
-    val out = block(ensureLoaded(path))
+    val out = try { val e = ensureLoaded(path); if (onGpu) gpuStore.busy(path); block(e) } catch (t: Exception) {
+     // تعثّر معالج الرسوميات أثناء العمل: يُترك نهائياً ويُعاد السؤال نفسه على المعالج
+     if (!onGpu || t is kotlinx.coroutines.CancellationException || t is EngineException) throw t
+     gpuFailed(path, t); unloadNow(); block(ensureLoaded(path))
+    }
     ensureActive()
     _status.value = _status.value.copy(lastLatencyMs = (System.nanoTime() - started) / 1_000_000, problem = null)
     out
@@ -146,6 +173,7 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
     if (t is OutOfMemoryError) unloadNow()
     throw t
    } finally {
+    if (onGpu) gpuStore.busy(null)
     _status.value = _status.value.copy(busy = false)
     idle = scope.launch { delay(if (lowMemory) 5_000 else keepMs); lock.withLock { unloadNow() } }
    }
@@ -155,8 +183,8 @@ class LocalEngine(private val ctx: Context, private val scope: CoroutineScope) :
  private fun unloadNow() {
   closeTalk()
   runCatching { engine?.close() }
-  engine = null; loadedPath = null
-  _status.value = _status.value.copy(loaded = null)
+  engine = null; loadedPath = null; onGpu = false
+  _status.value = _status.value.copy(loaded = null, gpu = false)
  }
 
  /** يفرغ النموذج بعد أن ينهي ما بيده؛ إغلاقه أثناء التوليد يُسقط التطبيق. */

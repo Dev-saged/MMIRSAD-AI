@@ -98,3 +98,13 @@
 | Local first, cloud continues from the same step, then another provider | PASS | `RelayTest`; E2E API 29 and 34 `relay.txt`: a corrupt local model and a dead provider, the second provider finishes |
 | Chrome path: search, read, answer | PASS | E2E API 29 and 34 on live Google; the answer by Gemma on API 34 |
 | YouTube path: search, play, quality, timer, exit | PARTIAL | `RelayTest` on simulated screens; the emulator's YouTube is too old and refused by Google's servers, so a real phone is needed |
+| Local model decides first everywhere, cloud reviews within 7 s | PASS | `ReviewTest`, `LongDriverTest`; E2E API 34 `review.txt`: kept, corrected, slow and absent reviewer. A real cloud key pending |
+| Long missions and shift on the local model | PARTIAL | `LongDriverTest` on a simulated inbox; Gemma tried on 11 written screens. Real Instagram/WhatsApp pending |
+| Gemma on the GPU with a safe fallback | PARTIAL | `GpuRuleTest`; E2E proves the fallback only (no OpenCL on the emulator). Speed on a real phone pending |
+| Read notifications and reply from them | PASS | `AutoTest`; E2E API 29 and 34 `auto.txt` with real system notifications. WhatsApp itself pending |
+| Commands by time, charger or message | PASS | `AutoTest`; E2E API 29 and 34: alarm, power broadcast and message each ran its command. Doze on a real phone pending |
+| Opens the app before the sentence ends | PARTIAL | `ClarifyTest.startsEarlyOnlyWhenTheNameIsComplete`; E2E opens Settings from a partial sentence. Real microphone pending |
+| Asks one question when a detail is missing | PASS | `ClarifyTest`; E2E asked and used the answer |
+| 3-second cancel before sending | PASS | `SendingTest`; E2E: sent after 3 s, and nothing sent after cancel |
+| Default phone assistant | PARTIAL | E2E: Android accepts the role and opens the sheet. Power button on his phone pending |
+| Commands from Tasker with a secret code | PASS | E2E: wrong code ignored, right code ran. Tasker itself pending |

@@ -16,6 +16,10 @@
  <!-- السطوع فقط؛ يمنحه صاحب الهاتف من شاشة النظام -->
  <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions"/>
  <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+ <!-- الأوامر المجدولة بكلام صاحب الهاتف -->
+ <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+ <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <queries>
   <intent><action android:name="android.intent.action.SET_TIMER"/></intent>
   <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
@@ -30,6 +34,17 @@
  <receiver android:name=".InstallReceiver" android:exported="false"/>
  <receiver android:name=".MissionStopReceiver" android:exported="false"/>
  <receiver android:name=".PayAnswerReceiver" android:exported="false"/>
+ <receiver android:name=".HoldCancelReceiver" android:exported="false"/>
+ <receiver android:name=".DraftReceiver" android:exported="false"/>
+ <receiver android:name=".AutoAlarmReceiver" android:exported="false"/>
+ <receiver android:name=".AutoBootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
+ <!-- أوامر Tasker: مغلقة افتراضياً، وتُرفض بلا الرمز السري -->
+ <receiver android:name=".OutsideReceiver" android:exported="true" tools:ignore="ExportedReceiver"><intent-filter><action android:name="ai.mirsad.action.RUN"/></intent-filter></receiver>
+ <service android:name=".NoticeListener" android:exported="true" android:label="@string/app_name" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
+ <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Theme.Mirsad.Sheet" android:launchMode="singleTask" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize">
+  <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+  <intent-filter><action android:name="android.intent.action.VOICE_COMMAND"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+ </activity>
  <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" tools:node="merge"/>
  <service android:name=".ShiftService" android:exported="false" android:foregroundServiceType="specialUse">
   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Owner-scheduled on-device agent shift that operates apps through accessibility for hours"/>

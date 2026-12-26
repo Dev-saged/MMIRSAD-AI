@@ -1,7 +1,19 @@
 package ai.mirsad
 
 
+import ai.mirsad.accessibility.AccessibilityHub
+import ai.mirsad.agent.Clarify
 import ai.mirsad.agent.Correction
+import ai.mirsad.agent.Early
+import ai.mirsad.agent.Note
+import ai.mirsad.agent.NoteOrder
+import ai.mirsad.agent.Question
+import ai.mirsad.common.TextSafety
+import ai.mirsad.execution.AndroidActions
+import ai.mirsad.planner.Apps
+import ai.mirsad.tools.AgentAction
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import ai.mirsad.agent.Talk
 import ai.mirsad.memory.AiMode
 import ai.mirsad.ui.BrandConfig
@@ -32,6 +44,31 @@ class Desk(private val graph: AppGraph) {
   /** خطة تنتظر مراجعته. */
   data object Review : Result
   data class Failed(val why: String) : Result
+  /** ينقصه شيء ليكمل؛ الجملة التالية جوابه. */
+  data class Asked(val ask: String, val options: List<String>) : Result
+ }
+
+ private class Pending(val q: Question, val at: Long, val act: (suspend (String) -> Result)? = null)
+ @Volatile private var pending: Pending? = null
+ private val _question = MutableStateFlow<Question?>(null)
+ /** السؤال المعلّق الآن بخياراته. */
+ val question: StateFlow<Question?> = _question
+ private val actions by lazy { AndroidActions(graph.app) }
+ @Volatile private var openedEarly = false
+
+ fun dismiss() { pending = null; _question.value = null }
+
+ /** جملة جديدة بدأت. */
+ fun listening() { openedEarly = false }
+
+ /** ما قاله حتى الآن وهو ما زال يتكلم: إن اكتمل اسم التطبيق يُفتح فوراً، ولا شيء غير الفتح. */
+ fun early(partial: String, s: AppSettings) {
+  if (openedEarly || !s.earlyStart || s.dryRunFirst || pending != null || graph.templates.active || graph.agent.state.value.busy || AccessibilityHub.service.value == null) return
+  if (graph.app.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return
+  val app = Early.app(partial, actions::installed) ?: return
+  openedEarly = true
+  graph.brains.trace.add("early: opened $app")
+  graph.scope.launch { actions.perform(AgentAction.OpenApp(app), null, null, null) }
  }
 
  @Volatile private var job: Job? = null
@@ -45,7 +82,7 @@ class Desk(private val graph: AppGraph) {
   return graph.scope.async(start = CoroutineStart.LAZY) { route(text, from, s) }.also { job = it; it.start() }
  }
 
- fun stop() { job?.cancel(); job = null }
+ fun stop() { job?.cancel(); job = null; dismiss() }
 
  /** يفتح النموذج المحلي مع أول حرف أو لحظة بدء الكلام، إن كان هو من سيرد. */
  fun prepare(s: AppSettings) {
@@ -72,19 +109,36 @@ class Desk(private val graph: AppGraph) {
   }
  }
 
- private suspend fun route(said: String, from: String, s: AppSettings): Result {
-  val fix = corrected(said)
-  val text = if (fix == null) said else fix.text
+ private suspend fun route(heard: String, from: String, s: AppSettings): Result {
+  // أمر تلقائي أو من تطبيق آخر: لا أحد ينتظر ليجيب سؤالاً، ولا يصحح أمراً قبله
+  val mine = from == "voice" || from == "text"
   val aloud = from == "voice"
+  var said = heard
+  if (mine) pending?.let { p ->
+   dismiss()
+   if (System.currentTimeMillis() - p.at < ANSWER_MS) {
+    if (DROP.matches(TextSafety.normalizeArabic(heard).trim())) { val w = if (s.arabic) "تمام، تركتها." else "OK, dropped."; if (aloud) graph.voice.say(w, s); return Result.Quickly(w) }
+    if (p.act != null) { if (Clarify.answers(heard, p.q)) return p.act.invoke(heard) }
+    else if (Clarify.answers(heard, p.q)) { if (p.q.options.isNotEmpty() && p.q.options == chats(s.arabic)) graph.settings.update { it.copy(chatApp = heard.trim()) }; said = p.q.join(heard.trim()) }
+   }
+  }
+  val fix = if (mine) corrected(said) else null
+  val given = if (fix == null) said else fix.text
   fun reply(words: String) { if (aloud) graph.voice.say(words, s) }
   fun fail(why: String): Result { reply(why); return Result.Failed(why) }
-  if (text == null) return fail(if (s.arabic) "فهمت أنك تصحح الأمر، لكن لم أعرف أي جزء. قله كاملاً من جديد." else "I can tell you're correcting that, but not which part. Please say the whole command again.")
+  if (given == null) return fail(if (s.arabic) "فهمت أنك تصحح الأمر، لكن لم أعرف أي جزء. قله كاملاً من جديد." else "I can tell you're correcting that, but not which part. Please say the whole command again.")
+  var text: String = given
 
   Quick.parse(text)?.let { q ->
    val words = graph.quick.run(q, s.arabic)
    remember(text); graph.talk.note(said, words); reply(words)
    return Result.Quickly(words)
   }
+  if (mine) {
+   graph.auto.learn(text, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Quickly(it) }
+   missing(text, s).let { (full, q) -> if (q != null) return ask(q, s, aloud); text = full }
+  }
+  NoteOrder.of(text)?.let { o -> notes(o, text, s, aloud, ::reply)?.let { return it } }
   graph.keeper.answer(text, s)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   Talk.maker(text, BrandConfig.MAKER, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
@@ -98,6 +152,61 @@ class Desk(private val graph: AppGraph) {
    TalkHub.Reply.Order, TalkHub.Reply.NoBrain -> Unit
   }
   return act(text, from, s, fix?.done.orEmpty(), ::reply, ::fail)
+ }
+
+ private fun chats(ar: Boolean) = listOf("whatsapp", "telegram", "messages").filter(actions::installed).mapNotNull { k -> Apps.find(k)?.let { if (ar) it.ar else it.en } }
+
+ /** يكمل ما يعرفه بنفسه (تطبيق المراسلة المختار سابقاً)، ويعيد سؤالاً واحداً عما لا يعرفه. */
+ private fun missing(text: String, s: AppSettings): Pair<String, Question?> {
+  val chats = chats(s.arabic)
+  val q = Clarify.gap(text, s.arabic, actions::labelsFor, chats) ?: return text to null
+  if (q.options.isNotEmpty() && q.options == chats) chats.firstOrNull { it == s.chatApp }?.let { return q.join(it) to null }
+  return text to q
+ }
+
+ private fun ask(q: Question, s: AppSettings, aloud: Boolean, act: (suspend (String) -> Result)? = null): Result {
+  pending = Pending(q, System.currentTimeMillis(), act); _question.value = q
+  if (aloud) graph.voice.say(q.ask + if (q.options.isEmpty() || act != null) "" else " " + q.options.joinToString(if (s.arabic) "، أو " else ", or "), s)
+  return Result.Asked(q.ask, q.options)
+ }
+
+ /** قراءة الرسائل والرد عليها من إشعاراتها. null: لا إشعار يصلح، فيُكمَل من داخل التطبيق. */
+ private suspend fun notes(o: NoteOrder, text: String, s: AppSettings, aloud: Boolean, reply: (String) -> Unit): Result? {
+  val ar = s.arabic; val hub = graph.notes
+  fun say(words: String): Result { reply(words); return Result.Quickly(words) }
+  if (!hub.allowed()) {
+   if (o is NoteOrder.Reply) return null
+   hub.openAccess(graph.app)
+   val why = if (ar) "أحتاج إذن قراءة الإشعارات مرة واحدة. فتحت لك شاشته: فعّل «MIRSAD AI» ثم أعد طلبك." else "I need notification access once. I opened its screen: turn on “MIRSAD AI”, then ask again."
+   reply(why); return Result.Failed(why)
+  }
+  return when (o) {
+   is NoteOrder.Read -> {
+    val list = hub.book.find(o.app, o.from)
+    // المحتوى يُقال ويُعرض ولا يدخل سجل المحادثة
+    graph.talk.note(text, if (ar) "قرأت لك ${list.size} من الإشعارات." else "Read you ${list.size} notifications.")
+    say(hub.book.say(list, ar))
+   }
+   is NoteOrder.Reply -> {
+    val can = hub.book.find(o.app, o.to).filter { it.canReply }
+    val people = can.map { it.who }.distinct()
+    when {
+     can.isEmpty() -> if (o.to == null) say(if (ar) "لا رسالة في الإشعارات أرد عليها." else "There's no message in the notifications to reply to.") else null
+     o.to != null && people.size > 1 -> ask(Question(if (ar) "أي واحد تقصد؟" else "Which one do you mean?", people.take(4)) { it }, s, aloud) { who -> val n = can.firstOrNull { ai.mirsad.agent.People.same(who, it.who) } ?: can.first(); answer(n, o.text, s, aloud, reply) }
+     else -> answer(can.first(), o.text, s, aloud, reply)
+    }
+   }
+  }
+ }
+
+ private suspend fun answer(n: Note, text: String, s: AppSettings, aloud: Boolean, reply: (String) -> Unit): Result {
+  val ar = s.arabic
+  if (text.isNotEmpty()) return graph.notes.replyWithHold(n, text, ar).let { reply(it); Result.Quickly(it) }
+  val d = graph.notes.draft(n, s) ?: return ask(Question(if (ar) "ماذا أكتب لـ${n.who}؟" else "What should I say to ${n.who}?") { it }, s, aloud) { said -> answer(n, said, s, aloud, reply) }
+  return ask(Question(if (ar) "كتبت لـ${n.who}: «$d». أرسلها؟" else "I wrote to ${n.who}: “$d”. Send it?", listOf(if (ar) "أرسلها" else "Send it", if (ar) "لا" else "No")) { it }, s, aloud) { said ->
+   if (YES.matches(TextSafety.normalizeArabic(said).lowercase().trim())) graph.notes.replyWithHold(n, d, ar).let { reply(it); Result.Quickly(it) }
+   else { val w = if (ar) "تمام، لم أرسلها." else "OK, I didn't send it."; reply(w); Result.Quickly(w) }
+  }
  }
 
  private suspend fun act(text: String, from: String, s: AppSettings, done: List<String>, reply: (String) -> Unit, fail: (String) -> Result): Result {
@@ -124,5 +233,8 @@ class Desk(private val graph: AppGraph) {
  private companion object {
   /** بعد انتهاء الأمر بهذا القدر لا يُعدّ الكلام تصحيحاً له. */
   const val CORRECTION_MS = 45_000L
+  const val ANSWER_MS = 90_000L
+  val DROP = Regex("(?:لا|خلص|خلاص|بطل\\S*|الغ|الغي|الغيها|اترك\\S*|ولا شي|انسي|انس|cancel|never ?mind|no|stop)(?: .{0,12})?")
+  val YES = Regex("(?:اه|ايوه|ايوا|نعم|تمام|ماشي|اوكي|ارسل\\S*|ابعث\\S*|ابعت\\S*|yes|ok|okay|send|sure)(?: .{0,16})?")
  }
 }

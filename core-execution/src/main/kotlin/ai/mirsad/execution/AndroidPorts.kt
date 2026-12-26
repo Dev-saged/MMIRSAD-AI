@@ -96,6 +96,9 @@ class AppResolver(private val context: Context) {
  }
 
  fun resolve(app: String): String? = packagesFor(app).firstOrNull { installed(it) }
+
+ /** أسماء التطبيقات المثبتة التي يطابقها ما قاله، كما تظهر على الهاتف. */
+ fun labelsFor(name: String): List<String> { val p = packagesFor(name); return launchables().filter { it.first in p }.map { it.second }.distinct() }
 }
 
 /**
@@ -106,6 +109,8 @@ class AndroidActions(private val context: Context, private val apps: AppResolver
  override suspend fun call(action: AgentAction.McpCall): String? = mcp?.invoke(action)
 
  override fun packagesFor(app: String) = apps.packagesFor(app)
+ fun labelsFor(name: String) = apps.labelsFor(name)
+ fun installed(app: String) = apps.resolve(app) != null
 
  private fun start(intent: Intent): Boolean {
   intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)

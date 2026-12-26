@@ -200,6 +200,9 @@ class MissionEngine(
  private val stopOnBlock: Boolean = false,
  /** النموذج المحلي يعمل بلا إنترنت، ويحتاج وقتاً أطول لأول قرار. */
  private val needsNetwork: Boolean = true,
+ private val offlineOk: () -> Boolean = { false },
+ /** قبل إرسال طلبه صاحبه: يرى النص ولديه ثوانٍ ليلغيه. false يعني ألغاه. */
+ private val hold: (suspend (HeldSend) -> Boolean)? = null,
  private val brainTimeoutMs: Long = 60_000,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -257,7 +260,7 @@ class MissionEngine(
    if (clock() >= endAt) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "time limit") }; return }
    if (st.counters.decisions >= permit.maxDecisions) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "decision budget") }; return }
    if (!screen.unlocked()) { set(gen) { it.copy(phase = MissionPhase.WAITING, message = "device locked") }; delay(5_000); continue }
-   if (needsNetwork && !screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
+   if (needsNetwork && !offlineOk() && !screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
    when (thermal.level()) {
     in 4..Int.MAX_VALUE -> { set(gen) { it.copy(phase = MissionPhase.PAUSED_HOT, message = "device hot") }; delay(60_000); continue }
     3 -> delay(4_000)
@@ -438,7 +441,14 @@ class MissionEngine(
   val spot = target?.takeIf { a is AgentAction.Tap || a is AgentAction.LongPress || a is AgentAction.DoubleTap }?.let { view.signature to Anchor.key(it) }
   if (spot != null && (missed[spot] ?: 0) >= MAX_MISSES) { note(gen, "no effect again, not pressed: ${say(step, target)}"); fail(gen); return false }
   val isSend = (verdict as PermitGate.Verdict.Go).isSend
-  if (isSend) delay(pacer.humanGap(_state.value.counters.sends))
+  if (isSend && hold != null) {
+   if (!hold.invoke(HeldSend.of(a, target, view, Apps.byPackage(view.pkg)?.ar ?: view.pkg))) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = HeldSend.CANCELLED) }; return true }
+   alive(gen)
+   // مرت ثوانٍ: الزر والنص يُقرآن من جديد، وأي اختلاف يعيد القرار من أوله
+   val fresh = screen.observe() ?: return null
+   if (target != null) target = Anchor.find(target, view, fresh) ?: run { note(gen, "screen moved before: ${say(step, target)}"); return null }
+   view = fresh
+  } else if (isSend) delay(pacer.humanGap(_state.value.counters.sends))
   alive(gen)
   // مؤشر يعاين مكان النقر قبل تنفيذه
   if (target != null) { onAim(target.bounds); delay(160) }

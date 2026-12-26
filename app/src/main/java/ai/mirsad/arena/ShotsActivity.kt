@@ -41,6 +41,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +77,16 @@ class ShotsActivity : ComponentActivity() {
          null, false, false, false, false, "", "على هاتفك · بلا إنترنت", true, null, emptyList(), saved = "العمل: مبرمج، يحب: القهوة"), TalkActions({}, {}, {}, {}, {}, {}, {}))
        "live" -> TalkScreen(
         TalkUi(listOf(TalkBubble("1", true, "ليش السما زرقا؟")), "لأن ضوء الشمس يتشتت في الهواء، والأزرق أكثر لون يتشتت فيوصل لعينك من كل جهة.", false, true, false, true, "", "على هاتفك · بلا إنترنت", true, null, emptyList()), TalkActions({}, {}, {}, {}, {}, {}, {}))
+       "auto", "auto-new" -> ai.mirsad.feature.mission.AutoScreen(
+        ai.mirsad.feature.mission.AutoView(if (screen == "auto-new") emptyList() else listOf(
+         "كل يوم الساعة 11 بالليل حط الهاتف على الصامت" to "حوّلت الهاتف إلى الاهتزاز.", "كل جمعة الساعة 10 افتح يوتيوب ودور على تلاوة" to "", "لما أشبك الشاحن طفي البلوتوث" to "أطفأت البلوتوث.",
+         "لما توصل رسالة من أحمد على الواتساب رد عليه وقله أنا بالاجتماع بحكيك بعدين" to "", "لما توصل رسالة من أم محمد رد عليها" to "").mapIndexedNotNull { i, (said, last) -> ai.mirsad.agent.Auto.parse(said, "$i")?.copy(lastResult = last, on = i != 2) }, screen == "auto", false, ""),
+        ai.mirsad.feature.mission.AutoActions({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}))
+       "assist" -> ai.mirsad.AssistSheet(ai.mirsad.ui.OrbState.LISTENING, "أسمعك", "ابعث لأحمد وقله أنا جاي", { 0f }, {}, {}) { ai.mirsad.feature.home.QuestionCard("على أي تطبيق؟", listOf("واتساب", "تيليجرام", "الرسائل"), onDismiss = {}) {} }
+       "hold" -> androidx.compose.foundation.layout.Column(Modifier.statusBarsPadding().padding(androidx.compose.ui.unit.Dp(20f)), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.Dp(24f))) {
+        ai.mirsad.feature.screencontrol.HoldView(ai.mirsad.feature.screencontrol.HoldCard("يرسل إلى أحمد على واتساب", "أنا جاي، بوصل خلال عشر دقائق", 2_100, 3_000)) {}
+        ai.mirsad.feature.home.QuestionCard("ماذا أكتب له؟", emptyList(), onDismiss = {}) {} }
+       "thinking" -> ai.mirsad.feature.settings.SettingsSubPage(ai.mirsad.feature.settings.SettingsPage.AI_PRIVACY, s, {}, {}) {}
        "memory" -> ai.mirsad.feature.memory.MemoryScreen(
         ai.mirsad.feature.memory.MemoryUiState(listOf(
          ai.mirsad.memory.MemoryItem(1, ai.mirsad.memory.MemoryType.PREFERENCE, "يحب", "القهوة، كرة القدم", "talk", now, now, null, 3, "planning: اطلب قهوة", true),

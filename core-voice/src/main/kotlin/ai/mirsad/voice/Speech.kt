@@ -19,7 +19,8 @@ interface Recognizer {
  val id: EngineId
  val offline: Boolean
  fun available(): Boolean
- suspend fun recognize(locale: String, onLevel: (Float) -> Unit = {}): String?
+ /** [onPartial] ما فُهم حتى الآن، وهل انتهى الكلام. */
+ suspend fun recognize(locale: String, onLevel: (Float) -> Unit = {}, onPartial: (String, Boolean) -> Unit = { _, _ -> }): String?
  fun cancel()
 }
 
@@ -32,25 +33,27 @@ class AndroidRecognizer(private val ctx: Context, private val onDevice: Boolean)
  override fun available(): Boolean = if (onDevice) android.os.Build.VERSION.SDK_INT >= 31 && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) }.getOrDefault(false)
  else SpeechRecognizer.isRecognitionAvailable(ctx)
 
- override suspend fun recognize(locale: String, onLevel: (Float) -> Unit): String? = withContext(Dispatchers.Main) {
+ override suspend fun recognize(locale: String, onLevel: (Float) -> Unit, onPartial: (String, Boolean) -> Unit): String? = withContext(Dispatchers.Main) {
   if (!available()) return@withContext null
   val done = CompletableDeferred<String?>()
   val r = if (onDevice && android.os.Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)
   current = r
+  var ended = false; var partial = ""
   r.setRecognitionListener(object : RecognitionListener {
    override fun onResults(b: Bundle?) { done.complete(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()) }
    override fun onError(error: Int) { done.complete(null) }
    override fun onRmsChanged(rmsdB: Float) { onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f)) }
    override fun onReadyForSpeech(p: Bundle?) = Unit
    override fun onBeginningOfSpeech() = Unit
-   override fun onEndOfSpeech() = Unit
+   override fun onEndOfSpeech() { ended = true; if (partial.isNotBlank()) onPartial(partial, true) }
    override fun onBufferReceived(b: ByteArray?) = Unit
-   override fun onPartialResults(b: Bundle?) = Unit
+   override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { partial = it; onPartial(it, ended) } }
    override fun onEvent(t: Int, p: Bundle?) = Unit
   })
   val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+   .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice)
   try {
    r.startListening(intent)

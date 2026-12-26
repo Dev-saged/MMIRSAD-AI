@@ -43,11 +43,14 @@ class AppGraph(val app: Application) {
  val quick by lazy { QuickActions(app, this) }
  val talk by lazy { TalkHub(app, this) }
  val keeper by lazy { Keeper(this) }
+ val hold by lazy { SendHold(app, this) }
+ val notes by lazy { NotesHub(app, this) }
+ val auto by lazy { AutoHub(app, this) }
  val desk by lazy { Desk(this) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  /** زر الإيقاف وكلمة «توقف» يوقفان كل شيء: الكلام والرد والمهمة والقالب. */
- fun stopAll(reason: String) { desk.stop(); voice.stopSpeaking(); agent.stop(reason); if (templates.active) templates.stop() }
+ fun stopAll(reason: String) { hold.cancel(); desk.stop(); voice.stopSpeaking(); agent.stop(reason); if (templates.active) templates.stop() }
 
  fun applyRetention() = scope.launch {
   runCatching { history.applyRetention(settings.settings.first().retentionDays) }
@@ -63,16 +66,22 @@ class MirsadApp : Application() {
   graph.voice.local.release(); graph.vision.release()
  }
 
+ private fun processName(): String = getProcessName()
+
  lateinit var graph: AppGraph
   private set
 
  override fun onCreate() {
   super.onCreate()
   graph = AppGraph(this)
+  // عملية تجربة معالج الرسوميات لا تلمس بيانات التطبيق ولا تبدأ مهامه
+  if (processName().endsWith(ai.mirsad.models.GpuProbeService.PROCESS)) return
+  graph.engine.gpuStore.checkLastCrash()
   graph.applyRetention()
   TeachSession.install(this)
   graph.atlas.start()
   graph.shifts.restore()
+  graph.auto.start()
   graph.updater.cleanup()
   // ملفات espeak لم يعد «كريم» يقرؤها، وهي باقية عند من نزّله قبل 1.19
   graph.scope.launch(Dispatchers.IO) { runCatching { java.io.File(ai.mirsad.models.ModelFiles.dir(this@MirsadApp, LocalVoice.ID), "espeak-ng-data").deleteRecursively() } }

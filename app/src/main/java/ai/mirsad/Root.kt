@@ -55,6 +55,16 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
  ) {
   // الصوت العربي «كريم» يُنزَّل تلقائياً بعد الإعداد الأول، فلا يحتاج مرصاد صوت الجهاز الآلي
   LaunchedEffect(s.onboarded) { if (s.onboarded) graph.voice.ensureArabicVoice(s) }
+  // تجربة معالج الرسوميات مرة لكل نموذج، والتطبيق مفتوح لا يعمل شيئاً
+  LaunchedEffect(s.localModel, s.gpu, s.aiMode) {
+   kotlinx.coroutines.delay(12_000)
+   while (graph.planner.prepareEngine(s)) {
+    val path = graph.engine.activePath ?: break
+    if (!s.gpu || s.aiMode == ai.mirsad.memory.AiMode.CLOUD || graph.engine.gpuStore.get(path).verdict != ai.mirsad.models.GpuVerdict.UNTRIED) break
+    if (!graph.engine.status.value.busy && !graph.templates.active && !graph.missions.state.value.active && !graph.agent.state.value.busy) graph.engine.tryGpu(path)?.let { graph.brains.trace.add("gpu: ${it.verdict} cpu=${it.cpuMs}ms gpu=${it.gpuMs}ms ${it.detail}") }
+    kotlinx.coroutines.delay(60_000)
+   }
+  }
   // أيقونات شريط الحالة فاتحة على الخلفية الليلية مهما كان وضع النظام
   val lightBars = s.theme == ThemeMode.LIGHT
   SideEffect { androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars } }
@@ -135,6 +145,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
   if (key == "mission") MissionRoute(graph, s) { stack.pop() }
   else if (key == "templates") TemplateStudioRoute(graph, s) { stack.pop() }
   else if (key == "shift") ShiftRoute(graph, s) { stack.pop() }
+  else if (key == "auto") AutoRoute(graph, s) { stack.pop() }
   else if (openTask != null) {
    val stepsFlow = remember(openTask) { graph.history.steps(openTask) }
    val steps by stepsFlow.collectAsState(initial = emptyList())
@@ -147,6 +158,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
     ai.mirsad.ui.Tile(t("مهمة لساعات", "Hours-long mission"), MirsadIcons.Bolt) { stack.push("mission") },
     ai.mirsad.ui.Tile(t("القوالب", "Templates"), MirsadIcons.Layers) { stack.push("templates") },
     ai.mirsad.ui.Tile(t("المهارات", "Skills"), MirsadIcons.Hand, onSkills),
+    ai.mirsad.ui.Tile(t("أوامر تلقائية", "Automatic"), MirsadIcons.Bell) { stack.push("auto") },
    ))
   }
  }
@@ -191,7 +203,8 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
   }
   SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM -> {
     val atlasStats by graph.atlas.stats.collectAsState()
-    SettingsSubPage(page, s, update, back, learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
+    val gpu = gpuLine(graph, s)
+    SettingsSubPage(page, s, update, back, gpuLine = gpu, learnLine = atlasStats.let { (screens, _, routes) -> if (screens == 0) "" else if (s.arabic) "تعلّم $screens شاشة و$routes طريقاً سريعاً" else "Learned $screens screens and $routes fast routes" },
      onForget = { graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { graph.atlas.clear() } }, onProviders = onAi) { scope.launch { graph.memory.clear() } }
   }
   SettingsPage.PERMISSIONS -> PermissionsRoute(activity, s.arabic, back)
@@ -236,5 +249,20 @@ private fun ProjectionCard(active: Boolean, onStart: () -> Unit, onStop: () -> U
   Text(t("هاتفك بنظام Android 10، فتحتاج قراءة الصورة موافقة لكل جلسة. الصور تبقى في الذاكرة ولا تُحفظ.", "Your phone runs Android 10, so reading the image needs consent per session. Images stay in memory and are never stored."), style = MaterialTheme.typography.bodySmall)
   if (active) OutlinedButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("إيقاف قراءة الصورة", "Stop reading the image")) }
   else Button(onClick = onStart, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("اسمح بقراءة الصورة", "Allow reading the image")) }
+ }
+}
+
+/** ما عرفه مرصاد عن معالج الرسوميات في هذا الهاتف، بكلام صاحبه. */
+@Composable
+private fun gpuLine(graph: AppGraph, s: AppSettings): String {
+ val testing by graph.engine.probe.running.collectAsState()
+ if (testing) return t("يجرّبه الآن…", "Testing it now…")
+ val path = graph.planner.localPath(s) ?: return t("لا نموذج محلياً مفعّلاً", "No local model is active")
+ val r = remember(testing, path) { graph.engine.gpuStore.get(path) }
+ return when (r.verdict) {
+  ai.mirsad.models.GpuVerdict.GOOD -> if (r.times > 1) t("يعمل، أسرع ", "Working, ") + ai.mirsad.ui.ltr("%.1f".format(java.util.Locale.US, r.times)) + t(" مرة من المعالج", "× faster than the CPU") else t("يعمل", "Working")
+  ai.mirsad.models.GpuVerdict.SLOWER -> t("المعالج أسرع في هاتفك، فبقي عليه", "The CPU is faster on your phone, so it stays there")
+  ai.mirsad.models.GpuVerdict.FAILED, ai.mirsad.models.GpuVerdict.CRASHED -> t("هاتفك لا يدعمه، فيعمل على المعالج", "Your phone doesn't support it, so it runs on the CPU")
+  ai.mirsad.models.GpuVerdict.UNTRIED -> t("يجرّبه وحده حين تترك التطبيق مفتوحاً قليلاً", "It tests this by itself when the app stays open a moment")
  }
 }

@@ -46,6 +46,7 @@ class PlanningService(private val graph: AppGraph) {
   val path = localPath(s) ?: return false
   val lowRam = graph.app.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
   graph.engine.activePath = path
+  graph.engine.gpuAllowed = s.gpu
   graph.engine.lowMemory = s.lowMemory == LowMemory.ON || (s.lowMemory == LowMemory.AUTO && lowRam)
   return true
  }
