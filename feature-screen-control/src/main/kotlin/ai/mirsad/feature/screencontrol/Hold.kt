@@ -48,7 +48,7 @@ fun HoldView(c: HoldCard, modifier: Modifier = Modifier, onCancel: () -> Unit) {
    Text("${(c.leftMs + 999) / 1000}", style = MaterialTheme.typography.titleLarge, color = BrandConfig.Moon)
   }
   Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-   Text(c.title, style = MaterialTheme.typography.titleSmall, color = BrandConfig.Lilac, maxLines = 1, overflow = TextOverflow.Ellipsis)
+   Text(c.title, style = MaterialTheme.typography.titleSmall, color = BrandConfig.Lilac, maxLines = 2, overflow = TextOverflow.Ellipsis)
    Text(c.text, style = MaterialTheme.typography.bodyMedium, color = BrandConfig.Moon, maxLines = 3, overflow = TextOverflow.Ellipsis)
   }
   Button(onClick = onCancel, colors = ButtonDefaults.buttonColors(containerColor = BrandConfig.Moon, contentColor = BrandConfig.Night), modifier = Modifier.heightIn(min = 48.dp)) { Text(t("ألغِ", "Cancel")) }

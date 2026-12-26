@@ -12,6 +12,7 @@ import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -37,6 +38,7 @@ class NotesHub(private val app: Application, private val graph: AppGraph) {
  val on: StateFlow<Boolean> = _on
  /** إشعارات مرصاد نفسه تُقرأ في فحص الجهاز فقط. */
  @Volatile var testing = false
+ private val people = setOf(Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_CALL, Notification.CATEGORY_SOCIAL, Notification.CATEGORY_EVENT)
 
  fun connected(v: Boolean) { _on.value = v; if (!v) { book.clear(); synchronized(replies) { replies.clear() } } }
 
@@ -63,7 +65,10 @@ class NotesHub(private val app: Application, private val graph: AppGraph) {
   val title = (e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: e.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty().trim()
   if (text.isEmpty() || title.isEmpty()) return
   val action = x.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
-  val name = runCatching { app.packageManager.run { getApplicationLabel(getApplicationInfo(n.packageName, 0)).toString() } }.getOrDefault(n.packageName)
+  val info = runCatching { app.packageManager.getApplicationInfo(n.packageName, 0) }.getOrNull()
+  // منبه قادم وإعداد لوحة مفاتيح: ضجيج النظام ليس مما «وصله»
+  if (action == null && x.category !in people && info != null && info.flags and ApplicationInfo.FLAG_SYSTEM != 0) return
+  val name = info?.let { runCatching { app.packageManager.getApplicationLabel(it).toString() }.getOrNull() } ?: n.packageName
   val note = Note(n.key, n.packageName, name, title, text.take(1_000), n.postTime, canReply = action != null, group = if (Build.VERSION.SDK_INT >= 28) e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION) else e.containsKey(Notification.EXTRA_CONVERSATION_TITLE))
   // تحديث الإشعار نفسه بالنص نفسه ليس رسالة جديدة
   val seen = book.all().any { it.key == note.key && it.text == note.text }

@@ -201,7 +201,7 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
     }
     item {
      SectionCard(t("ماذا يرى المزود", "What the provider sees"), MirsadIcons.Screen) {
-      ToggleRow(t("مشاركة عناصر الشاشة مع المزود", "Share screen elements with provider"),
+      ToggleRow(t("يرى الشاشة وهو يضع الخطة", "Sees the screen while planning"),
        if (s.aiMode == AiMode.LOCAL) t("غير متاح في «محلي فقط»", "Not available in Local only") else t("نص الشاشة الظاهر، بلا كلمات مرور", "Visible screen text, no passwords"),
        s.shareScreenWithCloud && s.aiMode != AiMode.LOCAL, enabled = s.aiMode != AiMode.LOCAL) { v -> onChange { it.copy(shareScreenWithCloud = v) } }
      }

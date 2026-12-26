@@ -73,15 +73,16 @@ fun AutoScreen(v: AutoView, a: AutoActions) {
   if (timed.isNotEmpty()) {
    item("t1") { Heading(t("في مواعيدها", "On schedule")) }
    items(timed.sortedBy { r -> (r.trigger as Trigger.At).let { it.hour * 60 + it.minute } }, key = { it.id }) { r -> RuleRow(r, ar, a, placed()) { c -> val at = r.trigger as Trigger.At
-    Column(Modifier.width(64.dp).alpha(c), horizontalAlignment = Alignment.CenterHorizontally) {
+    // الساعة لا تُقص مع الخط الكبير
+    CappedFont { Column(Modifier.width(72.dp).alpha(c), horizontalAlignment = Alignment.CenterHorizontally) {
      val h = if (at.hour % 12 == 0) 12 else at.hour % 12
-     Text(ltr("$h:${at.minute.toString().padStart(2, '0')}"), style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 1)
+     Text("$h:${at.minute.toString().padStart(2, '0')}", style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 1)
      Text(if (at.hour < 12) t("صباحاً", "AM") else t("مساءً", "PM"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } } }
+    } } } }
   }
   if (events.isNotEmpty()) {
    item("t2") { Heading(t("حين يحدث شيء", "When something happens")) }
-   items(events, key = { it.id }) { r -> RuleRow(r, ar, a, placed()) { c -> Box(Modifier.width(64.dp).alpha(c), contentAlignment = Alignment.Center) { IconBadge(iconOf(r.trigger), if (r.on) Tone.INFO else Tone.NEUTRAL, 40) } } }
+   items(events, key = { it.id }) { r -> RuleRow(r, ar, a, placed()) { c -> Box(Modifier.width(72.dp).alpha(c), contentAlignment = Alignment.Center) { IconBadge(iconOf(r.trigger), if (r.on) Tone.INFO else Tone.NEUTRAL, 40) } } }
   }
   item("out") { Spacer(Modifier.height(10.dp)); Outside(v, a) }
  }
@@ -115,9 +116,9 @@ private fun NewRule(first: Boolean, save: (Rule) -> Unit) {
     }
    }
    PrimaryButton(t("احفظ الأمر", "Save command"), Modifier.fillMaxWidth(), onClick = keep)
-  } else if (text.isBlank() || first) {
-   Text(if (text.isBlank()) t("مثلاً:", "For example:") else t("ابدأ بالموعد أو بما ينتظره:", "Start with the time or the event:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-   Column { examples(ar).forEach { e -> Text(e, Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).pressable { text = e }.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium) } }
+  } else if (text.isBlank()) {
+   if (first) Text(t("مثلاً:", "For example:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+   if (first) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { examples(ar).forEach { e -> Text(e, Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).pressable { text = e }.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium) } }
   } else Text(t("ابدأ بالموعد أو بما ينتظره: «كل يوم الساعة 8…» أو «لما أشبك الشاحن…»", "Start with the time or the event: “every day at 8…” or “when I plug in the charger…”"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
  }
 }

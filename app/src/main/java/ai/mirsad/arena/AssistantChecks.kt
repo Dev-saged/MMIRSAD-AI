@@ -51,17 +51,19 @@ class AssistantChecks(private val app: Context, private val graph: AppGraph, pri
   graph.notes.testing = true
   log("auto access=${graph.notes.allowed()} listening=${wait(8_000) { graph.notes.on.value }}")
   message(901, "أحمد الأغا", "وينك؟ طولت"); message(902, "بنك فلسطين", "رمز التحقق 482913")
-  wait(6_000) { graph.notes.book.all().size >= 2 }
+  wait(8_000) { graph.notes.book.find(from = "أحمد").isNotEmpty() && graph.notes.book.find(from = "بنك").isNotEmpty() }
   val read = say("شو وصلني؟"); log("auto read ${if ("وينك؟ طولت" in read && "482913" !in read) "OK" else "BAD"} $read")
   var at = System.currentTimeMillis(); val sent = say("رد على أحمد وقله أنا جاي")
   log("auto reply ${if (wait(3_000) { "أنا جاي" in got } && System.currentTimeMillis() - at >= 2_900) "OK" else "BAD"} ms=${System.currentTimeMillis() - at} got=$got $sent")
+  at = System.currentTimeMillis()
   got.clear(); message(901, "أحمد الأغا", "تمام بستناك"); delay(1_500)
   val stop = graph.scope.launch { graph.hold.card.first { it != null }; delay(1_000); graph.hold.cancel() }
   val off = say("رد على أحمد وقله لا تستنى"); stop.join(); delay(1_500)
   log("auto cancel ${if (got.isEmpty()) "OK" else "BAD"} got=$got $off")
 
   log("auto learn " + say("لما أحمد يبعثلي رسالة رد عليه وقله أنا مشغول بحكيك بعدين"))
-  delay(60_500 - (System.currentTimeMillis() - at).coerceAtMost(60_000)); at = System.currentTimeMillis()
+  // لا يرد على الشخص نفسه مرتين في دقيقة
+  delay((61_000 - (System.currentTimeMillis() - at)).coerceAtLeast(0))
   message(901, "أحمد الأغا", "كلمني ضروري")
   log("auto answer ${if (wait(8_000) { "أنا مشغول بحكيك بعدين" in got }) "OK" else "BAD"} got=$got")
   message(902, "بنك فلسطين", "رمز التحقق 555123"); delay(1_500)
