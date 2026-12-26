@@ -28,7 +28,7 @@ import java.util.Calendar
 data class TalkState(val lines: List<TalkLine> = emptyList(), val writing: String? = null, val thinking: Boolean = false, val saved: String? = null)
 
 /**
- * المحادثة الحرة. المزود السحابي أولاً حين يوجد إنترنت ويسمح الوضع، وإلا النموذج المحلي مباشرة على الهاتف.
+ * المحادثة الحرة. النموذج المحلي يرد أولاً، ومزودك يراجع رده حين يوجد إنترنت، ويرد عنه إن لم يكن محلي أو عجز.
  * تُحفظ على الهاتف مشفّرة ما دام سجل المهام مفعّلاً.
  */
 class TalkHub(private val app: Application, private val graph: AppGraph) {
@@ -92,9 +92,10 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
   fun voice(part: String) { if (aloud) { if (!speaking) { speaking = true; graph.voice.sayAsWritten(spoken.receiveAsFlow(), s) }; spoken.trySend(part) } }
   try {
    val past = Talk.recent(before)
-   val raw = (if (cloud) cloudComplete(graph, Talk.system(about(s, true)), Talk.transcript(past, text), 900)?.also { whole ->
-    if (!Talk.isDo(whole)) { val cut = Talk.Sentences(); (cut.add(whole) + listOfNotNull(cut.rest())).forEach(::voice) }
-   } else null) ?: if (!local) null else {
+   fun sayAll(whole: String) { if (!Talk.isDo(whole)) { val cut = Talk.Sentences(); (cut.add(whole) + listOfNotNull(cut.rest())).forEach(::voice) } }
+   // الرد الذي سيراجَع يُكتب أمامه فوراً ويُنطق بعد المراجعة، فلا يسمع خطأً ثم تصحيحه
+   val check = local && graph.brains.reviews(s)
+   val mineFirst = if (!local) null else try {
     val cut = Talk.Sentences(); val out = StringBuilder(); var held = true
     val known = about(s, false)
     graph.engine.chat(Talk.system(known), past.map { it.mine to it.text }, Talk.withFacts(text, known.facts), key(past), { reply -> key(Talk.recent(before + mine + TalkLine(false, Talk.clean(reply)))) }) { piece ->
@@ -103,8 +104,13 @@ class TalkHub(private val app: Application, private val graph: AppGraph) {
      val fresh = if (held) out.toString() else piece
      held = false
      _state.value = _state.value.copy(thinking = false, writing = Talk.clean(out.toString()))
-     cut.add(fresh).forEach(::voice)
-    }.also { whole -> if (!Talk.isDo(whole)) cut.rest()?.let(::voice) }
+     if (!check) cut.add(fresh).forEach(::voice)
+    }.also { whole -> if (!check && !Talk.isDo(whole)) cut.rest()?.let(::voice) }
+   } catch (e: Exception) { if (!cloud || e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e; null }
+   val raw = when {
+    mineFirst != null && mineFirst.isNotBlank() -> if (!check) mineFirst else graph.brains.reviewed(s, "talk", Talk.system(about(s, true)), Talk.transcript(past, text), mineFirst, 900).also(::sayAll)
+    cloud -> cloudComplete(graph, Talk.system(about(s, true)), Talk.transcript(past, text), 900)?.also(::sayAll)
+    else -> null
    }
    val reply = raw?.let(Talk::clean).orEmpty()
    when {

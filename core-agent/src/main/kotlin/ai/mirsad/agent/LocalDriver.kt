@@ -21,7 +21,16 @@ import kotlinx.serialization.json.jsonPrimitive
  * عقل الخطوة للنموذج المحلي: تعليمات قصيرة وصيغة رد مسطّحة تناسب نموذج الهاتف، وقرار واحد لكل شاشة.
  * الرد يتحول إلى أفعال المجموعة المغلقة نفسها، ويمر بالبوابة نفسها.
  */
-class LocalDriver(private val command: String, private val opened: String?, private val complete: suspend (String, String) -> String?) : MissionBrain {
+class LocalDriver(
+ private val command: String,
+ private val opened: String?,
+ private val system: String = SYSTEM,
+ /** سطور ثابتة تُعرض مع الهدف: معلومات صاحب العمل ومن تواصلنا معه. */
+ private val facts: () -> String = { "" },
+ /** علامة تُكتب بجانب عنصر ليراها النموذج. */
+ private val mark: (UiElement) -> String = { "" },
+ private val complete: suspend (String, String) -> String?,
+) : MissionBrain {
  /** أسماء الحقول كما ظهرت وهي فارغة؛ بعد الكتابة يختفي التلميح من شجرة الوصول ولا يبقى إلا النص. */
  private val names = HashMap<String, String>()
  private var asked: Int? = null
@@ -34,16 +43,16 @@ class LocalDriver(private val command: String, private val opened: String?, priv
   val s = ctx.screen.copy(elements = ctx.screen.elements.filterNot { it.id in ctx.dead })
   s.elements.filter { it.editable && it.text.isBlank() && it.label.isNotBlank() }.forEach { names[place(it)] = it.label }
   // تمرير لم يغيّر شيئاً: الشاشة هي التي أجاب عنها للتو، فلا داعي لسؤاله ثانية
-  if (s.signature != asked || !scrollsDown(answer)) { answer = decide(user(command, opened, ctx.recent, s, names), s, ctx.recent); asked = s.signature }
+  if (s.signature != asked || !scrollsDown(answer)) { answer = decide(user(command, opened, ctx.recent, s, names, facts(), mark), s, ctx.recent); asked = s.signature }
   // لا قرار صالحاً بعد محاولتين: المطلوب ليس على هذه الشاشة، فيُبحث عنه قبل الاستسلام
   return if (answer == null || scrollsDown(answer)) search(ctx.recent) else answer
  }
 
  /** رد لا يُقرأ أو رقم غير موجود: يُسأل مرة ثانية مع بيان الخطأ، فالسؤال نفسه يعيد الجواب نفسه. */
  private suspend fun decide(ask: String, s: ScreenState, recent: List<String>): MissionMove? {
-  val first = complete(SYSTEM, ask) ?: return null
+  val first = complete(system, ask) ?: return null
   parse(first, s, recent, command)?.let { return it }
-  val second = complete(SYSTEM, ask + "\n" + fault(first, s)) ?: return null
+  val second = complete(system, ask + "\n" + fault(first, s)) ?: return null
   return parse(second, s, recent, command)
  }
 
@@ -112,14 +121,14 @@ Rules:
    return if (e.password || e.text.isBlank() || e.text == name) "\"${TextSafety.clean(name.ifBlank { e.label }, 40)}\"" else "\"${TextSafety.clean(name, 40)}\" already has \"${TextSafety.clean(e.text, 40)}\""
   }
 
-  fun screen(s: ScreenState, names: Map<String, String> = emptyMap()): String = "<screen app=\"${s.pkg}\">\n" + rows(s).joinToString("\n") { e ->
+  fun screen(s: ScreenState, names: Map<String, String> = emptyMap(), mark: (UiElement) -> String = { "" }): String = "<screen app=\"${s.pkg}\">\n" + rows(s).joinToString("\n") { e ->
    val state = when { e.role == Role.SWITCH || e.role == Role.CHECKBOX -> if (e.checked) " is on" else " is off"; e.selected -> " selected"; !e.enabled -> " disabled"; else -> "" }
-   "#${e.id} ${e.role} ${if (e.editable) field(e, s, names) else "\"${TextSafety.clean(e.label, 40)}\""}$state"
+   "#${e.id} ${e.role} ${if (e.editable) field(e, s, names) else "\"${TextSafety.clean(e.label, if (mark(e).isEmpty()) 40 else 90)}\""}$state${mark(e)}"
   } + "\n</screen>"
 
-  fun user(command: String, opened: String?, recent: List<String>, s: ScreenState, names: Map<String, String> = emptyMap()): String {
+  fun user(command: String, opened: String?, recent: List<String>, s: ScreenState, names: Map<String, String> = emptyMap(), facts: String = "", mark: (UiElement) -> String = { "" }): String {
    val done = (listOfNotNull(opened?.let { "opened $it" }) + recent.filterNot { it.startsWith("atlas:") || it == "no decision" }.takeLast(8)).ifEmpty { listOf("nothing") }
-   return "GOAL: ${TextSafety.clean(command, 300)}\nDONE SO FAR: ${done.joinToString("; ") { TextSafety.clean(it, 80) }}\n${screen(s, names)}"
+   return "GOAL: ${TextSafety.clean(command, 600)}\n${facts}DONE SO FAR: ${done.joinToString("; ") { TextSafety.clean(it, 80) }}\n${screen(s, names, mark)}"
   }
 
   /** عنصر بنص ظاهر وحيد يُستهدف باسمه فيصمد لو تحركت القائمة، وإلا برقمه؛ كثير من المفاتيح بلا نص. */

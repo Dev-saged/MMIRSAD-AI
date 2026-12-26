@@ -200,6 +200,7 @@ class MissionEngine(
  private val stopOnBlock: Boolean = false,
  /** النموذج المحلي يعمل بلا إنترنت، ويحتاج وقتاً أطول لأول قرار. */
  private val needsNetwork: Boolean = true,
+ private val offlineOk: () -> Boolean = { false },
  private val brainTimeoutMs: Long = 60_000,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -257,7 +258,7 @@ class MissionEngine(
    if (clock() >= endAt) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "time limit") }; return }
    if (st.counters.decisions >= permit.maxDecisions) { set(gen) { it.copy(phase = MissionPhase.FINISHED, message = "decision budget") }; return }
    if (!screen.unlocked()) { set(gen) { it.copy(phase = MissionPhase.WAITING, message = "device locked") }; delay(5_000); continue }
-   if (needsNetwork && !screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
+   if (needsNetwork && !offlineOk() && !screen.online()) { set(gen) { it.copy(phase = MissionPhase.PAUSED_OFFLINE, message = "offline") }; delay(8_000); continue }
    when (thermal.level()) {
     in 4..Int.MAX_VALUE -> { set(gen) { it.copy(phase = MissionPhase.PAUSED_HOT, message = "device hot") }; delay(60_000); continue }
     3 -> delay(4_000)

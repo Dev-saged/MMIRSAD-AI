@@ -366,7 +366,7 @@ class ShiftController(private val app: android.app.Application, private val grap
   val system = if (ar) "أنت مرصاد تكلّم صاحبك بالصوت. لخّص ما أنجزته اليوم في جملتين أو ثلاث قصيرة بالعربية. استخدم فقط الحقائق والأرقام الموجودة في السطور، ولا تخترع أي رقم أو نتيجة."
   else "You are Mirsad speaking to your owner. Summarize today's work in two or three short sentences. Use only the facts and numbers in the lines; never invent a number or result."
   val lines = list.takeLast(40).joinToString("\n") { "- " + it.text }
-  return runCatching { brainComplete(graph, system, lines, 300) }.getOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: quick
+  return runCatching { graph.brains.text(graph.settings.settings.first(), "shift summary", system, lines, 300) }.getOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: quick
  }
 
  fun respond(id: Long, ok: Boolean) { ApprovalCenter.request.value?.takeIf { it.reason == "payment" }?.let { ApprovalCenter.respond(it.id, ok) }; box.resolve(id, ok); _ui.value = _ui.value.copy(approvals = box.all()) }

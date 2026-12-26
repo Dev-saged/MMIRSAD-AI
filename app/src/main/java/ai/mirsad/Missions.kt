@@ -43,10 +43,6 @@ import java.util.UUID
 
 private val Context.missionStore by preferencesDataStore("missions")
 
-/** عقل الخطوة: السحابة أولاً للتفكير، وإن غابت أو بلغت حدها يكمل النموذج المحلي فلا تتوقف الوردية. */
-internal suspend fun brainComplete(graph: AppGraph, system: String, user: String, maxTokens: Int): String? =
- cloudComplete(graph, system, user, maxTokens) ?: localComplete(graph, system, user)
-
 /** النموذج المحلي المفعّل، أو null إن لم يوجد أو تعذّر؛ السبب في حالة المحرك. */
 internal suspend fun localComplete(graph: AppGraph, system: String, user: String): String? {
  val s = graph.settings.settings.first()
@@ -79,27 +75,24 @@ object MissionTemplates {
 }
 
 /**
- * يدير المهمات الطويلة: العقل السحابي، محرك المهمة، اللوحة العائمة المضاءة، والإشعار.
- * المهمة تحتاج مزوداً سحابياً، لأن القرار في كل خطوة على شاشات متغيرة يفوق قدرة نموذج الهاتف.
+ * يدير المهمات الطويلة: محرك المهمة، اللوحة العائمة المضاءة، والإشعار.
+ * النموذج المحلي يقود، والسحابي يراجعه حين يتوفر ويحل محله حين يعجز؛ وتعمل بأي منهما وحده.
  */
 class MissionController(private val app: android.app.Application, private val graph: AppGraph) {
  private val aim = MutableStateFlow<Bounds?>(null)
  private val contacted = ArrayList<String>()
  @Volatile private var profile = ""
  @Volatile private var arabic = true
+ @Volatile private var localReady = false
  private var pip: PipOverlay? = null
  private val json = Json { ignoreUnknownKeys = true }
  private val draftKey = stringPreferencesKey("draft")
 
- private val brain = MissionBrain { ctx ->
-  val s = graph.settings.settings.first()
-  val sys = MissionPrompt.system(s.arabic)
-  val user = MissionPrompt.user(ctx, profile, synchronized(contacted) { contacted.toList() }, graph.atlas.atlas.styleSamples())
-  val raw = brainComplete(graph, sys, user, 500) ?: return@MissionBrain null
-  val parsed = MissionPrompt.parse(raw)
-  parsed.remember?.let { r -> synchronized(contacted) { if (r !in contacted) contacted += r; while (contacted.size > 400) contacted.removeAt(0) } }
-  parsed.move
- }
+ /** عقل المهمة الجارية؛ يُنشأ مع كل مهمة لأنه يتذكر ما أُرسل فيها. */
+ @Volatile private var driver: MissionBrain? = null
+ private val brain = MissionBrain { ctx -> driver?.next(ctx) }
+
+ private fun met(name: String) = synchronized(contacted) { if (name.isNotBlank() && name !in contacted) contacted += name; while (contacted.size > 400) contacted.removeAt(0) }
 
  private val thermal = Thermal {
   runCatching { app.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0 }.getOrDefault(0)
@@ -114,6 +107,8 @@ class MissionController(private val app: android.app.Application, private val gr
   onCheckpoint = { st -> graph.scope.launch { notify(st) } },
   onAim = { aim.value = it },
   atlas = graph.atlas.atlas,
+  offlineOk = { localReady },
+  brainTimeoutMs = Brains.LONG_MS,
  )
  val state: StateFlow<MissionState> = engine.state
 
@@ -159,11 +154,13 @@ class MissionController(private val app: android.app.Application, private val gr
   arabic = s.arabic
   if (d.goal.isBlank() || d.permit.apps.isEmpty()) return StartResult.Invalid
   if (AccessibilityHub.service.value == null) return StartResult.NeedsAccessibility
-  if (s.aiMode == AiMode.LOCAL || graph.providers.enabled().isEmpty()) return StartResult.NeedsProvider
+  localReady = graph.brains.hasLocal(s)
+  if (!localReady && (s.aiMode == AiMode.LOCAL || graph.providers.enabled().isEmpty())) return StartResult.NeedsProvider
   saveDraft(d)
   profile = d.profile
   synchronized(contacted) { contacted.clear() }
   graph.agent.stop("mission started")
+  driver = graph.brains.long(d.goal, d.goal, d.profile, { graph.atlas.atlas.styleSamples() }, { synchronized(contacted) { contacted.toList() } }, ::met)
   graph.security.log("mission", "start: apps=${d.permit.apps.joinToString(",")} send=${d.permit.allowSend} cap=${d.permit.maxSends} minutes=${d.permit.maxMinutes}")
   engine.start(UUID.randomUUID().toString(), d.goal, d.permit)
   kotlinx.coroutines.withContext(Dispatchers.Main) { showPip() }

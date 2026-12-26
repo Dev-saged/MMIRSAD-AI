@@ -381,10 +381,7 @@ class TemplateController(private val app: android.app.Application, private val g
    graph.brains.trace.add("step ${i + 1}: $from gave up: $why; next: ${to ?: "nobody"}")
    if (to != null) now(if (ar) "$from: $why. يكمل الآن $to من الخطوة نفسها" else "$from: $why. $to continues from the same step")
   })
-  val brain = relay ?: MissionBrain { ctx ->
-   val raw = brainComplete(graph, MissionPrompt.system(ar), MissionPrompt.user(ctx, "", emptyList(), graph.atlas.atlas.styleSamples()), 500) ?: return@MissionBrain null
-   MissionPrompt.parse(raw).move
-  }
+  val brain = relay ?: graph.brains.long(stage.goal, goal, "", { graph.atlas.atlas.styleSamples() }, { emptyList() }, {})
   val e = MissionEngine(graph.scope, if (lim == null) clear else screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas.takeIf { path == null || stage.errand?.act == Act.DO }, pay = pay, stopOnBlock = lim != null, needsNetwork = path == null && graph.planner.localPath(s) == null, brainTimeoutMs = 600_000)
   engine = e
   val permit = if (lim == null) MissionPermit(apps = allowed, allowTyping = true, allowSend = t.allowSend && (stage.act.isEmpty() || LocalDriver.asksToSend(stage.goal)), maxSends = 5, maxMinutes = if (local) 12 else 8, maxDecisions = 60, request = t.source + " " + stage.goal)

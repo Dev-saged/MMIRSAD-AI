@@ -27,7 +27,7 @@ fun MissionRoute(graph: AppGraph, s: AppSettings, onBack: () -> Unit) {
      message = when (graph.missions.start(MissionDraft(goal, profile, permit))) {
       MissionController.StartResult.Started -> null
       MissionController.StartResult.NeedsAccessibility -> if (ar) "فعّل خدمة الوصول لمرصاد أولاً من الإعدادات ← الأذونات." else "Enable Mirsad's accessibility service first in Settings → Permissions."
-      MissionController.StartResult.NeedsProvider -> if (ar) "المهمات الطويلة تحتاج مزوداً سحابياً مفعّلاً ووضعاً هجيناً أو سحابياً. أضفه من تبويب «العقل»." else "Long missions need an enabled cloud provider and Hybrid or Cloud mode. Add one in the AI tab."
+      MissionController.StartResult.NeedsProvider -> if (ar) "المهمة تحتاج عقلاً: نزّل نموذجاً محلياً أو اربط مزوداً من تبويب «العقل»." else "The mission needs a brain: download a local model or connect a provider in the Brain tab."
       MissionController.StartResult.Invalid -> if (ar) "اكتب الهدف واختر تطبيقاً واحداً على الأقل." else "Write a goal and pick at least one app."
      }
     }
