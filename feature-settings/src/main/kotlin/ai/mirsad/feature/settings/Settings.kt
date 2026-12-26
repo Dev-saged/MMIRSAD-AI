@@ -159,7 +159,7 @@ private fun QuestionCard(title: String, value: String, icon: ImageVector, accent
 
 /** صفحات الإعدادات الفرعية؛ كل خيار مع سطر يشرح أثره. */
 @Composable
-fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, learnLine: String = "", onForget: () -> Unit = {}, onProviders: () -> Unit = {}, onClearMemory: () -> Unit) {
+fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit, learnLine: String = "", gpuLine: String = "", onForget: () -> Unit = {}, onProviders: () -> Unit = {}, onClearMemory: () -> Unit) {
  LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
   when (page) {
    SettingsPage.ASSISTANT -> {
@@ -191,9 +191,11 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
       Segmented(listOf(t("محلي فقط", "Local") to AiMode.LOCAL, t("هجين", "Hybrid") to AiMode.HYBRID, t("سحابي", "Cloud") to AiMode.CLOUD), s.aiMode) { v -> onChange { it.copy(aiMode = v) } }
       Swap(s.aiMode) { mode -> Text(when (mode) {
        AiMode.LOCAL -> t("لا يغادر أي شيء هاتفك. للأوامر البسيطة.", "Nothing leaves your phone. For simple commands.")
-       AiMode.HYBRID -> t("مزودك حين يتوفر الإنترنت، والنموذج المحلي بدونه.", "Your provider when online, the local model when offline.")
+       AiMode.HYBRID -> t("النموذج المحلي يعمل أولاً، ومزودك يعينه حين يتوفر الإنترنت.", "The local model works first; your provider helps when online.")
        AiMode.CLOUD -> t("كل التخطيط عبر مزودك. الأقوى للمهام الطويلة.", "All planning goes through your provider. Strongest for long tasks.")
       }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      if (s.aiMode == AiMode.HYBRID) ToggleRow(t("مزودك يراجع النموذج المحلي", "Your provider checks the local model"), t("يصحح الخطأ قبل التنفيذ، ولا ينتظره إن تأخر", "Fixes mistakes before running, and isn't waited for"), s.cloudReview,
+       help = t("يصل مزودك سؤالك وما قرره النموذج المحلي ونص الشاشة الظاهر. شاشات كلمات المرور ورموز البنوك والدفع لا تُرسل أبداً. إن لم يرد خلال 7 ثوانٍ ينفّذ مرصاد وحده.", "Your provider receives your request, what the local model decided, and the visible screen text. Password, bank code and payment screens are never sent. With no answer in 7 seconds Mirsad goes on by itself.")) { v -> onChange { it.copy(cloudReview = v) } }
       NavRow(t("المزودون والنماذج", "Providers and models"), null, MirsadIcons.Layers, onClick = onProviders)
      }
     }
@@ -208,6 +210,7 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
      SectionCard(t("قبل التنفيذ", "Before running"), MirsadIcons.Hand) {
       ToggleRow(t("المعاينة أولاً", "Preview first"), t("يعرض الخطة قبل أي نقرة", "Shows the plan before any tap"), s.dryRunFirst,
        help = t("يعرض الخطة ويطلب تأكيدك قبل أي نقرة. أوقفه ليبدأ فوراً، وتبقى الخطوات الحساسة بموافقتك.", "Shows the plan and asks before any tap. Turn off to start immediately; sensitive steps still ask.")) { v -> onChange { it.copy(dryRunFirst = v) } }
+      ToggleRow(t("ابدأ قبل أن أكمل", "Start before I finish"), t("يفتح التطبيق المطلوب وأنت تتكلم", "Opens the app while you're still talking"), s.earlyStart && !s.dryRunFirst, enabled = !s.dryRunFirst) { v -> onChange { it.copy(earlyStart = v) } }
       ToggleRow(t("الثقة الكاملة", "Full trust"), t("ينفّذ ويرسل وينشر دون سؤال", "Runs, sends and posts without asking"), s.trustAll,
        help = t("ينفّذ كل الخطوات دون أن يسألك، حتى الإرسال والنشر. يبقى ممنوعاً دائماً: الدفع، الحذف، تسجيل الخروج، التثبيت، الحظر، وكلمات المرور. كل خطوة تُسجَّل في مركز الأمان.",
         "Runs every step without asking, even sending and posting. Always blocked: paying, deleting, logging out, installing, blocking, and passwords. Every step is logged in the security center.")) { v -> onChange { it.copy(trustAll = v) } }
@@ -265,6 +268,12 @@ fun SettingsSubPage(page: SettingsPage, s: AppSettings, onChange: ((AppSettings)
      SectionCard(t("الذاكرة", "Memory"), MirsadIcons.Bolt) {
       Segmented(listOf(t("تلقائي", "Auto") to LowMemory.AUTO, t("موفّر", "Saver") to LowMemory.ON, t("كامل", "Full") to LowMemory.OFF), s.lowMemory) { v -> onChange { it.copy(lowMemory = v) } }
       Text(t("«موفّر» يفرّغ النماذج من الذاكرة بعد ثوانٍ من الخمول، مناسب لهواتف 4GB.", "“Saver” unloads models seconds after idle, good for 4GB phones."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    item {
+     SectionCard(t("سرعة النموذج المحلي", "Local model speed"), MirsadIcons.Chip) {
+      ToggleRow(t("معالج الرسوميات", "Graphics processor"), gpuLine.ifBlank { null }, s.gpu,
+       help = t("يجرّبه مرصاد مرة لكل نموذج في عملية منفصلة، ولا يعتمده إلا إن أجاب صحيحاً وكان أسرع. عند أي خلل يعود للمعالج وحده.", "Mirsad tests it once per model in a separate process and only uses it if it answers correctly and faster. On any fault it goes back to the CPU by itself.")) { v -> onChange { it.copy(gpu = v) } }
      }
     }
     item {

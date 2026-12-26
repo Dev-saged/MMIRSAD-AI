@@ -31,7 +31,7 @@ adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
 # لقطات التوافق: الشاشات الرئيسية على الخط العادي والكبير والأكبر
 mkdir -p "$out/shots"
 for sc in 100 130 200; do
- for screen in home talk live settings voice models shift memory connect; do
+ for screen in home talk live settings voice models shift memory connect auto auto-new assist hold thinking; do
   adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen $screen --ei scale $sc >/dev/null 2>&1
   sleep 3
   adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true
@@ -92,6 +92,27 @@ grep "وطي السطوع" "$out/quick.txt" | grep -qE "light=(3[0-9]|4[0-9]) " 
 grep "لا، قصدي 60" "$out/quick.txt" | grep -q "على 60%" || { echo "::error::A spoken correction was not understood (API $api)"; exit 1; }
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell svc wifi enable; adb shell am force-stop ai.mirsad; sleep 3
+# المساعد: إشعار ورد حقيقي، موعد، شاحن، أمر خارجي، سؤال، وبدء مبكر
+adb shell cmd notification allow_listener ai.mirsad/ai.mirsad.NoticeListener; adb logcat -c
+adb shell dumpsys battery unplug
+bind
+(for i in $(seq 1 150); do sleep 1; if adb logcat -d -s MIRSAD_CHECK:I | grep -q "power-now"; then adb shell dumpsys battery set ac 1; break; fi; done &)
+(for n in $(seq 1 14); do sleep 1.2; adb exec-out screencap -p > "$out/shots/auto-run-$n.png" 2>/dev/null; done &)
+adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check auto >/dev/null 2>&1
+wait_check auto 160
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/auto.txt"
+adb logcat -d -b crash > "$out/auto-crash.txt"
+adb shell dumpsys battery reset
+for step in read reply cancel answer power time outside ask answered early; do grep -q "auto $step OK" "$out/auto.txt" || { echo "::error::Assistant check failed: $step (API $api)"; exit 1; }; done
+# يقبله النظام مساعداً للهاتف، ويظهر فوق التطبيق المفتوح
+adb shell pm grant ai.mirsad android.permission.RECORD_AUDIO 2>/dev/null || true
+adb shell cmd role add-role-holder android.app.role.ASSISTANT ai.mirsad 2>&1 | tee "$out/assist.txt"
+adb shell cmd role get-role-holders android.app.role.ASSISTANT 2>/dev/null | tee -a "$out/assist.txt"; adb shell settings get secure assistant | tee -a "$out/assist.txt"
+grep -q "ai.mirsad" "$out/assist.txt" || { echo "::error::Android refused MIRSAD as the assistant (API $api)"; exit 1; }
+adb shell am start -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2; adb shell input keyevent 219; sleep 3
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/assist-live.png" >/dev/null 2>&1 || true
+adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | tee -a "$out/assist.txt"
+adb shell am force-stop ai.mirsad
 # لوحة المفاتيح لا تغطي مكان الكتابة
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check shell >/dev/null 2>&1; sleep 4
@@ -145,6 +166,10 @@ if [ "${BRAIN:-0}" = 1 ]; then
  grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  # أوامر عامية مركّبة على تطبيقات مختلفة، بالنموذج المحلي وحده والإنترنت متاح للبحث
  adb shell svc wifi enable; adb shell svc data enable; sleep 8; bind
+ adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check review >/dev/null 2>&1; wait_check review 200
+ adb logcat -d -s MIRSAD_CHECK:I | tee "$out/review.txt"; adb logcat -d -b crash > "$out/review-crash.txt"
+ for step in keep fix slow alone; do grep -q "review $step OK" "$out/review.txt" || { echo "::error::Reviewer check failed: $step (API $api)"; exit 1; }; done
+ bind
  adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check steps >/dev/null 2>&1; wait_check steps 260
  adb logcat -d -s MIRSAD_CHECK:I > "$out/steps-brain.txt"; grep -v " screen[0-9]" "$out/steps-brain.txt"
  bind; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check dialect >/dev/null 2>&1; wait_check dialect 900

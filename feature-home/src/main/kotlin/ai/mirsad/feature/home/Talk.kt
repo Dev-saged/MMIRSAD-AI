@@ -53,6 +53,7 @@ data class TalkUi(
  val suggestions: List<String>,
  /** ما حفظه عنه للتو، ليراه ويتراجع عنه. */
  val saved: String? = null,
+ val question: Pair<String, List<String>>? = null,
 )
 
 class TalkActions(
@@ -65,6 +66,7 @@ class TalkActions(
  val again: (String) -> Unit,
  val focused: () -> Unit = {},
  val undoSaved: () -> Unit = {},
+ val dropQuestion: () -> Unit = {},
 )
 
 /** المحادثة الحرة: كلامه وكلام مرصاد، ومكان واحد للكتابة أو الكلام المتواصل. */
@@ -97,6 +99,7 @@ fun TalkScreen(st: TalkUi, a: TalkActions) {
   }
   Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
    st.error?.let { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+   st.question?.let { (ask, options) -> QuestionCard(ask, options, onDismiss = a.dropQuestion, onPick = a.again) }
    if (st.live) Live(st, a)
    else Composer(st.draft, a.draft, t("احكِ معي أو اطلب…", "Talk to me or ask for something…"), busy = busy || st.speaking, onSend = a.send, onStop = a.stop, onMic = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); a.live() }) { if (it) a.focused() }
   }

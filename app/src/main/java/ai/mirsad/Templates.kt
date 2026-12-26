@@ -20,6 +20,7 @@ import ai.mirsad.agent.ReadPrompt
 import ai.mirsad.agent.Results
 import ai.mirsad.agent.Relay
 import ai.mirsad.agent.ScreenReader
+import ai.mirsad.agent.Sending
 import ai.mirsad.agent.Splitter
 import ai.mirsad.agent.Stage
 import ai.mirsad.agent.TaskTemplate
@@ -162,7 +163,7 @@ class TemplateController(private val app: android.app.Application, private val g
 
  /**
   * يستلم أمراً لم تكفه القواعد ويقسمه إلى خطوات: الكود يعرف أفعاله، والنموذج المحلي يكمل ما لم يُفهم، والسحابي بعدهما.
-  * يبدأ فوراً في الوضع المباشر ما لم يكن فيه حذف أو إرسال، وإلا ينتظر الضغط على «تنفيذ». يعيد رسالة الخطأ إن تعذّر.
+  * يبدأ فوراً في الوضع المباشر ما لم يكن فيه حذف أو نشر، وإلا ينتظر الضغط على «تنفيذ». يعيد رسالة الخطأ إن تعذّر.
   */
  suspend fun take(command: String, note: String, direct: Boolean, done: List<String> = emptyList()): String? {
   carry = done.map { LocalDriver.EARLIER + it }
@@ -182,7 +183,8 @@ class TemplateController(private val app: android.app.Application, private val g
    }
   }
   prepare(t)
-  if (direct && !t.allowSend && (!RulePlanner.isSensitive(command) || PermitGate.onlyPay(command))) start(t)
+  // الإرسال وحده تكفيه مهلة الإلغاء قبل الضغطة؛ الحذف والنشر والحجز تنتظر «تنفيذ»
+  if (direct && (!t.allowSend && (!RulePlanner.isSensitive(command) || PermitGate.onlyPay(command)) || Sending.only(command))) start(t)
   return null
  }
 
@@ -382,7 +384,8 @@ class TemplateController(private val app: android.app.Application, private val g
    if (to != null) now(if (ar) "$from: $why. يكمل الآن $to من الخطوة نفسها" else "$from: $why. $to continues from the same step")
   })
   val brain = relay ?: graph.brains.long(stage.goal, goal, "", { graph.atlas.atlas.styleSamples() }, { emptyList() }, {})
-  val e = MissionEngine(graph.scope, if (lim == null) clear else screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas.takeIf { path == null || stage.errand?.act == Act.DO }, pay = pay, stopOnBlock = lim != null, needsNetwork = path == null && graph.planner.localPath(s) == null, brainTimeoutMs = 600_000)
+  val e = MissionEngine(graph.scope, if (lim == null) clear else screen, actions, brain, pacer = graph.agent.runtime.pacer, atlas = graph.atlas.atlas.takeIf { path == null || stage.errand?.act == Act.DO }, pay = pay, stopOnBlock = lim != null, needsNetwork = path == null && graph.planner.localPath(s) == null, brainTimeoutMs = 600_000,
+   hold = if (lim != null) null else ({ h -> graph.hold.ask(h.copy(to = t.stages.firstOrNull { it.errand?.act == Act.SEARCH && it.app in chats }?.value)) }))
   engine = e
   val permit = if (lim == null) MissionPermit(apps = allowed, allowTyping = true, allowSend = t.allowSend && (stage.act.isEmpty() || LocalDriver.asksToSend(stage.goal)), maxSends = 5, maxMinutes = if (local) 12 else 8, maxDecisions = 60, request = t.source + " " + stage.goal)
   else MissionPermit(apps = pkgs, allowTyping = lim.typing, allowSend = t.allowSend && lim.send, maxSends = lim.maxSends, maxMinutes = lim.minutes, maxDecisions = lim.minutes * 40, request = t.source + " " + stage.goal)

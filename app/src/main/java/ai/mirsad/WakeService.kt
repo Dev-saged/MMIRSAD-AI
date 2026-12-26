@@ -2,7 +2,6 @@ package ai.mirsad
 
 import ai.mirsad.agent.AgentPhase
 import ai.mirsad.tools.Risk
-import ai.mirsad.voice.AudioCapture
 import ai.mirsad.voice.EnergyVad
 import ai.mirsad.voice.WakeMatcher
 import android.Manifest
@@ -88,7 +87,7 @@ class WakeService : Service() {
    WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
     hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); hub.quiet()
-    capture().orEmpty()
+    capture(called = true).orEmpty()
    }.trim()
    WakeStatus.state.value = WakeStatus.Kind.LISTENING
    if (command.isBlank()) { hub.say(if (s.arabic) "لم أسمع شيئاً، نادني متى شئت." else "I didn't catch that. Call me anytime.", s); continue }
@@ -97,7 +96,7 @@ class WakeService : Service() {
    var turns = 0
    while (again && turns++ < MAX_TURNS) {
     hub.speaking.first { !it }; delay(300)
-    val more = capture(6_000).orEmpty().trim()
+    val more = capture(6_000, called = true).orEmpty().trim()
     if (more.isBlank() || StopWords.matches(more, s.assistantName)) break
     again = handle(WakeMatcher.match(more, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned)?.ifBlank { more } ?: more, s)
    }
@@ -105,13 +104,16 @@ class WakeService : Service() {
  }
 
  /** مقطع كلام واحد مُفرَّغ، ويُلغى فوراً إذا بدأ التطبيق الاستماع بنفسه أو تكلم مرصاد. */
- private suspend fun capture(waitMs: Long = 20_000): String? {
+ private suspend fun capture(waitMs: Long = 20_000, called: Boolean = false): String? {
   val hub = graph.voice
   val s = graph.settings.settings.first()
   var result: String? = null
   val job = scope.launch {
-   val samples = AudioCapture().utterance(maxMs = 8_000, waitMs = waitMs, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) ?: return@launch
-   result = hub.whisper.transcribe(samples, s.speechLocale)
+   graph.desk.listening()
+   result = hub.whisper.live(s.speechLocale, maxMs = 8_000, waitMs = waitMs, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) { part, _ ->
+    // قبل النداء باسمه لا يُنفَّذ شيء مما يُسمع في الغرفة
+    (if (called) part else WakeMatcher.match(part, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned))?.let { graph.desk.early(it, s) }
+   }
   }
   val guard = scope.launch { merge(hub.listening, hub.speaking).first { it }; job.cancel() }
   job.join(); guard.cancel()
@@ -125,7 +127,7 @@ class WakeService : Service() {
   if (!answer.isCompleted) return false
   val r = try { answer.await() } catch (e: kotlinx.coroutines.CancellationException) { return false }
   if (r == Desk.Result.Review) planReady(s.arabic)
-  return r is Desk.Result.Talked || r is Desk.Result.Quickly
+  return r is Desk.Result.Talked || r is Desk.Result.Quickly || r is Desk.Result.Asked
  }
 
  private fun busy() = graph.agent.state.value.phase in BUSY || graph.templates.active

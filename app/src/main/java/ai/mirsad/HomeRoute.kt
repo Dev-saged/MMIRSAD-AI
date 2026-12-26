@@ -72,6 +72,8 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  // ينتقل إلى المحادثة لحظة يبدأ الرد فعلاً؛ قبلها قد يتبين أن الكلام أمر أو يفشل، ومكان ذلك هنا
  LaunchedEffect(waiting, chat.writing != null) { if (waiting && chat.writing != null) { text = ""; openTalk() } }
 
+ // سؤاله بالصوت يُجاب بالصوت: يفتح الميكروفون من جديد بعد أن ينتهي من الكلام
+ var listenAgain by remember { mutableIntStateOf(0) }
  fun submit(value: String, from: String) {
   if (value.isBlank()) return
   error = null; said = null; waiting = true
@@ -81,12 +83,15 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    when (r) {
     is Desk.Result.Quickly -> { said = r.words; text = "" }
     is Desk.Result.Failed -> error = r.why
+    is Desk.Result.Asked -> { text = ""; if (from == "voice") { graph.voice.quiet(); if (graph.desk.question.value != null) listenAgain++ } }
     is Desk.Result.Talked -> { text = ""; openTalk() }
     else -> Unit
    }
   }
  }
 
+ val question by graph.desk.question.collectAsState()
+ val hold by graph.hold.card.collectAsState()
  val run by graph.templates.run.collectAsState()
  val arranging = run.phase == RunPhase.COMPILING
  val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { agent.run(direct) }
@@ -99,11 +104,13 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    when {
     heard == null -> error = if (ar) "تعذّر التعرف على الكلام. جرّب مرة أخرى أو اكتب الأمر." else "Speech recognition failed. Try again or type the command."
     heard.isBlank() -> error = if (ar) "لم أسمع شيئاً واضحاً." else "Nothing clear was heard."
-    StopWords.matches(heard, s.assistantName) -> agent.stop("voice stop")
+    StopWords.matches(heard, s.assistantName) -> { agent.stop("voice stop"); graph.desk.dismiss() }
     else -> { text = heard; submit(heard, "voice") }
    }
   }
  }
+
+ LaunchedEffect(listenAgain) { if (listenAgain > 0) mic.launch(Manifest.permission.RECORD_AUDIO) }
 
  val plan = st.plan
  val busy = st.busy && st.message != "preview"
@@ -163,12 +170,14 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    needsAccessibility = needsA11y, canResume = agent.canResume,
    updateLine = updateLine,
    wakeText = wakeText, wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
+   question = question?.let { it.ask to it.options },
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
    onCommand = { text = it.take(1_000); said = null; if (previewing) agent.runtime.reset() },
    onMic = { said = null; graph.voice.stopSpeaking(); agent.stop("new voice command"); graph.desk.prepare(s); mic.launch(Manifest.permission.RECORD_AUDIO) },
    onPreview = { submit(text, "text") },
+   onPick = { graph.voice.cancel(); listening = false; submit(it, "text") }, onDropQuestion = { graph.voice.cancel(); listening = false; graph.voice.stopSpeaking(); graph.desk.dismiss() },
    onRun = {
     if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
      notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -193,6 +202,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    onLater = { laterFor = upd.javaClass.simpleName },
    onPause = { graph.updater.pause() }) },
  ) {
+  hold?.let { ai.mirsad.feature.screencontrol.HoldView(it) { graph.hold.cancel() } }
   TemplateRunCard(graph) { onTemplates() }
  }
 

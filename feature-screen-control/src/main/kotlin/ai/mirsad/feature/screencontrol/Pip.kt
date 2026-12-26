@@ -81,7 +81,7 @@ data class PipActions(
 )
 
 /** مالك دورة حياة لنوافذ Compose خارج النشاط. */
-private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
+internal class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
  private val registry = LifecycleRegistry(this)
  private val saved = SavedStateRegistryController.create(this)
  override val lifecycle: Lifecycle get() = registry

@@ -57,15 +57,21 @@ object Permissions {
    PermissionItem("mic", MirsadIcons.Mic, tx("الميكروفون", "Microphone"), tx("لسماع أوامرك عند الضغط على زر الميكروفون. لا تسجيل في الخلفية.", "To hear commands when you tap the mic. No background recording."), mic, tx("إدارة", "Manage")),
    PermissionItem("accessibility", MirsadIcons.Screen, tx("خدمة إمكانية الوصول", "Accessibility service"), tx("لقراءة عناصر الشاشة والتحقق من النتائج وتنفيذ الخطوات المعتمدة. يمكن إيقافها في أي وقت من إعدادات النظام.", "To read on-screen elements, verify results and perform approved steps. Turn it off any time in system settings."), ai.mirsad.accessibility.AccessibilityHub.connected, tx("فتح الإعدادات", "Open settings")),
    PermissionItem("notifications", MirsadIcons.Pip, tx("الإشعارات", "Notifications"), tx("لعرض حالة المهمة وزر الإيقاف أثناء العمل في الخلفية.", "To show task status and a stop button while working in the background."), notes, tx("إدارة", "Manage")),
+   PermissionItem("notes", MirsadIcons.Bell, tx("قراءة الإشعارات", "Notification access"), tx("ليقرأ رسائلك ويرد عليها حين تطلب، ولأوامر «لما توصل رسالة». لا تُحفظ الرسائل، ورموز التحقق والبنوك لا تُقرأ.", "To read and answer your messages when you ask, and for “when a message arrives”. Messages aren't stored; codes and bank notices aren't read."), (ctx.applicationContext as MirsadApp).graph.notes.allowed(), tx("إدارة", "Manage")),
+   PermissionItem("assistant", MirsadIcons.Sparkle, tx("مساعد الهاتف", "Phone assistant"), tx("اختره في «تطبيق المساعد الرقمي» ليظهر مرصاد بضغطة مطوّلة على زر التشغيل أو بالسحب من الزاوية.", "Pick it under “Digital assistant app” so Mirsad appears with a long press on the power button or a corner swipe."), isAssistant(ctx), tx("اختر مرصاد", "Choose Mirsad")),
    PermissionItem("brightness", MirsadIcons.Bolt, tx("إعدادات النظام", "System settings"), tx("لتغيير سطوع الشاشة حين تطلب. بدونه يحرّك مرصاد شريط السطوع بخدمة الوصول.", "To change screen brightness when you ask. Without it Mirsad moves the brightness slider through accessibility."), Settings.System.canWrite(ctx), tx("إدارة", "Manage")),
    PermissionItem("capture", MirsadIcons.Screen, tx("التقاط الشاشة", "Screen capture"), tx("يُطلب فقط عندما لا تكفي عناصر الواجهة، وبموافقة Android في كل جلسة.", "Requested only when UI elements are not enough, with Android consent each session."), null, null),
    PermissionItem("internet", MirsadIcons.Globe, tx("الإنترنت", "Internet"), tx("لمزوديك وتنزيل النماذج فقط. في الوضع المحلي لا يُرسل شيء.", "Only for your providers and model downloads. Local mode sends nothing."), true, null),
   )
  }
 
+ private fun isAssistant(ctx: Context) = Settings.Secure.getString(ctx.contentResolver, "assistant").orEmpty().startsWith(ctx.packageName + "/")
+
  fun open(activity: MainActivity, id: String) {
+  if (id == "notes") { (activity.application as MirsadApp).graph.notes.openAccess(activity); return }
   val intent = when (id) {
    "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+   "assistant" -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
    "brightness" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}"))
    "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
    else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))

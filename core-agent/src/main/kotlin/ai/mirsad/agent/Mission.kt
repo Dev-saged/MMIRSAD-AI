@@ -201,6 +201,8 @@ class MissionEngine(
  /** النموذج المحلي يعمل بلا إنترنت، ويحتاج وقتاً أطول لأول قرار. */
  private val needsNetwork: Boolean = true,
  private val offlineOk: () -> Boolean = { false },
+ /** قبل إرسال طلبه صاحبه: يرى النص ولديه ثوانٍ ليلغيه. false يعني ألغاه. */
+ private val hold: (suspend (HeldSend) -> Boolean)? = null,
  private val brainTimeoutMs: Long = 60_000,
 ) {
  private val stepJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -439,7 +441,14 @@ class MissionEngine(
   val spot = target?.takeIf { a is AgentAction.Tap || a is AgentAction.LongPress || a is AgentAction.DoubleTap }?.let { view.signature to Anchor.key(it) }
   if (spot != null && (missed[spot] ?: 0) >= MAX_MISSES) { note(gen, "no effect again, not pressed: ${say(step, target)}"); fail(gen); return false }
   val isSend = (verdict as PermitGate.Verdict.Go).isSend
-  if (isSend) delay(pacer.humanGap(_state.value.counters.sends))
+  if (isSend && hold != null) {
+   if (!hold.invoke(HeldSend.of(a, target, view, Apps.byPackage(view.pkg)?.ar ?: view.pkg))) { set(gen) { it.copy(phase = MissionPhase.FAILED, message = HeldSend.CANCELLED) }; return true }
+   alive(gen)
+   // مرت ثوانٍ: الزر والنص يُقرآن من جديد، وأي اختلاف يعيد القرار من أوله
+   val fresh = screen.observe() ?: return null
+   if (target != null) target = Anchor.find(target, view, fresh) ?: run { note(gen, "screen moved before: ${say(step, target)}"); return null }
+   view = fresh
+  } else if (isSend) delay(pacer.humanGap(_state.value.counters.sends))
   alive(gen)
   // مؤشر يعاين مكان النقر قبل تنفيذه
   if (target != null) { onAim(target.bounds); delay(160) }

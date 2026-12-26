@@ -20,6 +20,8 @@ class EnergyVad(private val sensitivity: Float = 2.6f, private val hangoverFrame
  private var silentFrames = 0
  var inSpeech = false
   private set
+ /** كم إطار صمت متتالٍ داخل الكلام. */
+ val quiet: Int get() = if (inSpeech) silentFrames else 0
 
  fun rms(frame: FloatArray): Float { var s = 0.0; for (v in frame) s += v * v; return sqrt(s / frame.size).toFloat() }
 
@@ -43,14 +45,16 @@ class EnergyVad(private val sensitivity: Float = 2.6f, private val hangoverFrame
 
 /** التقاط صوت 16kHz أحادي القناة. يتطلب إذن الميكروفون ممنوحاً مسبقاً. */
 class AudioCapture {
- companion object { const val RATE = 16_000; const val FRAME = 480 }
+ companion object { const val RATE = 16_000; const val FRAME = 480
+  /** 240 ملّي صمت، و900 ملّي كلام على الأقل. */
+  private const val PAUSE = 8; private const val MIN_SPEECH = 30 }
 
  /**
   * يسجل مقطع كلام واحداً حتى صمت النهاية أو الحد الأقصى، ويعيد العينات.
   * [onLevel] يعرض مستوى الصوت لمؤشر الميكروفون.
   */
  @SuppressLint("MissingPermission")
- suspend fun utterance(maxMs: Long = 12_000, waitMs: Long = 6_000, vad: EnergyVad = EnergyVad(), onLevel: (Float) -> Unit = {}): FloatArray? = withContext(Dispatchers.IO) {
+ suspend fun utterance(maxMs: Long = 12_000, waitMs: Long = 6_000, vad: EnergyVad = EnergyVad(), onLevel: (Float) -> Unit = {}, onPause: ((FloatArray) -> Unit)? = null): FloatArray? = withContext(Dispatchers.IO) {
   val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
   val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, FRAME * 8))
   if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return@withContext null }
@@ -73,13 +77,16 @@ class AudioCapture {
      EnergyVad.Event.NONE -> {}
     }
     if (started) out += f else { pre += f; if (pre.size > 10) pre.removeFirst() }
+    // وقفة قصيرة وسط الكلام: يُسلَّم ما قيل حتى الآن ليبدأ فهمه قبل أن ينتهي
+    if (onPause != null && started && vad.quiet == PAUSE && out.size >= MIN_SPEECH) onPause(join(out))
     val elapsed = System.currentTimeMillis() - start
     if (!started && elapsed > waitMs) break
     if (elapsed > maxMs) break
    }
   } finally { runCatching { rec.stop() }; rec.release() }
   if (!started) return@withContext null
-  val total = out.sumOf { it.size }
-  FloatArray(total).also { var i = 0; for (c in out) { c.copyInto(it, i); i += c.size } }
+  join(out)
  }
+
+ private fun join(out: List<FloatArray>) = FloatArray(out.sumOf { it.size }).also { var i = 0; for (c in out) { c.copyInto(it, i); i += c.size } }
 }
