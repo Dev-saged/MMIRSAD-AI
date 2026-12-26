@@ -73,6 +73,7 @@
 - Providers checked in official docs on 2026-12-25: Gemini `gemini-3.5-flash-lite` first (free tier, sees images; `gemini-2.5-flash` was retired and rerouted on Dec 1), Groq `openai/gpt-oss-120b` second (30 RPM, 1K RPD, 8K TPM, 200K TPD; no images; `llama-3.3-70b-versatile` shut down Aug 16), OpenRouter `:free` third (50/day). Cerebras free is now a 30-day $5 trial that needs a payment method. Thinking models get `reasoning_effort=low` and 1500 extra tokens or the reply comes back empty; Gemini gets no `temperature`.
 
 ## Solved bugs
+- Assistant sheet text was black on dark (1.22, seen only in the live emulator shot): any surface outside `AuroraBackground` must provide `LocalContentColor`. The staged shot hid it because it was drawn inside `AuroraBackground`.
 - Compound command stopped with "needs a cloud provider" in Hybrid (1.20): `PlanningService.plan` returned STAGED before looking at the local model, and `cloudComplete` swallowed the reason with `getOrNull()`. Fixed by local-first routing and `Relay`.
 - One provider refusing (400/404) stopped the whole chain: `Router.shouldFallback`. Removed; any failure moves on.
 - Everything after one step failed with "opened but not shown": the notification shade stayed open and covered the app. `closeShade()` first.

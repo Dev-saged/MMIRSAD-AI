@@ -116,7 +116,8 @@ private fun Sheet(graph: AppGraph, s: AppSettings, turn: Int, close: () -> Unit)
 @Composable
 internal fun AssistSheet(orb: OrbState, line: String, heard: String, rise: () -> Float, onOutside: () -> Unit, onOrb: () -> Unit, extra: @Composable ColumnScope.() -> Unit = {}) {
  Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - rise() }.background(Color.Black.copy(alpha = 0.45f)).clickable(remember { MutableInteractionSource() }, null, onClickLabel = t("إغلاق", "Close"), onClick = onOutside), contentAlignment = Alignment.BottomCenter) {
-  Column(
+  // الورقة خارج خلفية التطبيق، فلون النص يُحدد هنا وإلا كان أسود على داكن
+  CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Column(
    Modifier.widthIn(max = 560.dp).fillMaxWidth().graphicsLayer { translationY = size.height * rise() }.clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(MaterialTheme.colorScheme.surface)
     .clickable(remember { MutableInteractionSource() }, null) { }.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 22.dp),
    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -125,6 +126,6 @@ internal fun AssistSheet(orb: OrbState, line: String, heard: String, rise: () ->
    PresenceOrb(orb, size = 128.dp, label = t("تكلم مع مرصاد", "Talk to Mirsad"), onClick = onOrb)
    Swap(line) { Text(it, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = if (it.length > 60) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
    extra()
-  }
+  } }
  }
 }

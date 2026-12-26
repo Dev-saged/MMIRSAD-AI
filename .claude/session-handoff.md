@@ -1,14 +1,15 @@
 # Session handoff — MIRSAD AI
 
-## State (2026-12-25, 1.21.0)
-- Sajed's three-phase request. Phase 1 (diagnosis) presented, phase 2 built after his «ابدأ», phase 3 table delivered; nothing from the table is approved yet.
-- Root cause he hit: Hybrid sent every compound command to the cloud only and swallowed the failure. Now local first: see "Stepped commands" and "Who drives a step" in docs/repo-map.md.
-- Device evidence (CI run 51798283138, API 34, Gemma only): 13 of 14 dialect commands finished. The miss: Maps did show the city but wrote it in English; `Results.filled` accepts that now and the release check covers it. Handover from a corrupt local model through a dead provider to a live one: API 29 and 34.
-- Not provable here: the YouTube app on the emulator is outdated and Google's servers refuse it (400 / "Update available"). Play, 144p, the 15 s timer and ad skipping are tested on simulated screens only, with labels as known for the current app. No real payment was ever tried. No real cloud key was used, only a fake local provider.
-- When a ready path fails, the diagnostics report has a "Routing" section with who was asked, why it moved on, and the names on that screen. One report from his phone is enough to fix a YouTube label.
-- Unknown still: why his cloud call failed on 2026-12-25. The report now records it.
-- Read the logs, not the job colour: `steps.txt`, `relay.txt`, `dialect.txt`, `fix.txt` in the e2e artifacts.
-- Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:compileReleaseKotlin`. Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
+## State (2026-12-26, 1.22.0)
+- Sajed approved every row of the phase 3 table plus "local first everywhere, the cloud only checks". All eight are built; see the 1.22 lines under Decisions in docs/repo-map.md for files and symbols.
+- Behaviour he chose: local model decides, a linked provider checks it when online, and with no provider or a slow one Mirsad goes on by itself.
+- Privacy change that follows from his request: in Hybrid the visible screen text goes to his provider for checking (never password, code or payment screens). Switch: Settings → طريقة التفكير → «مزودك يراجع النموذج المحلي».
+- A message he orders is now sent after a 3 s cancel window instead of the «تنفيذ» button (direct mode only). Publish, delete, book and pay keep their review.
+- Evidence: E2E `auto.txt` (API 29 and 34) and `review.txt` (API 34) in the run artifacts; screens in `shots/auto*, assist*, hold*, thinking*`.
+- Not provable on the emulator: GPU speed (no OpenCL, only the fallback was exercised), WhatsApp and Instagram, Tasker itself, power-button assistant on his phone, Doze delays, early start with a real microphone, a real cloud key.
+- Local Gemma for long jobs was tried on 11 written screens on the desktop; comment hunting without a cloud reviewer is weak (it taps the public Reply button instead of opening the profile).
+- Read the logs, not the job colour. Build locally: `ANDROID_HOME=/home/claude/sdk JAVA_HOME=…21 ./gradlew test :app:lintRelease :app:compileReleaseKotlin`. Full emulator check incl. Gemma from a branch: dispatch `android-release.yml` with input `brain=true`.
+- Still open from 1.21: his YouTube command ×10 in «محلي فقط» and 10 other commands; the reason his cloud call failed (now in the diagnostics report, section Routing).
 
 ## Added in 1.13–1.14
 - `core-models/Resume.kt` `ResumePlan` (+ `ResumeTest`), `ModelDownloadWorker` rewrite, `DownloadLeftovers`, `ModelStore.verify/repair`, models module manifest (dataSync).
@@ -46,6 +47,6 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
-- He installs 1.21.0 and says his YouTube command 10 times with mode «محلي فقط» (target 9/10), then 10 compound commands on other apps (target 8/10). If any stops, ask for Settings → Diagnostics → share.
-- Then he chooses from the phase 3 table (notification access, triggers by time/notification, GPU for Gemma, assistant role, safe-step countdown, benchmark set).
-- Suggested, not started: shift and long missions still think cloud first; free chat in Hybrid asks the cloud first.
+- He installs 1.22.0. Ask what Settings → الأداء والتنزيل says under «معالج الرسوميات», and try: «شو وصلني؟», «رد على … وقله …», «لما توصل رسالة من …», and choosing Mirsad as the assistant in مركز الأذونات.
+- If a step stops: Settings → Diagnostics → share.
+- Suggested, not started: battery-level and Wi-Fi/location triggers; ready paths for Instagram comments; a benchmark set of his own commands.
