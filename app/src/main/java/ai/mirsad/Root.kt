@@ -55,6 +55,16 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
  ) {
   // الصوت العربي «كريم» يُنزَّل تلقائياً بعد الإعداد الأول، فلا يحتاج مرصاد صوت الجهاز الآلي
   LaunchedEffect(s.onboarded) { if (s.onboarded) graph.voice.ensureArabicVoice(s) }
+  // تجربة معالج الرسوميات مرة لكل نموذج، والتطبيق مفتوح لا يعمل شيئاً
+  LaunchedEffect(s.localModel, s.gpu, s.aiMode) {
+   kotlinx.coroutines.delay(12_000)
+   while (graph.planner.prepareEngine(s)) {
+    val path = graph.engine.activePath ?: break
+    if (!s.gpu || s.aiMode == ai.mirsad.memory.AiMode.CLOUD || graph.engine.gpuStore.get(path).verdict != ai.mirsad.models.GpuVerdict.UNTRIED) break
+    if (!graph.engine.status.value.busy && !graph.templates.active && !graph.missions.state.value.active && !graph.agent.state.value.busy) graph.engine.tryGpu(path)?.let { graph.brains.trace.add("gpu: ${it.verdict} cpu=${it.cpuMs}ms gpu=${it.gpuMs}ms ${it.detail}") }
+    kotlinx.coroutines.delay(60_000)
+   }
+  }
   // أيقونات شريط الحالة فاتحة على الخلفية الليلية مهما كان وضع النظام
   val lightBars = s.theme == ThemeMode.LIGHT
   SideEffect { androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars } }

@@ -53,6 +53,8 @@ data class AppSettings(
  val wakeLearned: Set<String> = emptySet(),
  /** المزود السحابي يراجع ما يقرره النموذج المحلي في «هجين». */
  val cloudReview: Boolean = true,
+ /** معالج الرسوميات للنموذج المحلي حين تثبت التجربة أنه أسرع. */
+ val gpu: Boolean = true,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -92,6 +94,7 @@ class SettingsStore(context: Context) {
   val voiceTone = stringPreferencesKey("voice_tone")
   val secureScreen = booleanPreferencesKey("secure_screen")
   val learn = booleanPreferencesKey("learn_background")
+  val gpu = booleanPreferencesKey("local_gpu")
   val cloudReview = booleanPreferencesKey("cloud_review")
   val wakeLearned = androidx.datastore.preferences.core.stringSetPreferencesKey("wake_learned")
  }
@@ -128,7 +131,7 @@ class SettingsStore(context: Context) {
    wakeSensitivity = p[K.wakeSens] ?: d.wakeSensitivity,
    onlineVoice = p[K.onlineVoice] ?: d.onlineVoice,
    trustAll = p[K.trustAll] ?: d.trustAll,
-   cloudReview = p[K.cloudReview] ?: d.cloudReview,
+   cloudReview = p[K.cloudReview] ?: d.cloudReview, gpu = p[K.gpu] ?: d.gpu,
    voiceEngine = p[K.voiceEngine] ?: d.voiceEngine, neuralVoice = p[K.neuralVoice] ?: d.neuralVoice, voiceTone = p[K.voiceTone] ?: d.voiceTone, secureScreen = p[K.secureScreen] ?: d.secureScreen, learnInBackground = p[K.learn] ?: d.learnInBackground, wakeLearned = p[K.wakeLearned] ?: d.wakeLearned,
   )
  }
@@ -147,7 +150,7 @@ class SettingsStore(context: Context) {
    p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
    p[K.localModel] = n.localModel; p[K.shareScreen] = n.shareScreenWithCloud; p[K.migrated] = n.migrated
    p[K.stt] = n.sttEngine; p[K.ttsVoice] = n.ttsVoice; p[K.wakeSens] = n.wakeSensitivity; p[K.onlineVoice] = n.onlineVoice; p[K.trustAll] = n.trustAll
-   p[K.voiceEngine] = n.voiceEngine; p[K.neuralVoice] = n.neuralVoice; p[K.voiceTone] = n.voiceTone; p[K.secureScreen] = n.secureScreen; p[K.learn] = n.learnInBackground; p[K.wakeLearned] = n.wakeLearned; p[K.cloudReview] = n.cloudReview
+   p[K.voiceEngine] = n.voiceEngine; p[K.neuralVoice] = n.neuralVoice; p[K.voiceTone] = n.voiceTone; p[K.secureScreen] = n.secureScreen; p[K.learn] = n.learnInBackground; p[K.wakeLearned] = n.wakeLearned; p[K.cloudReview] = n.cloudReview; p[K.gpu] = n.gpu
   }
  }
 }

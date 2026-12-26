@@ -63,12 +63,17 @@ class MirsadApp : Application() {
   graph.voice.local.release(); graph.vision.release()
  }
 
+ private fun processName(): String = getProcessName()
+
  lateinit var graph: AppGraph
   private set
 
  override fun onCreate() {
   super.onCreate()
   graph = AppGraph(this)
+  // عملية تجربة معالج الرسوميات لا تلمس بيانات التطبيق ولا تبدأ مهامه
+  if (processName().endsWith(ai.mirsad.models.GpuProbeService.PROCESS)) return
+  graph.engine.gpuStore.checkLastCrash()
   graph.applyRetention()
   TeachSession.install(this)
   graph.atlas.start()
