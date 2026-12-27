@@ -57,7 +57,7 @@ class DeviceCheckActivity : ComponentActivity() {
     val took = System.currentTimeMillis() - t
     val step = speech.rate / 16_000.0
     val samples = FloatArray((pcm.size / step).toInt()) { pcm[(it * step).toInt()] / 32768f }
-    log("$name stt=${hub.whisper.using()} heard=${hub.whisper.transcribe(samples, "ar")} made=${pcm.size * 1000L / speech.rate}ms in=${took}ms")
+    log("$name heard=${hub.whisper.transcribe(samples, "ar")} stt=${hub.whisper.using()} made=${pcm.size * 1000L / speech.rate}ms in=${took}ms")
    }
   }
  }

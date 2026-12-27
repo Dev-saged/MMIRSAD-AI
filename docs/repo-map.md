@@ -72,8 +72,12 @@
 - Assistant (1.22): `AssistActivity` (ASSIST, VOICE_COMMAND) sheet, never over the lock screen. Tasker: `OutsideReceiver` (`ai.mirsad.action.RUN`, extras command/token/reply_to/id), off by default.
 - Providers checked in official docs on 2026-12-25: Gemini `gemini-3.5-flash-lite` first (free tier, sees images; `gemini-2.5-flash` was retired and rerouted on Dec 1), Groq `openai/gpt-oss-120b` second (30 RPM, 1K RPD, 8K TPM, 200K TPD; no images; `llama-3.3-70b-versatile` shut down Aug 16), OpenRouter `:free` third (50/day). Cerebras free is now a 30-day $5 trial that needs a payment method. Thinking models get `reasoning_effort=low` and 1500 extra tokens or the reply comes back empty; Gemini gets no `temperature`.
 
+- Hearing (1.23): `WhisperRecognizer` prefers `omnilingual-300m-int8` (CTC, 6% CER vs Whisper base 31% on 29 dialect clips), pads Whisper with 1 s of silence. Short wake names (بوب) match by collapsed skeleton in `WakeMatcher.phonetic` only when called (يا / first word) and not «ال».
+- Sheets (1.23): `core-agent/Sheets.kt` parses the order and edits xlsx (zip + regex, untouched rows byte-identical, formula + value, atomic save) and csv. `FilesHub` (all-files access) finds files; `Desk.sheet` asks which file / before overwriting.
+- Off switch (1.23): `AppSettings.asleep` via `graph.sleep(on)`; checked by `WakeService`, `AutoHub`, outside commands, `AssistActivity`; Home power button, `SleepTile`, notification action. `QuickTalk` instant replies and status while busy; `SpeechCache` keeps short reply PCM.
+
 ## Solved bugs
-- Assistant sheet text was black on dark (1.22, seen only in the live emulator shot): any surface outside `AuroraBackground` must provide `LocalContentColor`. The staged shot hid it because it was drawn inside `AuroraBackground`.
+- Whisper cut the end of Arabic sentences («كيف حالك» → «كي حر»), and the wake matcher needed 3 consonants so «بوب» heard as «بيب» never woke (1.23). Fixed by Omnilingual + tail padding, and the short-name path.- Assistant sheet text was black on dark (1.22, seen only in the live emulator shot): any surface outside `AuroraBackground` must provide `LocalContentColor`. The staged shot hid it because it was drawn inside `AuroraBackground`.
 - Compound command stopped with "needs a cloud provider" in Hybrid (1.20): `PlanningService.plan` returned STAGED before looking at the local model, and `cloudComplete` swallowed the reason with `getOrNull()`. Fixed by local-first routing and `Relay`.
 - One provider refusing (400/404) stopped the whole chain: `Router.shouldFallback`. Removed; any failure moves on.
 - Everything after one step failed with "opened but not shown": the notification shade stayed open and covered the app. `closeShade()` first.
