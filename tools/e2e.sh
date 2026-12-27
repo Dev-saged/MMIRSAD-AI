@@ -38,15 +38,12 @@ for sc in 100 130 200; do
  done
 done
 # حدود النظام: آخر القائمة فوق الحزام السفلي، والساعة على حزام منفصل، في الوضعين والأفقي
-bars_shot() { adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen settings --ei scale 100 >/dev/null 2>&1; sleep 3
+bars_shot() { adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen settings --es theme "${3:-dark}" --ei scale 100 >/dev/null 2>&1; sleep 3
  for n in 1 2 3 4 5 6; do adb shell input swipe ${2:-540 1700 540 500} 150; sleep 0.4; done; sleep 1.5
  adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/bars-$1.png" >/dev/null 2>&1 || true; }
-night0=$(adb shell cmd uimode night 2>/dev/null | awk '{print $NF}' | tr -d '\r'); [ -n "$night0" ] || night0=no
-adb shell cmd uimode night yes >/dev/null 2>&1; bars_shot end-dark
-adb shell cmd uimode night no >/dev/null 2>&1; bars_shot end-light
-adb shell cmd uimode night "$night0" >/dev/null 2>&1
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; bars_shot end-landscape "1200 850 1200 250"
-adb shell settings put system user_rotation 0; sleep 2
+bars_shot end-dark; bars_shot end-light "540 1700 540 500" light
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; adb shell cmd window user-rotation lock 1 >/dev/null 2>&1 || adb shell wm user-rotation lock 1 >/dev/null 2>&1; sleep 3; bars_shot end-landscape "1200 850 1200 250"
+adb shell settings put system user_rotation 0; adb shell cmd window user-rotation lock 0 >/dev/null 2>&1 || adb shell wm user-rotation lock 0 >/dev/null 2>&1; sleep 2
 adb shell dumpsys window | grep -iE "navigation_mode|NavigationBarMode|mNavigationMode" | head -2 > "$out/shots/bars-navmode.txt" || true
 adb shell settings get secure navigation_mode >> "$out/shots/bars-navmode.txt" 2>/dev/null || true
 adb shell am force-stop ai.mirsad

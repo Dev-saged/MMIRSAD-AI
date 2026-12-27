@@ -60,12 +60,13 @@ class ShotsActivity : ComponentActivity() {
   if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
   val screen = intent.getStringExtra("screen") ?: "home"
   val scale = intent.getIntExtra("scale", 100) / 100f
+  val light = intent.getStringExtra("theme") == "light"
   val s = AppSettings(onboarded = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
   val now = System.currentTimeMillis()
   setContent {
    val d = LocalDensity.current
    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
-    MirsadTheme(arabic = true) {
+    MirsadTheme(arabic = true, dark = if (light) false else null) {
      ai.mirsad.ui.SystemBarsFrame { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
        "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.20.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
