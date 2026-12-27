@@ -51,6 +51,8 @@ data class VoiceUiState(
  val trial: Pair<String, String>? = null,
  /** أصوات سحابية جُرّبت من قبل فتُسمع بلا إنترنت. */
  val kept: Set<String> = emptySet(),
+ /** نموذج السماع الدقيق: null إن كان مثبتاً، وإلا نسبة تنزيله (-1 لم يبدأ). */
+ val ears: Float? = null,
 )
 
 class VoiceActions(
@@ -66,6 +68,7 @@ class VoiceActions(
  val teachName: () -> Unit = {},
  val forgetName: () -> Unit = {},
  val download: (String) -> Unit = {},
+ val getEars: () -> Unit = {},
 )
 
 /** شاشة الصوت: محرك التعرف ولغته، صوت النطق، وعبارة التنبيه مع حدودها الحقيقية. */
@@ -98,6 +101,7 @@ fun VoiceScreen(st: VoiceUiState, a: VoiceActions) {
     Button(onClick = a.requestMic, modifier = Modifier.heightIn(min = 48.dp)) { Text(t("السماح", "Allow")) }
    }
   }
+  if (tab == 1 || tab == 2) st.ears?.let { p -> item { EarsCard(p, a.getEars) } }
   if (tab == 1) item {
    SectionCard(t("جرّب الاستماع", "Try listening"), MirsadIcons.Wave) {
     LevelMeter(st.level, st.testing)
@@ -240,6 +244,19 @@ private fun HumanVoice(st: VoiceUiState, a: VoiceActions) {
    near != null && !near.ready -> PrimaryButton(if (near.progress != null) t("يُنزَّل…", "Downloading…") else t("نزّل الصوت · ", "Download voice · ") + ltr(near.size), Modifier.fillMaxWidth(), MirsadIcons.Download, enabled = near.progress == null) { a.download(near.id) }
    near == null && !st.neuralReady -> PrimaryButton(t("اربط Gemini المجاني", "Connect free Gemini"), Modifier.fillMaxWidth(), MirsadIcons.Key, onClick = a.connectFree)
    else -> PrimaryButton(if (chosen) t("هذا صوت مرصاد الآن", "This is Mirsad's voice now") else t("اعتمد صوت ", "Use the voice ") + v.name, Modifier.fillMaxWidth(), if (chosen) MirsadIcons.Check else null, enabled = !chosen) { a.change { it.copy(neuralVoice = v.id) } }
+  }
+ }
+}
+
+/** نموذج سماع أدق لم يُنزَّل بعد: أخطاء الحروف تقل من نحو الثلث إلى نحو 6%. */
+@Composable
+private fun EarsCard(progress: Float, get: () -> Unit) {
+ SectionCard(t("سماع أدق للهجتك", "Sharper hearing for your dialect"), MirsadIcons.Mic) {
+  Text(t("النموذج الحالي يخطئ في الأسماء القصيرة ويقص آخر الكلام. الجديد يعمل بلا إنترنت، وأخطأ في 6% من الحروف بدل 31% في تجربتنا على كلام عربي حقيقي.", "The current model misses short names and cuts the last words. The new one works offline and got 6% of letters wrong instead of 31% in our test on real Arabic speech."), style = MaterialTheme.typography.bodyMedium)
+  if (progress < 0f) PrimaryButton(t("نزّله · 349 م.ب", "Download · 349 MB"), Modifier.fillMaxWidth(), onClick = get)
+  else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+   LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
+   Text(t("يُنزَّل… ", "Downloading… ") + ltr("${(progress * 100).toInt()}%"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
  }
 }

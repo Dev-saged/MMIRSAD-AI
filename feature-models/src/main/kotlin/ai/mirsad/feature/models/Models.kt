@@ -24,7 +24,7 @@ private fun size(b: Long) = if (b >= 1_000_000_000) gb(b) else "%.0f MB".format(
 
 /** اختيار تلقائي حسب ذاكرة الجهاز: سماع وقراءة شاشة دائماً، ومخطط محلي فقط حين تتسع الذاكرة. */
 fun recommendedFor(totalMb: Long): Set<String> = buildSet {
- add(if (totalMb >= 5500) "whisper-base-int8" else "whisper-tiny-int8")
+ add(if (totalMb >= 4000) "omnilingual-300m-int8" else "whisper-tiny-int8")
  add("piper-ar-kareem")
  add("tessdata")
  if (totalMb >= 11000) add("gemma-4-e4b") else if (totalMb >= 5500) add("gemma-4-e2b")
@@ -38,8 +38,9 @@ private fun arabicTitle(id: String, fallback: String) = when (id) {
  "gemma-4-e4b" -> t("العقل المحلي الأقوى · Gemma 4 E4B", "Strongest local brain · Gemma 4 E4B")
  "qwen2.5-1.5b-q8" -> t("مخطِّط سريع · Qwen 2.5", "Fast planner · Qwen 2.5")
  "deepseek-r1-qwen-1.5b-q8" -> t("مخطِّط متأنٍّ · DeepSeek R1", "Careful planner · DeepSeek R1")
+ "omnilingual-300m-int8" -> t("سماع دقيق · Omnilingual", "Accurate listening · Omnilingual")
  "whisper-tiny-int8" -> t("سماع خفيف · Whisper Tiny", "Light listening · Whisper Tiny")
- "whisper-base-int8" -> t("سماع أدق · Whisper Base", "Accurate listening · Whisper Base")
+ "whisper-base-int8" -> t("سماع قديم · Whisper Base", "Older listening · Whisper Base")
  "tessdata" -> t("قارئ نصوص الشاشة · Tesseract", "Screen text reader · Tesseract")
  else -> fallback
 }
@@ -52,8 +53,9 @@ private fun arabicNote(id: String, note: String) = when (id) {
  "gemma-4-e4b" -> t("أذكى وأبطأ · هاتف 12GB", "Smarter and slower · 12GB phone")
  "qwen2.5-1.5b-q8" -> t("سريع للأوامر اليومية · هاتف 6GB", "Fast for daily commands · 6GB phone")
  "deepseek-r1-qwen-1.5b-q8" -> t("أدق وأبطأ من Qwen", "More careful and slower than Qwen")
+ "omnilingual-300m-int8" -> t("يفهم اللهجات وأسرع، ولا يقص آخر الكلام · هاتف 4GB", "Understands dialects, faster, keeps the last words · 4GB phone")
  "whisper-tiny-int8" -> t("خفيف للهواتف محدودة الذاكرة", "Light, for phones with little memory")
- "whisper-base-int8" -> t("يفهم العربية واللهجات أفضل", "Understands Arabic and dialects better")
+ "whisper-base-int8" -> t("أضعف من Omnilingual، يمكنك حذفه", "Weaker than Omnilingual; you can delete it")
  "tessdata" -> t("يقرأ الشاشات التي تخفي عناصرها", "Reads screens that hide their elements")
  else -> note
 }

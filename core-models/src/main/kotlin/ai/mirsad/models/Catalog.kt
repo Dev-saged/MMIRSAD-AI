@@ -63,6 +63,14 @@ object ModelCatalog {
    minRamMb = 6000, note = "Reasoning model; slower, more careful plans.",
   ),
   CatalogModel(
+   "omnilingual-300m-int8", ModelKind.STT, "Omnilingual ASR 300M · int8 (sherpa-onnx)", "Apache-2.0",
+   listOf(
+    ModelFile("model.int8.onnx", "https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/model.int8.onnx", 365_352_120, "e7c4e54ee4c4c47829cc6667d5d00ed8ea7bef1dcfeef0fce766f77752a2726c"),
+    ModelFile("tokens.txt", "https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/6abf1ece20cd2308bdb7d13cd78ec1c44fa4c094/tokens.txt", 86_423, "a7a044c52cb29cbe8b0dc1953e92cefd4ca16b0ed968177b6beab21f9a7d0b31"),
+   ),
+   minRamMb = 4000, note = "Meta's speech recognition for 1600 languages; reads Arabic dialects far better than Whisper.",
+  ),
+  CatalogModel(
    "whisper-tiny-int8", ModelKind.STT, "Whisper tiny · int8 (sherpa-onnx)", "MIT",
    listOf(
     ModelFile("tiny-encoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-encoder.int8.onnx", 12_937_772, "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434"),

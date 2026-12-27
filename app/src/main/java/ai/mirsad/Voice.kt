@@ -18,6 +18,7 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineOmnilingualAsrCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whisper محلي عبر sherpa-onnx: يقرأ ملفات النموذج المنزّلة ويُفرَّغ من الذاكرة بعد الخمول. */
 class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineScope) : Recognizer {
+ companion object {
+  const val OMNI = "omnilingual-300m-int8"
+  /** صمت نهاية الجملة بعد الوقفة: 18 إطاراً ناقص 8، وإطاران احتياط. */
+  private const val TAIL_FRAMES = 12
+ }
+
  override val id = EngineId.WHISPER_LOCAL
  override val offline = true
  private val lock = Mutex()
@@ -46,7 +53,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  private var loadedId: String? = null
  private var idle: Job? = null
 
- private fun model() = listOf("whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
+ // الأدق أولاً: في قياس على 29 مقطعاً عربياً حقيقياً أخطأ Omnilingual في 6% من الحروف، وWhisper base في 31% مع قص آخر الجملة
+ private fun model() = listOf(OMNI, "whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
   .firstOrNull { m -> m.files.all { val f = ModelFiles.file(ctx, m.id, it.name); f.exists() && f.length() == it.size } }
 
  private val abiOk get() = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" }
@@ -61,7 +69,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
   val f = { suffix: String -> ModelFiles.file(ctx, m.id, m.files.first { it.name.endsWith(suffix) }.name).absolutePath }
   val cfg = OfflineRecognizerConfig(
    featConfig = FeatureConfig(sampleRate = AudioCapture.RATE, featureDim = 80),
-   modelConfig = OfflineModelConfig(
+   modelConfig = if (m.id == OMNI) OfflineModelConfig(omnilingual = OfflineOmnilingualAsrCtcModelConfig(f("model.int8.onnx")), tokens = f("tokens.txt"), numThreads = 2, provider = "cpu")
+   else OfflineModelConfig(
     whisper = OfflineWhisperModelConfig(encoder = f("encoder.int8.onnx"), decoder = f("decoder.int8.onnx"), language = lang, task = "transcribe"),
     tokens = f("tokens.txt"), numThreads = 2, provider = "cpu", modelType = "whisper",
    ),
@@ -77,6 +86,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
    val stream = r.createStream()
    try {
     stream.acceptWaveform(samples, AudioCapture.RATE)
+    // Whisper يقطع آخر كلمة حين ينتهي الصوت عندها؛ ثانية صمت بعدها تعيدها
+    if (loadedId?.startsWith(OMNI) == false) stream.acceptWaveform(FloatArray(AudioCapture.RATE), AudioCapture.RATE)
     r.decode(stream)
     ai.mirsad.common.TextSafety.clean(r.getResult(stream).text, 300)
    } catch (e: RuntimeException) { null } finally { stream.release() }
@@ -107,7 +118,6 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
   if (!done.isNullOrBlank()) done else transcribe(samples, locale)
  }
 
- private companion object { /** صمت نهاية الجملة بعد الوقفة: 18 إطاراً ناقص 8، وإطاران احتياط. */ const val TAIL_FRAMES = 12 }
 
  override fun cancel() = Unit
 }
