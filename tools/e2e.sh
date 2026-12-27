@@ -146,6 +146,16 @@ adb logcat -d -b crash > "$out/offline-crash.txt"
 if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pidof ai.mirsad | tr -d '\r')" ]; then head -20 "$out/offline-crash.txt"; echo "::error::The app crashed when opened offline (API $api)"; exit 1; fi
 adb shell svc wifi enable; adb shell svc data enable; sleep 6
 adb shell am force-stop ai.mirsad
+# فتح التطبيق كما يفتحه صاحبه: اسم قصير، النداء مفعّل، أوامر تلقائية وتعلم في الخلفية
+adb shell pm grant ai.mirsad android.permission.RECORD_AUDIO 2>/dev/null || true
+[ "$api" -ge 33 ] && adb shell pm grant ai.mirsad android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check owner >/dev/null 2>&1; wait_check owner 60
+adb shell am force-stop ai.mirsad; adb logcat -c; adb logcat -b crash -c
+adb shell am start -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 25
+adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am start -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 15
+adb logcat -d -b crash > "$out/owner-crash.txt"; adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F > "$out/owner-fatal.txt"
+adb shell pidof ai.mirsad > "$out/owner-pid.txt" || true
+if grep -q "ai.mirsad" "$out/owner-crash.txt" "$out/owner-fatal.txt" || [ ! -s "$out/owner-pid.txt" ]; then cat "$out/owner-crash.txt" "$out/owner-fatal.txt" | head -80; echo "::error::App closed when opened with an owner's settings (API $api)"; exit 1; fi
 # ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
 if [ "$api" -ge 30 ]; then adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow; else adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant ai.mirsad android.permission.READ_EXTERNAL_STORAGE; fi
 adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
