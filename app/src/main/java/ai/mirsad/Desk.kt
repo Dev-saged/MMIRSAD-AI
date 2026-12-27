@@ -8,6 +8,8 @@ import ai.mirsad.agent.Early
 import ai.mirsad.agent.Note
 import ai.mirsad.agent.NoteOrder
 import ai.mirsad.agent.Question
+import ai.mirsad.agent.SheetOrder
+import ai.mirsad.agent.SheetOutcome
 import ai.mirsad.common.TextSafety
 import ai.mirsad.execution.AndroidActions
 import ai.mirsad.planner.Apps
@@ -139,6 +141,7 @@ class Desk(private val graph: AppGraph) {
    missing(text, s).let { (full, q) -> if (q != null) return ask(q, s, aloud); text = full }
   }
   NoteOrder.of(text)?.let { o -> notes(o, text, s, aloud, ::reply)?.let { return it } }
+  SheetOrder.of(text)?.let { o -> return sheet(o, s, aloud, ::reply) }
   graph.keeper.answer(text, s)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   Talk.maker(text, BrandConfig.MAKER, s.arabic)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
   // أثناء الوردية: التحية والسؤال عن الإنجاز يجاب عنهما دون أن تتوقف المهمة
@@ -206,6 +209,40 @@ class Desk(private val graph: AppGraph) {
   return ask(Question(if (ar) "كتبت لـ${n.who}: «$d». أرسلها؟" else "I wrote to ${n.who}: “$d”. Send it?", listOf(if (ar) "أرسلها" else "Send it", if (ar) "لا" else "No")) { it }, s, aloud) { said ->
    if (YES.matches(TextSafety.normalizeArabic(said).lowercase().trim())) graph.notes.replyWithHold(n, d, ar).let { reply(it); Result.Quickly(it) }
    else { val w = if (ar) "تمام، لم أرسلها." else "OK, I didn't send it."; reply(w); Result.Quickly(w) }
+  }
+ }
+
+ /** حساب بين عمودين في ملف جداول: يفتح الملف نفسه ويكتب فيه، ثم يعرضه. */
+ private suspend fun sheet(o: SheetOrder, s: AppSettings, aloud: Boolean, reply: (String) -> Unit, chosen: java.io.File? = null, overwrite: Boolean = false): Result {
+  val ar = s.arabic; val files = graph.files
+  fun say(w: String): Result { reply(w); return Result.Quickly(w) }
+  if (!files.allowed()) {
+   files.openAccess(graph.app)
+   val why = if (ar) "أحتاج إذن الوصول إلى الملفات مرة واحدة. فتحت لك شاشته: فعّل «MIRSAD AI» ثم أعد طلبك." else "I need file access once. I opened its screen: turn on “MIRSAD AI”, then ask again."
+   reply(why); return Result.Failed(why)
+  }
+  val found = if (chosen != null) listOf(chosen) else files.sheets(o.file)
+  val f = when {
+   found.isEmpty() -> return say(if (ar) (if (o.file != null) "لم أجد ملف جداول اسمه «${o.file}» في التنزيلات أو المستندات أو ملفات واتساب." else "لم أجد ملف إكسل في التنزيلات أو المستندات أو ملفات واتساب.") else "I couldn't find a spreadsheet in Downloads, Documents or WhatsApp files.")
+   // ملف واحد واضح، أو أحدثها بفارق كبير عما قبله
+   found.size == 1 || found[0].lastModified() - found[1].lastModified() > 10 * 60_000L -> found[0]
+   else -> { val pick = found.take(4); return ask(Question(if (ar) "أي ملف أقصد؟" else "Which file?", pick.map { it.name }) { it }, s, aloud) { said -> sheet(o, s, aloud, reply, pick.firstOrNull { it.name == said.trim() } ?: pick.firstOrNull { TextSafety.normalizeArabic(it.name).contains(TextSafety.normalizeArabic(said.trim())) } ?: pick.first()) } }
+  }
+  graph.brains.trace.add("sheet: ${o.op} on ${f.extension}")
+  return when (val out = files.run(f, o, overwrite)) {
+   is SheetOutcome.Done -> {
+    val col = ai.mirsad.agent.Sheets.letters(out.out)
+    val words = if (ar) "${o.op.ar} العمودين في ${out.rows} ${if (out.rows in 3..10) "صفوف" else "صفاً"}، والنتيجة في العمود $col من «${f.name}». مثلاً: ${out.example}." + (if (out.skipped > 0) " تركت ${out.skipped} لأن فيها خانة فارغة أو ليست رقماً." else "")
+    else "${o.op.en} the columns in ${out.rows} rows; results are in column $col of “${f.name}”. For example: ${out.example}." + (if (out.skipped > 0) " Skipped ${out.skipped} with an empty or non-number cell." else "")
+    files.show(f)
+    say(words)
+   }
+   is SheetOutcome.Occupied -> ask(Question(if (ar) "العمود ${ai.mirsad.agent.Sheets.letters(out.out)} فيه بيانات في ${out.cells.size} من الخانات (${out.cells.take(3).joinToString("، ")}). أكتب فوقها؟" else "Column ${ai.mirsad.agent.Sheets.letters(out.out)} already has data in ${out.cells.size} cells. Write over them?",
+    listOf(if (ar) "اكتب فوقها" else "Write over", if (ar) "لا" else "No")) { it }, s, aloud) { said ->
+    if (YES.matches(TextSafety.normalizeArabic(said).lowercase().trim()) || TextSafety.normalizeArabic(said).contains("فوق")) sheet(o, s, aloud, reply, f, overwrite = true)
+    else say(if (ar) "تمام، لم ألمس الملف." else "OK, I left the file alone.")
+   }
+   is SheetOutcome.Problem -> say(if (ar) out.ar else out.en)
   }
  }
 

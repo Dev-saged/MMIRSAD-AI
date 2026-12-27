@@ -44,6 +44,7 @@ class AppGraph(val app: Application) {
  val talk by lazy { TalkHub(app, this) }
  val keeper by lazy { Keeper(this) }
  val hold by lazy { SendHold(app, this) }
+ val files by lazy { FilesHub(app) }
  val notes by lazy { NotesHub(app, this) }
  val auto by lazy { AutoHub(app, this) }
  val desk by lazy { Desk(this) }
