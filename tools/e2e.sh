@@ -147,7 +147,7 @@ if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pi
 adb shell svc wifi enable; adb shell svc data enable; sleep 6
 adb shell am force-stop ai.mirsad
 # ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
-adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+if [ "$api" -ge 30 ]; then adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow; else adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant ai.mirsad android.permission.READ_EXTERNAL_STORAGE; fi
 adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
 adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check sheets >/dev/null 2>&1; wait_check sheets 120
 adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
