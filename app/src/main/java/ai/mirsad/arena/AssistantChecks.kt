@@ -99,6 +99,27 @@ class AssistantChecks(private val app: Context, private val graph: AppGraph, pri
  }
 
  /** المحلي يرد أولاً ثم يراجعه مزود داخل الجهاز: يوافق، ثم يصحح، ثم يتأخر، ثم يغيب. */
+ /** ملف إكسل حقيقي في التنزيلات: يجمع العمودين ويكتب الثالث؛ ثم الرد الفوري والإيقاف الكامل. */
+ suspend fun sheets() {
+  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "", asleep = false) }
+  val f = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "حسابات.xlsx")
+  log("sheets file=${f.exists()} access=${graph.files.allowed()}")
+  var at = System.currentTimeMillis()
+  val done = say("افتح ملف الاكسل واجمع ما في العمود الاول مع العمود الثاني وحط النتيجة في العمود الثالث")
+  val xml = runCatching { java.util.zip.ZipFile(f).use { z -> z.getInputStream(z.getEntry("xl/worksheets/sheet1.xml")).readBytes().decodeToString() } }.getOrDefault("")
+  val sums = Regex("<c r=\"C(\\d+)\"[^>]*><f>A\\1\\+B\\1</f><v>([^<]+)</v>").findAll(xml).associate { it.groupValues[1] to it.groupValues[2] }
+  log("sheets sum ${if (sums["1"] == "11") "OK" else "BAD"} cells=$sums ms=${System.currentTimeMillis() - at} $done")
+  at = System.currentTimeMillis(); val again = say("اجمع العمود الاول مع الثاني في الثالث بملف حسابات")
+  log("sheets ask ${if ("فوق" in again || "اكتب" in again) "OK" else "BAD"} $again")
+  graph.desk.dismiss()
+  at = System.currentTimeMillis(); val hi = say("كيف حالك")
+  log("sheets quick ${if (hi.isNotBlank() && System.currentTimeMillis() - at < 1_500) "OK" else "BAD"} ms=${System.currentTimeMillis() - at} $hi")
+  graph.sleep(true); delay(1_500)
+  val off = graph.settings.settings.first().asleep && ai.mirsad.WakeStatus.state.value != ai.mirsad.WakeStatus.Kind.LISTENING
+  log("sheets sleep ${if (off) "OK" else "BAD"} wake=${ai.mirsad.WakeStatus.state.value}")
+  graph.sleep(false)
+ }
+
  suspend fun review() {
   var mode = "OK"; var asked = 0; var saw = ""
   val server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))

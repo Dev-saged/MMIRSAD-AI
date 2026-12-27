@@ -18,6 +18,7 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineOmnilingualAsrCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whisper محلي عبر sherpa-onnx: يقرأ ملفات النموذج المنزّلة ويُفرَّغ من الذاكرة بعد الخمول. */
 class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineScope) : Recognizer {
+ companion object {
+  const val OMNI = "omnilingual-300m-int8"
+  /** صمت نهاية الجملة بعد الوقفة: 18 إطاراً ناقص 8، وإطاران احتياط. */
+  private const val TAIL_FRAMES = 12
+ }
+
  override val id = EngineId.WHISPER_LOCAL
  override val offline = true
  private val lock = Mutex()
@@ -46,12 +53,16 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  private var loadedId: String? = null
  private var idle: Job? = null
 
- private fun model() = listOf("whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
+ // الأدق أولاً: في قياس على 29 مقطعاً عربياً حقيقياً أخطأ Omnilingual في 6% من الحروف، وWhisper base في 31% مع قص آخر الجملة
+ private fun model() = listOf(OMNI, "whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
   .firstOrNull { m -> m.files.all { val f = ModelFiles.file(ctx, m.id, it.name); f.exists() && f.length() == it.size } }
 
  private val abiOk get() = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" }
 
  fun installed() = model() != null
+
+ /** النموذج الذي يسمع به الآن، لسجل الفحص. */
+ fun using() = model()?.id
  override fun available() = abiOk && installed()
 
  private fun open(lang: String): OfflineRecognizer? {
@@ -61,7 +72,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
   val f = { suffix: String -> ModelFiles.file(ctx, m.id, m.files.first { it.name.endsWith(suffix) }.name).absolutePath }
   val cfg = OfflineRecognizerConfig(
    featConfig = FeatureConfig(sampleRate = AudioCapture.RATE, featureDim = 80),
-   modelConfig = OfflineModelConfig(
+   modelConfig = if (m.id == OMNI) OfflineModelConfig(omnilingual = OfflineOmnilingualAsrCtcModelConfig(f("model.int8.onnx")), tokens = f("tokens.txt"), numThreads = 2, provider = "cpu")
+   else OfflineModelConfig(
     whisper = OfflineWhisperModelConfig(encoder = f("encoder.int8.onnx"), decoder = f("decoder.int8.onnx"), language = lang, task = "transcribe"),
     tokens = f("tokens.txt"), numThreads = 2, provider = "cpu", modelType = "whisper",
    ),
@@ -77,6 +89,8 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
    val stream = r.createStream()
    try {
     stream.acceptWaveform(samples, AudioCapture.RATE)
+    // Whisper يقطع آخر كلمة حين ينتهي الصوت عندها؛ ثانية صمت بعدها تعيدها
+    if (loadedId?.startsWith(OMNI) == false) stream.acceptWaveform(FloatArray(AudioCapture.RATE), AudioCapture.RATE)
     r.decode(stream)
     ai.mirsad.common.TextSafety.clean(r.getResult(stream).text, 300)
    } catch (e: RuntimeException) { null } finally { stream.release() }
@@ -107,7 +121,6 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
   if (!done.isNullOrBlank()) done else transcribe(samples, locale)
  }
 
- private companion object { /** صمت نهاية الجملة بعد الوقفة: 18 إطاراً ناقص 8، وإطاران احتياط. */ const val TAIL_FRAMES = 12 }
 
  override fun cancel() = Unit
 }
@@ -117,6 +130,7 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
  val neural = NeuralSpeaker(ctx, graph)
  val local = LocalVoice(ctx)
  private val player = SpeechPlayer(ctx)
+ private val cache = SpeechCache(ctx)
  private var talk: Job? = null
  @Volatile private var turn = 0
  private val _speaking = MutableStateFlow(false)
@@ -189,11 +203,25 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
  /** الصوت السحابي إن كان مختاراً ومتاحاً، وإلا الصوت المحلي؛ وإن انقطع السحابي في المنتصف أكمل المحلي الباقي. */
  private suspend fun speak(text: String, s: AppSettings): Boolean {
   val ready = local.installed()
-  val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }
+  // الجمل القصيرة المتكررة محفوظة بصوتها؛ تخرج بلا انتظار توليد ولا شبكة
+  val short = cache.fits(text)
+  val key = cache.key(text, s.neuralVoice, s.voiceTone, s.ttsRate)
+  if (short) cache.get(key)?.let { saved -> if ((attempt { player.play(saved) } ?: 0L) > 0) return true }
+  val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }?.let { if (short) cache.keep(key, it) else it }
   var rest = text
   if (cloud != null) { attempt { player.play(cloud) }; rest = cloud.lost() ?: return true }
-  val near = attempt { local.speech(rest, s.ttsRate, s.neuralVoice) } ?: return cloud != null
+  val near = attempt { local.speech(rest, s.ttsRate, s.neuralVoice) }?.let { if (short && cloud == null) cache.keep(key, it) else it } ?: return cloud != null
   return (attempt { player.play(near) } ?: 0L) > 0 || cloud != null
+ }
+
+ /** يحضّر صوت الجمل المتكررة والهاتف خامل، بالصوت المحلي فقط كي لا يصرف إنترنت. */
+ suspend fun warm(texts: List<String>, s: AppSettings) {
+  if (!local.installed() || LocalVoice.byId(s.neuralVoice) == null && online() && attempt { neural.available(s) } == true) return
+  for (t in texts) {
+   val key = cache.key(t, s.neuralVoice, s.voiceTone, s.ttsRate)
+   if (cache.has(key) || _speaking.value || _listening.value) continue
+   attempt { local.speech(t, s.ttsRate, s.neuralVoice) }?.let { sp -> attempt { cache.keep(key, sp).chunks.collect { } } }
+  }
  }
 
  /**

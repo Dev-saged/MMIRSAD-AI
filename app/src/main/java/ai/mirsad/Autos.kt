@@ -133,6 +133,7 @@ class AutoHub(private val app: Application, private val graph: AppGraph) {
  private suspend fun run(r: Rule, note: Note?) {
   val s = graph.settings.settings.first(); val ar = s.arabic
   val reply = r.reply
+  if (s.asleep) { result(r.id, if (ar) "كان مرصاد متوقفاً فلم ينفذه" else "Mirsad was off, so it didn't run"); return }
   graph.brains.trace.add("auto: ${r.trigger::class.simpleName} fired")
   val words = when {
    note != null && reply != null -> answer(note, reply.text, reply.direct, ar)
@@ -227,7 +228,7 @@ class AutoHub(private val app: Application, private val graph: AppGraph) {
  /** يفحص الرمز بزمن ثابت، ويصمت عشر دقائق بعد خمس محاولات خاطئة. */
  suspend fun fromOutside(command: String, given: String): String? {
   val s = graph.settings.settings.first(); val now = System.currentTimeMillis()
-  if (!s.outside || now < shut || command.isBlank() || command.length > 500) return null
+  if (!s.outside || s.asleep || now < shut || command.isBlank() || command.length > 500) return null
   if (!MessageDigest.isEqual(given.toByteArray(), token().toByteArray())) { if (++wrong >= 5) { wrong = 0; shut = now + 10 * 60_000 }; runCatching { graph.security.log("outside", "wrong token") }; return null }
   if (now - lastAt < 2_000) return null
   wrong = 0; lastAt = now

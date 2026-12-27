@@ -171,6 +171,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    updateLine = updateLine,
    wakeText = wakeText, wakeLive = wake == WakeStatus.Kind.LISTENING || wake == WakeStatus.Kind.HEARD,
    question = question?.let { it.ask to it.options },
+   asleep = s.asleep,
    canSaveSkill = st.phase == AgentPhase.COMPLETED && st.plan?.source != ai.mirsad.tools.PlanSource.SKILL && st.plan?.steps?.any { it.action !is AgentAction.Done && it.action !is AgentAction.ReadScreen } == true,
   ),
   HomeActions(
@@ -185,6 +186,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
    },
    onStop = { graph.voice.cancel(); listening = false; graph.stopAll("user stop") },
    onTalk = onTalk, onTyping = { graph.desk.prepare(s) },
+   onSleep = { on -> graph.scope.launch { graph.sleep(on) } },
    onNext = {},
    onSpeak = { graph.voice.say(st.answer?.takeIf { it.isNotBlank() } ?: statusText, s) { error = if (ar) "الصوت العربي يُنزَّل الآن، والرد مكتوب أمامك." else "The Arabic voice is downloading; the reply is written above." } },
    onMascot = { happyTap = !happyTap },

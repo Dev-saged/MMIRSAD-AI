@@ -60,11 +60,13 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
    EngineId.ANDROID_ONLINE -> EngineRow("online", if (ar) "خدمة النظام عبر الإنترنت" else "System online service", if (ar) "بموافقتك، خارج «محلي فقط»" else "With consent, outside Local Only", e.available(), false)
   }
  }
+ val ears by remember { graph.models.status(WhisperRecognizer.OMNI) }.collectAsState(null)
  val active = hub.pick(s)?.id?.let { id -> engines.firstOrNull { r -> (id == EngineId.WHISPER_LOCAL && r.key == "whisper") || (id == EngineId.ANDROID_ON_DEVICE && r.key == "android") || (id == EngineId.ANDROID_ONLINE && r.key == "online") }?.key }
 
  VoiceScreen(
   VoiceUiState(s, engines, active, hub.whisper.installed(), level, testing, heard, granted, wakeRunning, neuralReady, previewing, wakeText, wakeHeard, teaching, offline, speaker, online, trial,
-   remember(s.voiceTone, ar, previewing) { if (s.aiMode == ai.mirsad.memory.AiMode.LOCAL) emptySet() else ai.mirsad.ai.CloudVoice.voices.map { it.id }.filter { hub.neural.kept(it, s.voiceTone, ar) }.toSet() }),
+   remember(s.voiceTone, ar, previewing) { if (s.aiMode == ai.mirsad.memory.AiMode.LOCAL) emptySet() else ai.mirsad.ai.CloudVoice.voices.map { it.id }.filter { hub.neural.kept(it, s.voiceTone, ar) }.toSet() },
+   ears = ears.let { e -> when (e?.state) { null, ai.mirsad.models.ModelState.READY -> null; ai.mirsad.models.ModelState.NOT_DOWNLOADED, ai.mirsad.models.ModelState.FAILED -> -1f; else -> e.done.toFloat() / e.model.size } }),
   VoiceActions(
    back = onBack,
    change = update,
@@ -72,6 +74,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
    stopTest = { hub.cancel() },
    openModels = openModels,
    download = { id -> LocalVoice.byId(id)?.let { graph.models.download(it.model, s.wifiOnlyDownloads) } },
+   getEars = { graph.models.download(WhisperRecognizer.OMNI, false) },
    toggleWake = { on -> update { it.copy(wakeEnabled = on) }; activity.window.decorView.postDelayed({ WakeService.syncFromForeground(activity) }, 300) },
    requestMic = { mic.launch(Manifest.permission.RECORD_AUDIO) },
    preview = { id ->

@@ -108,3 +108,8 @@
 | 3-second cancel before sending | PASS | `SendingTest`; E2E: sent after 3 s, and nothing sent after cancel |
 | Default phone assistant | PARTIAL | E2E: Android accepts the role and opens the sheet. Power button on his phone pending |
 | Commands from Tasker with a secret code | PASS | E2E: wrong code ignored, right code ran. Tasker itself pending |
+| Sums spreadsheet columns inside the real xlsx/csv file | PASS | `SheetsTest` (his exact sentence, headers, Excel-made file, text numbers, csv); E2E: «حسابات.xlsx» in Downloads got C1=A1+B1=11 and asked before overwriting. A real Excel app opening the result is pending |
+| Full off switch (Home, quick tile, notification) | PASS | E2E: asleep stops the wake service; `WakeService`/`AutoHub`/outside/assist sheet check it. Quick tile on his phone pending |
+| Instant small-talk replies and status while busy | PARTIAL | `QuickTalkTest`; E2E «كيف حالك» answered in 9 ms. Busy question tested only by code path, not on a device |
+| Accurate Arabic hearing (Omnilingual) | PARTIAL | Benchmark on 29 real Egyptian clips: 5.8% CER vs Whisper base 30.6%; E2E: loads on Android and hears three voices. His own voice and microphone pending |
+| Short wake name (بوب heard as بيب/ببب) | PASS | `ShortNameTest` incl. «افتح الباب يا ولد» rejected |

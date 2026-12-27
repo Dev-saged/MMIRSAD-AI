@@ -101,15 +101,27 @@ object WakeMatcher {
   */
  fun phonetic(heard: String, name: String, learned: Collection<String> = emptyList()): String? {
   val words = TextSafety.normalizeArabic(heard).replace(Regex("[^\\p{L}\\p{N} ]"), " ").split(' ').filter { it.isNotBlank() }
-  val key = skeleton(name).take(3)
+  val full = skeleton(name); val key = full.take(3)
   var seen = 0
   for ((i, w) in words.withIndex()) {
-   val sk = skeleton(w)
-   if (sk.isEmpty()) continue
+   // «يا» ملتصقة أو منفصلة نداء صريح؛ بعدها يُتسامح في حرف واحد
+   val called = w.length > 3 && w.startsWith("يا") || i > 0 && words[i - 1] == "يا"
+   val sk = skeleton(if (w.length > 3 && w.startsWith("يا")) w.drop(2) else w)
+   if (sk.isEmpty() || w == "يا") continue
    if ((key.length == 3 && sk.startsWith(key)) || learned.any { it.length >= 2 && sk == it }) return words.drop(i + 1).joinToString(" ")
+   // اسم قصير مثل «بوب» هيكله حرفان، فيُسمع «بيب» و«ببب» و«يابود»
+   // ومن غير نداء يجب أن يكون أول الكلام، كي لا يوقظه «افتح الباب»
+   if (full.length in 1..2 && !w.startsWith("ال") && (called || i == 0) && short(sk, full, called)) return words.drop(i + 1).joinToString(" ")
    if (++seen >= 3) break
   }
   return null
+ }
+
+ private fun short(sk: String, full: String, called: Boolean): Boolean {
+  val s = sk.replace(Regex("(.)\\1+"), "$1$1")
+  if (s == full || sk == full) return true
+  // حرف زائد أو مختلف واحد يُقبل بعد النداء فقط، وبشرط أن يبدأ بأول حرف من الاسم
+  return called && s.first() == full.first() && distance(s, full) <= 1 && s.length <= full.length + 1
  }
 
  fun match(heard: String, phrase: String, name: String, threshold: Float = 0.72f, learned: Collection<String> = emptyList()): String? {

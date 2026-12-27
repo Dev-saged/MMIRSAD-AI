@@ -1,5 +1,14 @@
 # Session handoff — MIRSAD AI
 
+## State (2026-12-27, 1.23.0)
+- His complaint: hearing bad («يا بوب» → «يا بيب», «كيف حالك» → «كي حر»), weak execution, wants a full off switch, quick replies while busy, and a real Excel test (sum A+B into C).
+- Hearing root cause measured on 29 real Egyptian clips (`/home/claude/stt/bench.py`, not in the repo): Whisper base 30.6% CER and cuts sentence endings; Omnilingual 300M CTC int8 5.8%, RTF 0.09. Now `omnilingual-300m-int8` is preferred (download card «سماع أدق للهجتك», 349 MB, RAM ≥ 4 GB), Whisper keeps 1 s tail padding. E2E proved it loads and hears on Android 29/34.
+- Wake: `WakeMatcher.phonetic` had no path for 2-letter skeletons; short names now match when called.
+- Excel: direct file edit, not screen taps (`Sheets.kt`, `FilesHub`, `Desk.sheet`). E2E: real file in Downloads, C1=11, asks before overwrite.
+- Off switch `asleep`, `QuickTalk`, busy question, `SpeechCache`: see 1.23 lines in docs/repo-map.md.
+- Not tested on a real phone: his voice/mic with Omnilingual, its download on his phone, opening the result in a real Excel app, the quick tile, the busy question by voice.
+- Commit author: merge `17f3f91` (1.22) on main shows "Claude"; rewriting main needs his permission. Repo git config now uses Dev-saged.
+
 ## State (2026-12-26, 1.22.0)
 - Sajed approved every row of the phase 3 table plus "local first everywhere, the cloud only checks". All eight are built; see the 1.22 lines under Decisions in docs/repo-map.md for files and symbols.
 - Behaviour he chose: local model decides, a linked provider checks it when online, and with no provider or a slow one Mirsad goes on by itself.
@@ -47,6 +56,7 @@
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
 ## Next step
+- He installs 1.23.0, downloads «سماع أدق للهجتك» from الصوت → سماعه, and tries «يا بوب», «كيف حالك», the Excel sentence on his own file, and the power button. Ask for Diagnostics if hearing is still wrong.
 - He installs 1.22.0. Ask what Settings → الأداء والتنزيل says under «معالج الرسوميات», and try: «شو وصلني؟», «رد على … وقله …», «لما توصل رسالة من …», and choosing Mirsad as the assistant in مركز الأذونات.
 - If a step stops: Settings → Diagnostics → share.
 - Suggested, not started: battery-level and Wi-Fi/location triggers; ready paths for Instagram comments; a benchmark set of his own commands.

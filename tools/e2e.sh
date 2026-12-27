@@ -43,6 +43,8 @@ grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::T
 # كريم ينطق فعلاً على جهاز أندرويد، وWhisper يفهم ما نطقه
 wait_check() { for i in $(seq 1 "$2"); do sleep 3; adb logcat -d -s MIRSAD_CHECK:I | grep -q "$1 finished" && return 0; done; return 1; }
 if bash tools/push-model.sh piper-ar-kareem > "$out/push.txt" 2>&1 && bash tools/push-model.sh supertonic-3 >> "$out/push.txt" 2>&1 && bash tools/push-model.sh whisper-base-int8 >> "$out/push.txt" 2>&1; then
+ # السماع الدقيق: إن تعذر تنزيله يبقى فحص Whisper
+ bash tools/push-model.sh omnilingual-300m-int8 >> "$out/push.txt" 2>&1 || echo "::warning::omnilingual could not be fetched"
  adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check voice >/dev/null 2>&1
  wait_check voice 80
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/voice.txt"
@@ -144,6 +146,13 @@ adb logcat -d -b crash > "$out/offline-crash.txt"
 if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pidof ai.mirsad | tr -d '\r')" ]; then head -20 "$out/offline-crash.txt"; echo "::error::The app crashed when opened offline (API $api)"; exit 1; fi
 adb shell svc wifi enable; adb shell svc data enable; sleep 6
 adb shell am force-stop ai.mirsad
+# ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
+if [ "$api" -ge 30 ]; then adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow; else adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant ai.mirsad android.permission.READ_EXTERNAL_STORAGE; fi
+adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check sheets >/dev/null 2>&1; wait_check sheets 120
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
+adb pull "/sdcard/Download/حسابات.xlsx" "$out/sheets-result.xlsx" >/dev/null 2>&1 || true
+for step in sum ask quick sleep; do grep -q "sheets $step OK" "$out/sheets.txt" || { echo "::error::Sheets check failed: $step (API $api)"; exit 1; }; done
 if [ "${BRAIN:-0}" = 1 ]; then
  bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
  # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق
