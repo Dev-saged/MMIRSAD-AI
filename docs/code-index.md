@@ -4,13 +4,13 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 294 ملفاً · 27773 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 296 ملفاً · 27929 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 540 · Templates.kt 412 · Shifts.kt 385 · Settings.kt 382 · Runtime.kt 333 · AndroidPorts.kt 325
 
 ### ./
 - ACCEPTANCE.md (116)
 - CHANGELOG.md (39)
-- CLAUDE.md (50)
+- CLAUDE.md (61)
 - README.md (152)
 - SECURITY.md (16)
 - build.gradle.kts (30)
@@ -29,7 +29,7 @@
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (264): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
 - AiRoute.kt (258): AiRoute, LocalBench
-- AssistActivity.kt (134): AssistActivity, AssistSheet
+- AssistActivity.kt (135): AssistActivity, AssistSheet
 - AutoRoute.kt (44): AutoRoute
 - Autos.kt (269): AutoHub, AutoAlarmReceiver, AutoBootReceiver, DraftReceiver, OutsideReceiver
 - Brains.kt (151): RunTrace, Brains
@@ -42,7 +42,7 @@
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
 - LocalVoice.kt (134): OfflineVoice, LocalVoice
-- MainActivity.kt (35): MainActivity
+- MainActivity.kt (37): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
 - MirsadApp.kt (106): AppGraph, MirsadApp
@@ -55,7 +55,7 @@
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickActions.kt (255): QuickActions
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (269): Tab, MirsadRoot
+- Root.kt (268): Tab, MirsadRoot
 - Routes.kt (184): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
@@ -76,8 +76,8 @@
 ### app/src/main/java/ai/mirsad/arena/
 - AssistantChecks.kt (150): AssistantChecks
 - DeviceCheckActivity.kt (209): DeviceCheckActivity
-- ShotsActivity.kt (123): ShotsActivity
-- TestArenaActivity.kt (147): TestArenaActivity
+- ShotsActivity.kt (125): ShotsActivity
+- TestArenaActivity.kt (148): TestArenaActivity
 ### app/src/main/res/drawable/
 - ic_launcher_foreground.xml (7)
 - ic_launcher_monochrome.xml (7)
@@ -274,12 +274,13 @@
 ### core-ui/
 - build.gradle.kts (16)
 ### core-ui/src/main/kotlin/ai/mirsad/ui/
-- BrandConfig.kt (59): BrandConfig
+- BrandConfig.kt (61): BrandConfig
 - Components.kt (207): ltr, Tone, toneColors, StatusChip, SectionCard, IconBadge, NavRow +7
 - Icons.kt (67): MirsadIcons
 - Mascot.kt (206): MascotMood, Mascot
 - Navigation.kt (87): NavStack, rememberNavStack, NavHost
 - Presence.kt (241): AuroraBackground, Modifier.glass, Modifier.pressable, OrbState, PresenceOrb, DockItem, GlassDock +4
+- SystemBars.kt (57): SystemBarsFrame
 - Theme.kt (105): MirsadEnv, t, MirsadTheme
 ### core-ui/src/main/kotlin/ai/mirsad/ui/motion/
 - Haptics.kt (27): Haptics, rememberHaptics
@@ -327,7 +328,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (121)
+- repo-map.md (124)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -370,8 +371,9 @@
 ### feature-screen-control/
 - build.gradle.kts (15)
 ### feature-screen-control/src/main/kotlin/ai/mirsad/feature/screencontrol/
-- Hold.kt (80): HoldCard, HoldView, HoldOverlay
-- Pip.kt (256): PipState, PipActions, OverlayOwner, PipOverlay, TapPoint
+- Bars.kt (27): Bars
+- Hold.kt (81): HoldCard, HoldView, HoldOverlay
+- Pip.kt (260): PipState, PipActions, OverlayOwner, PipOverlay, TapPoint
 - Screens.kt (108): ScreenUnderstandingScreen, ArenaResult, TestArenaScreen
 ### feature-settings/
 - build.gradle.kts (13)
@@ -382,11 +384,11 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (263): EngineRow, OfflineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (211)
+- e2e.sh (221)
 - fetch-native.sh (12)
 - push-model.sh (18)
 - repomap.py (151): files, symbols, build, main
 - screens.py (208): run, shell, nodes, bounds, tabs, emulator, slug +2
 - sign-release.sh (33)
-- ui_audit.py (256): waived, code_files, chunks, call_rx, movers, indeterminate, missing_desc +5
+- ui_audit.py (292): waived, code_files, chunks, call_rx, movers, indeterminate, missing_desc +6
 <!-- repomap:auto:end -->
