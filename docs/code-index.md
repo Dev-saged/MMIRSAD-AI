@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 294 ملفاً · 27751 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 294 ملفاً · 27773 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 540 · Templates.kt 412 · Shifts.kt 385 · Settings.kt 382 · Runtime.kt 333 · AndroidPorts.kt 325
 
 ### ./
@@ -72,7 +72,7 @@
 - Vision.kt (97): VisionReader
 - Voice.kt (269): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (117): VoiceRoute
-- WakeService.kt (202): WakeService, WakeStatus
+- WakeService.kt (213): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - AssistantChecks.kt (150): AssistantChecks
 - DeviceCheckActivity.kt (209): DeviceCheckActivity
@@ -327,7 +327,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (120)
+- repo-map.md (121)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -382,7 +382,7 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (263): EngineRow, OfflineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (201)
+- e2e.sh (211)
 - fetch-native.sh (12)
 - push-model.sh (18)
 - repomap.py (151): files, symbols, build, main
