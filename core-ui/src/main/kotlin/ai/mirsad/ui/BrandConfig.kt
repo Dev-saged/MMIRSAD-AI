@@ -21,6 +21,8 @@ object BrandConfig {
  val EyeGlow = Color(0xFF9BD6F5)
  // هوية «حضور»: نيلي عميق، توهج بنفسجي وفيروزي وأوركيدي
  val Night = Color(0xFF0E0B22)
+ /** حزام شريط الحالة: أغمق من رأس التطبيق في الوضعين، وأيقوناته فاتحة. */
+ val BarsDark = Color(0xFF07051A)
  val Ink = Color(0xFF1B1640)
  val Moon = Color(0xFFF1EEFF)
  val Violet = Color(0xFF6D5DE8)

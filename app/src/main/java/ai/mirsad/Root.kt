@@ -65,10 +65,8 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
     kotlinx.coroutines.delay(60_000)
    }
   }
-  // أيقونات شريط الحالة فاتحة على الخلفية الليلية مهما كان وضع النظام
-  val lightBars = s.theme == ThemeMode.LIGHT
-  SideEffect { androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars } }
-  ai.mirsad.ui.AuroraBackground {
+  // حدود النظام: حزام لكل شريط، ولا محتوى تحته
+  ai.mirsad.ui.SystemBarsFrame { ai.mirsad.ui.AuroraBackground {
    if (!s.onboarded) {
     OnboardingScreen(s, onLanguage = { ar -> update { it.copy(arabic = ar) } }) { done ->
      update { done }
@@ -80,7 +78,7 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
      }
     }
    } else Shell(activity, graph, s, update)
-  }
+  } }
  }
 }
 
@@ -112,8 +110,9 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
     DockItem(MirsadIcons.Tasks, t("المهام", "Tasks"), tab == Tab.TASKS) { select(Tab.TASKS) },
     DockItem(MirsadIcons.Chip, t("العقل", "Brain"), tab == Tab.AI) { select(Tab.AI) },
     DockItem(MirsadIcons.Settings, t("الإعدادات", "Settings"), tab == Tab.SETTINGS) { select(Tab.SETTINGS) },
-   ), Modifier.navigationBarsPadding())
+   ))
   },
+  contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
  ) { pad ->
   // لوحة المفاتيح تدفع المحتوى فوقها؛ الشريط السفلي يبقى خلفها
   Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {

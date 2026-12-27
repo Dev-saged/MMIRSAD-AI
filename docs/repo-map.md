@@ -76,7 +76,10 @@
 - Sheets (1.23): `core-agent/Sheets.kt` parses the order and edits xlsx (zip + regex, untouched rows byte-identical, formula + value, atomic save) and csv. `FilesHub` (all-files access) finds files; `Desk.sheet` asks which file / before overwriting.
 - Off switch (1.23): `AppSettings.asleep` via `graph.sleep(on)`; checked by `WakeService`, `AutoHub`, outside commands, `AssistActivity`; Home power button, `SleepTile`, notification action. `QuickTalk` instant replies and status while busy; `SpeechCache` keeps short reply PCM.
 
+- System bars (1.23.2): `core-ui/SystemBars.kt` `SystemBarsFrame` wraps every activity root (Root, Shots): solid `BrandConfig.BarsDark` top band, surface bottom band, insets consumed once, side insets in landscape. Overlays use `feature-screen-control/Bars.kt`. `ui_audit.py` reports «حدود النظام». E2E `shots/bars-*.png`.
+
 ## Solved bugs
+- Content under the status bar and navigation buttons (1.23.2): aurora drawn behind both bars and scattered paddings; fixed by `SystemBarsFrame`.
 - App closed 2 s after opening (1.23.1): `WakeService` was started with startForegroundService and stopped (NO_MIC / NO_MODEL) before startForeground, so Android killed the process. Now `syncFromForeground` starts it only when mic and model are ready, and `onStartCommand` calls startForeground first and leaves via `quit()`. E2E `owner` check opens the app with an owner's settings and fails on any crash.
 - Whisper cut the end of Arabic sentences («كيف حالك» → «كي حر»), and the wake matcher needed 3 consonants so «بوب» heard as «بيب» never woke (1.23). Fixed by Omnilingual + tail padding, and the short-name path.- Assistant sheet text was black on dark (1.22, seen only in the live emulator shot): any surface outside `AuroraBackground` must provide `LocalContentColor`. The staged shot hid it because it was drawn inside `AuroraBackground`.
 - Compound command stopped with "needs a cloud provider" in Hybrid (1.20): `PlanningService.plan` returned STAGED before looking at the local model, and `cloudComplete` swallowed the reason with `getOrNull()`. Fixed by local-first routing and `Relay`.

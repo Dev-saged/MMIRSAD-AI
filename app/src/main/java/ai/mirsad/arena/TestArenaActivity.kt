@@ -36,6 +36,7 @@ class TestArenaActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   val auto = intent.getBooleanExtra("autorun", false)
+  // ui-audit-ok: ساحة اختبار للأتمتة فقط، لا يراها المستخدم
   setContent {
    MirsadTheme(arabic = true) {
     Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {

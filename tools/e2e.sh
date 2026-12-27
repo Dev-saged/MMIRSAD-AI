@@ -37,6 +37,15 @@ for sc in 100 130 200; do
   adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true
  done
 done
+# حدود النظام: آخر القائمة فوق الحزام السفلي، والساعة على حزام منفصل، في الوضعين والأفقي
+bars_shot() { adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen settings --es theme "${3:-dark}" --ei scale 100 >/dev/null 2>&1; sleep 3
+ for n in 1 2 3 4 5 6; do adb shell input swipe ${2:-540 1700 540 500} 150; sleep 0.4; done; sleep 1.5
+ adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/bars-$1.png" >/dev/null 2>&1 || true; }
+bars_shot end-dark; bars_shot end-light "540 1700 540 500" light
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; adb shell cmd window user-rotation lock 1 >/dev/null 2>&1 || adb shell wm user-rotation lock 1 >/dev/null 2>&1; sleep 3; bars_shot end-landscape "1200 850 1200 250"
+adb shell settings put system user_rotation 0; adb shell cmd window user-rotation lock 0 >/dev/null 2>&1 || adb shell wm user-rotation lock 0 >/dev/null 2>&1; sleep 2
+adb shell dumpsys window | grep -iE "navigation_mode|NavigationBarMode|mNavigationMode" | head -2 > "$out/shots/bars-navmode.txt" || true
+adb shell settings get secure navigation_mode >> "$out/shots/bars-navmode.txt" 2>/dev/null || true
 adb shell am force-stop ai.mirsad
 adb logcat -d -s MIRSAD_SHOT:I | grep tashkeel | tail -1 | tee "$out/tashkeel.txt"
 grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::Tashkeel did not run in the release build (API $api)"; exit 1; }
@@ -155,6 +164,7 @@ adb shell am start -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 25
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am start -W -n ai.mirsad/.MainActivity >/dev/null 2>&1; sleep 15
 adb logcat -d -b crash > "$out/owner-crash.txt"; adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F > "$out/owner-fatal.txt"
 adb shell pidof ai.mirsad > "$out/owner-pid.txt" || true
+adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/bars-app.png" >/dev/null 2>&1 || true
 if grep -q "ai.mirsad" "$out/owner-crash.txt" "$out/owner-fatal.txt" || [ ! -s "$out/owner-pid.txt" ]; then cat "$out/owner-crash.txt" "$out/owner-fatal.txt" | head -80; echo "::error::App closed when opened with an owner's settings (API $api)"; exit 1; fi
 # ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
 if [ "$api" -ge 30 ]; then adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow; else adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE; adb shell pm grant ai.mirsad android.permission.READ_EXTERNAL_STORAGE; fi
