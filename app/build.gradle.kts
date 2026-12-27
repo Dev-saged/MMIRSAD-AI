@@ -9,8 +9,8 @@ android {
   applicationId = "ai.mirsad"
   minSdk = 29
   targetSdk = 37
-  versionCode = 39
-  versionName = "1.23.0"
+  versionCode = 40
+  versionName = "1.23.1"
  }
  buildFeatures { compose = true }
  compileOptions {
