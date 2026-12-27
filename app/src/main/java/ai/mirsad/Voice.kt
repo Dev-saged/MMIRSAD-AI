@@ -60,6 +60,9 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  private val abiOk get() = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" }
 
  fun installed() = model() != null
+
+ /** النموذج الذي يسمع به الآن، لسجل الفحص. */
+ fun using() = model()?.id
  override fun available() = abiOk && installed()
 
  private fun open(lang: String): OfflineRecognizer? {

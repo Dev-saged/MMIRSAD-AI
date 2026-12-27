@@ -43,6 +43,8 @@ grep -qE "tashkeel ([5-9]|[1-9][0-9])" "$out/tashkeel.txt" || { echo "::error::T
 # كريم ينطق فعلاً على جهاز أندرويد، وWhisper يفهم ما نطقه
 wait_check() { for i in $(seq 1 "$2"); do sleep 3; adb logcat -d -s MIRSAD_CHECK:I | grep -q "$1 finished" && return 0; done; return 1; }
 if bash tools/push-model.sh piper-ar-kareem > "$out/push.txt" 2>&1 && bash tools/push-model.sh supertonic-3 >> "$out/push.txt" 2>&1 && bash tools/push-model.sh whisper-base-int8 >> "$out/push.txt" 2>&1; then
+ # السماع الدقيق: إن تعذر تنزيله يبقى فحص Whisper
+ bash tools/push-model.sh omnilingual-300m-int8 >> "$out/push.txt" 2>&1 || echo "::warning::omnilingual could not be fetched"
  adb shell am start -S -W -n ai.mirsad/.arena.DeviceCheckActivity --es check voice >/dev/null 2>&1
  wait_check voice 80
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/voice.txt"
@@ -166,7 +168,14 @@ if [ "${BRAIN:-0}" = 1 ]; then
  grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  # أوامر عامية مركّبة على تطبيقات مختلفة، بالنموذج المحلي وحده والإنترنت متاح للبحث
  adb shell svc wifi enable; adb shell svc data enable; sleep 8; bind
- adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check review >/dev/null 2>&1; wait_check review 200
+ # ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
+adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check sheets >/dev/null 2>&1; wait_check sheets 120
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
+adb pull "/sdcard/Download/حسابات.xlsx" "$out/sheets-result.xlsx" >/dev/null 2>&1 || true
+for step in sum ask quick sleep; do grep -q "sheets $step OK" "$out/sheets.txt" || { echo "::error::Sheets check failed: $step (API $api)"; exit 1; }; done
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check review >/dev/null 2>&1; wait_check review 200
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/review.txt"; adb logcat -d -b crash > "$out/review-crash.txt"
  for step in keep fix slow alone; do grep -q "review $step OK" "$out/review.txt" || { echo "::error::Reviewer check failed: $step (API $api)"; exit 1; }; done
  bind
