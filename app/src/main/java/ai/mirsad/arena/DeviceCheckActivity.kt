@@ -34,7 +34,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }

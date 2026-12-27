@@ -58,18 +58,25 @@ class WakeService : Service() {
 
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
   // زر «أوقف مرصاد» في الإشعار: لا يسمع ولا ينفذ شيئاً وحده حتى يشغّله صاحبه
-  if (intent?.action == ACTION_STOP) { scope.launch { graph.sleep(true) }; stopSelf(); return START_NOT_STICKY }
-  // لا توقف صامت: السبب يظهر في الرئيسية وشاشة الصوت مع زر الإصلاح
-  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { WakeStatus.state.value = WakeStatus.Kind.NO_MIC; stopSelf(); return START_NOT_STICKY }
-  if (!graph.voice.whisper.available()) { WakeStatus.state.value = WakeStatus.Kind.NO_MODEL; stopSelf(); return START_NOT_STICKY }
+  // أندرويد يغلق التطبيق كله إن بدأت الخدمة ولم تُظهر إشعارها، فالإشعار أولاً ثم الفحص
+  val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
   val n = notification(listening = true)
   try {
-   if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(ID, n)
-  } catch (e: RuntimeException) { WakeStatus.state.value = WakeStatus.Kind.FAILED; stopSelf(); return START_NOT_STICKY }
+   if (Build.VERSION.SDK_INT >= 30 && mic) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(ID, n)
+  } catch (e: RuntimeException) { WakeStatus.state.value = if (mic) WakeStatus.Kind.FAILED else WakeStatus.Kind.NO_MIC; quit(); return START_NOT_STICKY }
+  if (intent?.action == ACTION_STOP) { scope.launch { graph.sleep(true) }; quit(); return START_NOT_STICKY }
+  // لا توقف صامت: السبب يظهر في الرئيسية وشاشة الصوت مع زر الإصلاح
+  if (!mic) { WakeStatus.state.value = WakeStatus.Kind.NO_MIC; quit(); return START_NOT_STICKY }
+  if (!graph.voice.whisper.available()) { WakeStatus.state.value = WakeStatus.Kind.NO_MODEL; quit(); return START_NOT_STICKY }
   if (loop?.isActive != true) loop = scope.launch { run() }
   WakeStatus.state.value = WakeStatus.Kind.LISTENING
   _running.value = true
   return START_NOT_STICKY
+ }
+
+ private fun quit() {
+  if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+  stopSelf()
  }
 
  private suspend fun run() {
@@ -184,7 +191,11 @@ class WakeService : Service() {
    graph.scope.launch {
     val s = graph.settings.settings.first()
     withContext(Dispatchers.Main) {
-     if (s.wakeEnabled && !s.asleep) runCatching { ctx.startForegroundService(Intent(ctx, WakeService::class.java)) }
+     // لا تُبدأ الخدمة إلا وهي قادرة على السماع؛ وإلا يظهر السبب في الرئيسية دون إغلاق التطبيق
+     val mic = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+     if (s.wakeEnabled && !s.asleep && !mic) WakeStatus.state.value = WakeStatus.Kind.NO_MIC
+     else if (s.wakeEnabled && !s.asleep && !graph.voice.whisper.available()) WakeStatus.state.value = WakeStatus.Kind.NO_MODEL
+     else if (s.wakeEnabled && !s.asleep) runCatching { ctx.startForegroundService(Intent(ctx, WakeService::class.java)) }
      else if (_running.value) ctx.stopService(Intent(ctx, WakeService::class.java))
     }
    }
