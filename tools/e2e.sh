@@ -146,6 +146,13 @@ adb logcat -d -b crash > "$out/offline-crash.txt"
 if grep -q "Process: ai.mirsad" "$out/offline-crash.txt" || [ -z "$(adb shell pidof ai.mirsad | tr -d '\r')" ]; then head -20 "$out/offline-crash.txt"; echo "::error::The app crashed when opened offline (API $api)"; exit 1; fi
 adb shell svc wifi enable; adb shell svc data enable; sleep 6
 adb shell am force-stop ai.mirsad
+# ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
+adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check sheets >/dev/null 2>&1; wait_check sheets 120
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
+adb pull "/sdcard/Download/حسابات.xlsx" "$out/sheets-result.xlsx" >/dev/null 2>&1 || true
+for step in sum ask quick sleep; do grep -q "sheets $step OK" "$out/sheets.txt" || { echo "::error::Sheets check failed: $step (API $api)"; exit 1; }; done
 if [ "${BRAIN:-0}" = 1 ]; then
  bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
  # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق
@@ -168,14 +175,7 @@ if [ "${BRAIN:-0}" = 1 ]; then
  grep -q "جاي؟» .*Order" "$out/talk.txt" && grep "مين صنعك" "$out/talk.txt" | grep -vE "أنا ساجد|انا ساجد|جوجل" | grep -q "ساجد" && grep "المشروب" "$out/talk.txt" | sed "s/.*=>//" | grep -q "قهو" && grep "kept " "$out/talk.txt" | grep "القهوة" | grep "غزة" | grep -q "مبرمج" && grep "after clear" "$out/talk.txt" | sed "s/.*=>//" | grep -q "غز" && grep "aloud" "$out/talk.txt" | grep -q "Talked" || { echo "::error::The offline conversation failed (API $api)"; exit 1; }
  # أوامر عامية مركّبة على تطبيقات مختلفة، بالنموذج المحلي وحده والإنترنت متاح للبحث
  adb shell svc wifi enable; adb shell svc data enable; sleep 8; bind
- # ملف إكسل حقيقي في التنزيلات بعمودين، يجمعهما مرصاد في الثالث داخل الملف نفسه
-adb shell appops set ai.mirsad MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || adb shell pm grant ai.mirsad android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
-adb push core-agent/src/test/resources/sheets/plain.xlsx "/sdcard/Download/حسابات.xlsx" >/dev/null
-adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check sheets >/dev/null 2>&1; wait_check sheets 120
-adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
-adb pull "/sdcard/Download/حسابات.xlsx" "$out/sheets-result.xlsx" >/dev/null 2>&1 || true
-for step in sum ask quick sleep; do grep -q "sheets $step OK" "$out/sheets.txt" || { echo "::error::Sheets check failed: $step (API $api)"; exit 1; }; done
-adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check review >/dev/null 2>&1; wait_check review 200
+ adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check review >/dev/null 2>&1; wait_check review 200
  adb logcat -d -s MIRSAD_CHECK:I | tee "$out/review.txt"; adb logcat -d -b crash > "$out/review-crash.txt"
  for step in keep fix slow alone; do grep -q "review $step OK" "$out/review.txt" || { echo "::error::Reviewer check failed: $step (API $api)"; exit 1; }; done
  bind
