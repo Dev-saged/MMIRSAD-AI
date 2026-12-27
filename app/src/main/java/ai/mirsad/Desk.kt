@@ -8,6 +8,7 @@ import ai.mirsad.agent.Early
 import ai.mirsad.agent.Note
 import ai.mirsad.agent.NoteOrder
 import ai.mirsad.agent.Question
+import ai.mirsad.agent.QuickTalk
 import ai.mirsad.agent.SheetOrder
 import ai.mirsad.agent.SheetOutcome
 import ai.mirsad.common.TextSafety
@@ -131,6 +132,11 @@ class Desk(private val graph: AppGraph) {
   if (given == null) return fail(if (s.arabic) "فهمت أنك تصحح الأمر، لكن لم أعرف أي جزء. قله كاملاً من جديد." else "I can tell you're correcting that, but not which part. Please say the whole command again.")
   var text: String = given
 
+  // ردود لا تحتاج عقلاً تخرج فوراً، حتى والمهمة تعمل
+  if (mine) QuickTalk.reply(text, s.arabic, s.assistantName, turn++)?.let { graph.talk.note(text, it); reply(it); return Result.Talked(it) }
+  val working = graph.templates.active || graph.agent.state.value.busy
+  if (mine && working && QuickTalk.asksStatus(text) && !graph.shifts.ui.value.armed) { val w = doing(s.arabic); reply(w); return Result.Talked(w) }
+
   Quick.parse(text)?.let { q ->
    val words = graph.quick.run(q, s.arabic)
    remember(text); graph.talk.note(said, words); reply(words)
@@ -154,7 +160,28 @@ class Desk(private val graph: AppGraph) {
    is TalkHub.Reply.Failed -> return fail(r.why)
    TalkHub.Reply.Order, TalkHub.Reply.NoBrain -> Unit
   }
+  // أمر جديد والأول ما زال يعمل: لا يُلغى الأول دون أن يعرف
+  if (mine && working && fix == null && (graph.templates.active || graph.agent.state.value.busy)) {
+   val ar = s.arabic
+   return ask(Question((if (ar) "أنا الآن ${doing(true).removePrefix("أنا الآن ").trimEnd('.')}. أوقفها وأبدأ طلبك الجديد؟" else "I'm busy with something. Stop it and start your new request?"), listOf(if (ar) "أوقفها وابدأ" else "Stop and start", if (ar) "كمّل الأولى" else "Keep going")) { it }, s, aloud) { said ->
+    if (YES.matches(TextSafety.normalizeArabic(said).lowercase().trim()) || TextSafety.normalizeArabic(said).let { "اوقف" in it || "ابدا" in it || "stop" in it }) {
+     if (graph.templates.active) graph.templates.stop(); if (graph.agent.state.value.busy) graph.agent.stop("replaced")
+     act(text, from, s, emptyList(), ::reply, ::fail)
+    } else { val w = if (ar) "تمام، أكمل." else "OK, carrying on."; reply(w); Result.Quickly(w) }
+   }
+  }
   return act(text, from, s, fix?.done.orEmpty(), ::reply, ::fail)
+ }
+
+ private var turn = 0
+
+ /** ما يعمل عليه الآن، بجملة تقال. */
+ private fun doing(ar: Boolean): String {
+  val r = graph.templates.run.value
+  val name = r.template?.name ?: graph.agent.state.value.plan?.goal
+  val step = r.now
+  val where = if (r.stages.isNotEmpty() && r.current >= 0) (if (ar) "، في الخطوة ${r.current + 1} من ${r.stages.size}" else ", step ${r.current + 1} of ${r.stages.size}") else ""
+  return if (ar) "أنا الآن أعمل على «${name ?: "مهمتك"}»$where" + (step?.let { ": $it" } ?: "") + "." else "I'm working on “${name ?: "your task"}”$where" + (step?.let { ": $it" } ?: "") + "."
  }
 
  private fun chats(ar: Boolean) = listOf("whatsapp", "telegram", "messages").filter(actions::installed).mapNotNull { k -> Apps.find(k)?.let { if (ar) it.ar else it.en } }

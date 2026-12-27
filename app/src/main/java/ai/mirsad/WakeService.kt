@@ -57,7 +57,8 @@ class WakeService : Service() {
  }
 
  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-  if (intent?.action == ACTION_STOP) { scope.launch { graph.settings.update { it.copy(wakeEnabled = false) } }; stopSelf(); return START_NOT_STICKY }
+  // زر «أوقف مرصاد» في الإشعار: لا يسمع ولا ينفذ شيئاً وحده حتى يشغّله صاحبه
+  if (intent?.action == ACTION_STOP) { scope.launch { graph.sleep(true) }; stopSelf(); return START_NOT_STICKY }
   // لا توقف صامت: السبب يظهر في الرئيسية وشاشة الصوت مع زر الإصلاح
   if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { WakeStatus.state.value = WakeStatus.Kind.NO_MIC; stopSelf(); return START_NOT_STICKY }
   if (!graph.voice.whisper.available()) { WakeStatus.state.value = WakeStatus.Kind.NO_MODEL; stopSelf(); return START_NOT_STICKY }
@@ -77,7 +78,7 @@ class WakeService : Service() {
    if (hub.listening.value) { hub.listening.first { !it }; delay(400); continue }
    if (hub.speaking.value) { hub.quiet(); continue }
    val s = graph.settings.settings.first()
-   if (!s.wakeEnabled) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
+   if (!s.wakeEnabled || s.asleep) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
    val heard = capture() ?: continue
    if (heard.isBlank()) continue
    if (busy() && StopWords.matches(heard, s.assistantName)) { withContext(Dispatchers.Main) { graph.stopAll("voice stop") }; hub.say(if (s.arabic) "أوقفت المهمة." else "Task stopped.", s); continue }
@@ -86,7 +87,7 @@ class WakeService : Service() {
    if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.stopAll("voice stop") }; continue }
    WakeStatus.state.value = WakeStatus.Kind.HEARD
    val command = rest.ifBlank {
-    hub.say(if (s.arabic) "نعم؟ أنا أسمعك." else "Yes? I'm listening.", s); hub.quiet()
+    hub.say(if (s.arabic) "نعم؟" else "Yes?", s); hub.quiet()
     capture(called = true).orEmpty()
    }.trim()
    WakeStatus.state.value = WakeStatus.Kind.LISTENING
@@ -155,7 +156,7 @@ class WakeService : Service() {
    .setContentTitle(if (ar) "مرصاد يستمع لعبارة التنبيه" else "Mirsad is listening for the wake phrase")
    .setContentText(if (ar) "يُعالج الصوت على الجهاز ولا يُحفظ" else "Audio is processed on the device and never stored")
    .setContentIntent(open)
-   .addAction(Notification.Action.Builder(null, if (ar) "إيقاف" else "Stop", stop).build())
+   .addAction(Notification.Action.Builder(null, if (ar) "أوقف مرصاد" else "Turn Mirsad off", stop).build())
    .build()
  }
 
@@ -183,7 +184,7 @@ class WakeService : Service() {
    graph.scope.launch {
     val s = graph.settings.settings.first()
     withContext(Dispatchers.Main) {
-     if (s.wakeEnabled) runCatching { ctx.startForegroundService(Intent(ctx, WakeService::class.java)) }
+     if (s.wakeEnabled && !s.asleep) runCatching { ctx.startForegroundService(Intent(ctx, WakeService::class.java)) }
      else if (_running.value) ctx.stopService(Intent(ctx, WakeService::class.java))
     }
    }

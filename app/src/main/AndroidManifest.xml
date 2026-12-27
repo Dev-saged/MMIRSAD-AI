@@ -40,6 +40,7 @@
  <receiver android:name=".MissionStopReceiver" android:exported="false"/>
  <receiver android:name=".PayAnswerReceiver" android:exported="false"/>
  <receiver android:name=".HoldCancelReceiver" android:exported="false"/>
+ <service android:name=".SleepTile" android:exported="true" android:label="@string/app_name" android:icon="@drawable/ic_notification" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/></service>
  <receiver android:name=".DraftReceiver" android:exported="false"/>
  <receiver android:name=".AutoAlarmReceiver" android:exported="false"/>
  <receiver android:name=".AutoBootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>

@@ -127,6 +127,7 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
  val neural = NeuralSpeaker(ctx, graph)
  val local = LocalVoice(ctx)
  private val player = SpeechPlayer(ctx)
+ private val cache = SpeechCache(ctx)
  private var talk: Job? = null
  @Volatile private var turn = 0
  private val _speaking = MutableStateFlow(false)
@@ -199,11 +200,25 @@ class VoiceHub(private val ctx: Context, private val scope: CoroutineScope, priv
  /** الصوت السحابي إن كان مختاراً ومتاحاً، وإلا الصوت المحلي؛ وإن انقطع السحابي في المنتصف أكمل المحلي الباقي. */
  private suspend fun speak(text: String, s: AppSettings): Boolean {
   val ready = local.installed()
-  val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }
+  // الجمل القصيرة المتكررة محفوظة بصوتها؛ تخرج بلا انتظار توليد ولا شبكة
+  val short = cache.fits(text)
+  val key = cache.key(text, s.neuralVoice, s.voiceTone, s.ttsRate)
+  if (short) cache.get(key)?.let { saved -> if ((attempt { player.play(saved) } ?: 0L) > 0) return true }
+  val cloud = attempt { neural.speech(text, s, online(), if (ready) 7_000 else null) }?.let { if (short) cache.keep(key, it) else it }
   var rest = text
   if (cloud != null) { attempt { player.play(cloud) }; rest = cloud.lost() ?: return true }
-  val near = attempt { local.speech(rest, s.ttsRate, s.neuralVoice) } ?: return cloud != null
+  val near = attempt { local.speech(rest, s.ttsRate, s.neuralVoice) }?.let { if (short && cloud == null) cache.keep(key, it) else it } ?: return cloud != null
   return (attempt { player.play(near) } ?: 0L) > 0 || cloud != null
+ }
+
+ /** يحضّر صوت الجمل المتكررة والهاتف خامل، بالصوت المحلي فقط كي لا يصرف إنترنت. */
+ suspend fun warm(texts: List<String>, s: AppSettings) {
+  if (!local.installed() || LocalVoice.byId(s.neuralVoice) == null && online() && attempt { neural.available(s) } == true) return
+  for (t in texts) {
+   val key = cache.key(t, s.neuralVoice, s.voiceTone, s.ttsRate)
+   if (cache.has(key) || _speaking.value || _listening.value) continue
+   attempt { local.speech(t, s.ttsRate, s.neuralVoice) }?.let { sp -> attempt { cache.keep(key, sp).chunks.collect { } } }
+  }
  }
 
  /**

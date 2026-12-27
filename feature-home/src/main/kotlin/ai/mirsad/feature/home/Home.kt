@@ -74,6 +74,8 @@ data class HomeUiState(
  val said: String? = null,
  /** ما ينقص الأمر، وخياراته. */
  val question: Pair<String, List<String>>? = null,
+ /** مرصاد متوقف بطلب صاحبه. */
+ val asleep: Boolean = false,
 )
 
 data class HomeActions(
@@ -93,6 +95,7 @@ data class HomeActions(
  val onTyping: () -> Unit = {},
  val onPick: (String) -> Unit = {},
  val onDropQuestion: () -> Unit = {},
+ val onSleep: (Boolean) -> Unit = {},
 )
 
 /**
@@ -121,6 +124,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
    // الأهم أولاً: تحديث جاهز، ثم تنبيه متعطل، ثم عمل جارٍ، ثم «يسمعك»
    val broken = state.wakeText != null && !state.wakeLive
    val (line, color) = when {
+    state.asleep -> t("متوقف · لا يسمع ولا ينفذ", "Off · not listening") to MaterialTheme.colorScheme.onSurfaceVariant
     state.updateLine != null -> state.updateLine.orEmpty() to BrandConfig.Lilac
     broken -> state.wakeText.orEmpty() to MaterialTheme.colorScheme.error
     actions.missionLive != null -> actions.missionLive.orEmpty() to BrandConfig.Lilac
@@ -128,11 +132,13 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, update: @Composable Col
     else -> (state.rows.firstOrNull { it.tone == Tone.WARN }?.let { it.title + " · " + it.value } ?: t("جاهز", "Ready")) to (if (state.rows.any { it.tone == Tone.WARN }) MaterialTheme.colorScheme.error else BrandConfig.Aqua)
    }
    LivePill(line, live = state.updateLine != null || state.wakeLive || actions.missionLive != null, color = color, modifier = Modifier.weight(1f, fill = false).heightIn(min = 44.dp)) { sheet = true }
+   // زر الإيقاف الكامل: بلون التنبيه وهو متوقف كي لا يُنسى
+   IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onSleep(!state.asleep) }, modifier = Modifier.padding(start = 8.dp).size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Power, if (state.asleep) t("شغّل مرصاد", "Turn Mirsad on") else t("أوقف مرصاد", "Turn Mirsad off"), Modifier.size(22.dp), tint = if (state.asleep) MaterialTheme.colorScheme.error else LocalContentColor.current) }
    IconButton(onClick = actions.onTalk, modifier = Modifier.padding(start = 8.dp).size(48.dp).glass(CircleShape)) { Icon(MirsadIcons.Talk, t("المحادثة", "Conversation"), Modifier.size(22.dp)) }
   }
 
   Column(Modifier.fillMaxWidth().padding(vertical = if (compact) 10.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp)) {
-   PresenceOrb(orb, size = orbSize, label = state.status) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); actions.onMic() }
+   PresenceOrb(orb, size = orbSize, label = state.status) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (state.asleep) actions.onSleep(false); actions.onMic() }
    Swap(when { state.listening -> t("أنا أسمعك", "I'm listening"); state.busy -> state.status; state.said != null -> state.said.orEmpty(); else -> t("اضغط وتكلم", "Tap and talk") }) { line ->
     Text(line, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
    }

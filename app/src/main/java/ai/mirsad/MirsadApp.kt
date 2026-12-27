@@ -1,5 +1,7 @@
 package ai.mirsad
 
+import kotlinx.coroutines.withContext
+
 import ai.mirsad.database.MirsadDatabase
 import ai.mirsad.memory.HistoryRepository
 import ai.mirsad.memory.MemoryRepository
@@ -51,6 +53,14 @@ class AppGraph(val app: Application) {
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  /** زر الإيقاف وكلمة «توقف» يوقفان كل شيء: الكلام والرد والمهمة والقالب. */
+ /** يوقف مرصاد كله أو يشغّله: الاستماع للنداء والأوامر التلقائية وأوامر التطبيقات الأخرى. */
+ suspend fun sleep(on: Boolean) {
+  settings.update { it.copy(asleep = on) }
+  if (on) withContext(Dispatchers.Main) { stopAll("asleep"); voice.cancel(); app.stopService(android.content.Intent(app, WakeService::class.java)) }
+  else withContext(Dispatchers.Main) { WakeService.syncFromForeground(app) }
+  runCatching { android.service.quicksettings.TileService.requestListeningState(app, android.content.ComponentName(app, SleepTile::class.java)) }
+ }
+
  fun stopAll(reason: String) { hold.cancel(); desk.stop(); voice.stopSpeaking(); agent.stop(reason); if (templates.active) templates.stop() }
 
  fun applyRetention() = scope.launch {
@@ -87,6 +97,8 @@ class MirsadApp : Application() {
   // ملفات espeak لم يعد «كريم» يقرؤها، وهي باقية عند من نزّله قبل 1.19
   graph.scope.launch(Dispatchers.IO) { runCatching { java.io.File(ai.mirsad.models.ModelFiles.dir(this@MirsadApp, LocalVoice.ID), "espeak-ng-data").deleteRecursively() } }
   graph.updater.observe(graph.scope)
+  // صوت الردود القصيرة المتكررة يُحضَّر بعد الإقلاع بقليل كي تخرج فوراً
+  graph.scope.launch(Dispatchers.Default) { kotlinx.coroutines.delay(20_000); val s = graph.settings.settings.first(); runCatching { graph.voice.warm(ai.mirsad.agent.QuickTalk.common(s.arabic, s.assistantName), s) } }
   graph.scope.launch { runCatching { if (!graph.settings.settings.first().migrated) { LegacyMigration.run(this@MirsadApp, graph); graph.settings.update { it.copy(migrated = true) } } } }
   graph.scope.launch { runCatching { LegacyMigration.skills(this@MirsadApp, graph) } }
  }

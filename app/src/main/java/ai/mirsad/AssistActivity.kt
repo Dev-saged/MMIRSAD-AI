@@ -82,6 +82,8 @@ private fun Sheet(graph: AppGraph, s: AppSettings, turn: Int, close: () -> Unit)
  // جولة: يسمع، ينفذ، ويسمع من جديد إن سأل هو أو كان الكلام حديثاً
  LaunchedEffect(turn, retry) {
   if (hub.pick(s) == null) { line = if (ar) "نزّل نموذج السماع من «العقل» لتكلمني." else "Download a listening model under Brain to talk to me."; return@LaunchedEffect }
+  // متوقف بطلبه: لا يسمع حتى يضغط الدائرة
+  if (s.asleep) { if (retry == 0) { line = if (ar) "مرصاد متوقف. اضغط الدائرة لأشتغل وأسمعك." else "Mirsad is off. Tap the circle to turn me on."; return@LaunchedEffect }; graph.sleep(false) }
   graph.desk.prepare(s); hub.stopSpeaking()
   while (true) {
    val said = picked ?: run { hub.speaking.first { !it }; line = null; hub.hear(s) }
