@@ -259,7 +259,7 @@ class Desk(private val graph: AppGraph) {
   return when (val out = files.run(f, o, overwrite)) {
    is SheetOutcome.Done -> {
     val col = ai.mirsad.agent.Sheets.letters(out.out)
-    val words = if (ar) "${o.op.ar} العمودين في ${out.rows} ${if (out.rows in 3..10) "صفوف" else "صفاً"}، والنتيجة في العمود $col من «${f.name}». مثلاً: ${out.example}." + (if (out.skipped > 0) " تركت ${out.skipped} لأن فيها خانة فارغة أو ليست رقماً." else "")
+    val words = if (ar) "${o.op.ar} العمودين في ${out.rows} ${if (out.rows in 3..10) "صفوف" else "صفاً"}، والنتيجة في العمود $col من «${f.name}». مثلاً: ${out.example}." + (if (out.skipped > 0) " وتركت " + (when (out.skipped) { 1 -> "صفاً واحداً"; 2 -> "صفين"; in 3..10 -> "${out.skipped} صفوف"; else -> "${out.skipped} صفاً" }) + " فيه خانة فارغة أو ليست رقماً." else "")
     else "${o.op.en} the columns in ${out.rows} rows; results are in column $col of “${f.name}”. For example: ${out.example}." + (if (out.skipped > 0) " Skipped ${out.skipped} with an empty or non-number cell." else "")
     files.show(f)
     say(words)
