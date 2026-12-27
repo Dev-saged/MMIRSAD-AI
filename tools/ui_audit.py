@@ -140,9 +140,26 @@ def fixed_heights(text):
     return n
 
 
+SET_CONTENT = re.compile(r"(?<![\w.])setContent\s*\{")
+FLUTTER_APP = re.compile(r"\b(MaterialApp|CupertinoApp)(\.router)?\s*\(")
+
+
+def system_bars(rel, text):
+    """حدود النظام: كل جذر واجهة يمر عبر SystemBarsFrame، وكل صفحة ويب تعرف viewport-fit=cover."""
+    if rel.endswith(".kt"):
+        roots = [m for m in SET_CONTENT.finditer(text) if not waived(text, m.start())]
+        return len(roots) if roots and "SystemBarsFrame" not in text else 0
+    if rel.endswith(".dart"):
+        roots = [m for m in FLUTTER_APP.finditer(text) if not waived(text, m.start())]
+        return len(roots) if roots and "SystemBarsFrame" not in text else 0
+    if rel.endswith((".html", ".htm")) and "<head" in text.lower():
+        return 0 if "viewport-fit=cover" in text and "safe-area-inset" in text else 1
+    return 0
+
+
 def audit(root):
     rep = {"files": 0, "screens": 0, "flat": [], "via_components": [], "colors": {}, "fixed_height": {},
-           "spinners": {}, "no_desc": {}, "emoji": {}, "ignores_reduced": [], "has_kit": False}
+           "spinners": {}, "no_desc": {}, "emoji": {}, "ignores_reduced": [], "has_kit": False, "system_bars": {}}
     texts = {}
     for path in code_files(root):
         try:
@@ -177,11 +194,27 @@ def audit(root):
             n = sum(1 for m in COLOR.finditer(text) if not waived(text, m.start()))
             if n:
                 rep["colors"][rel] = n
+        n = system_bars(rel, text)
+        if n:
+            rep["system_bars"][rel] = n
         for key, fn in (("fixed_height", fixed_heights), ("spinners", indeterminate), ("no_desc", missing_desc),
                         ("emoji", lambda t: len(EMOJI.findall(t)))):
             n = fn(text)
             if n:
                 rep[key][rel] = n
+    # صفحات الويب تُفحص لحدود النظام وحدها
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for name in files:
+            if name.endswith((".html", ".htm")):
+                path = os.path.join(base, name)
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        n = system_bars(os.path.relpath(path, root), fh.read())
+                except (OSError, UnicodeDecodeError):
+                    continue
+                if n:
+                    rep["system_bars"][os.path.relpath(path, root)] = n
     own_icons = any(OWN_ICONS.search(t) for t in texts.values())
     signs = {"gradients": GRADIENT, "glass": GLASS, "stock_icons": STOCK_ICON, "default_look": DEFAULT_LOOK}
     rep["template_signs"] = {}
@@ -220,6 +253,9 @@ def render(rep):
                        ("emoji", "إيموجي في الكود")):
         d = rep[key]
         out.append(f"{title}: {sum(d.values())}" + ("" if not d else " -> " + ", ".join(f"{k}({v})" for k, v in top(d))))
+    d = rep["system_bars"]
+    out.append(f"حدود النظام (جذر واجهة بلا SystemBarsFrame أو صفحة بلا safe-area): {sum(d.values())}" +
+               ("" if not d else " -> " + ", ".join(f"{k}({v})" for k, v in top(d))))
     out.append(f"حلقات يدوية أو اهتزاز لا يفحص إزالة الحركات: {len(rep['ignores_reduced'])}" +
                ("" if not rep["ignores_reduced"] else " -> " + ", ".join(rep["ignores_reduced"][:6])))
     out.append("علامات القالب الجاهز (تُراجع بالعين حسب signature-ui):")
@@ -248,7 +284,7 @@ def main(argv):
         print(json.dumps(rep, ensure_ascii=False, indent=2))
     else:
         print(render(rep))
-    return 1 if "--strict" in argv and rep["flat"] else 0
+    return 1 if "--strict" in argv and (rep["flat"] or rep["system_bars"]) else 0
 
 
 if __name__ == "__main__":

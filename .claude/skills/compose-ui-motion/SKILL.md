@@ -50,6 +50,7 @@ Fix what fails, two rounds at most, then say what is still weak.
 4. Navigation: card to detail uses a shared element; back supports the predictive gesture.
 5. Numbers in KPIs animate with `AnimatedContent`; one signature interaction per app, written in repo-map.
 6. Look: contrast >= 4.5:1, touch targets >= 48dp, font scale 200% without overlap, RTL mirrored, dark mode, "remove animations" honoured (no motion, no haptics).
+6b. System bars: the screen sits inside `SystemBarsFrame` (solid band per bar, nothing under the clock or the navigation buttons, last list item fully above the bottom band, sheets, dialogs and keyboard inside the bounds, landscape too). `ui_audit.py` «حدود النظام» = 0.
 7. Proof: a real screenshot or preview of each changed screen, and `./gradlew testDebugUnitTest assembleDebug` green. Say exactly what was not verified.
 8. Performance: run the official `jetpack-compose-performance` skill on the screen if it is installed.
 

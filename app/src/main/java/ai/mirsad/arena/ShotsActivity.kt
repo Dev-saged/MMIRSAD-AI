@@ -56,7 +56,8 @@ import androidx.compose.ui.unit.Density
 class ShotsActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+  enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+  if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
   val screen = intent.getStringExtra("screen") ?: "home"
   val scale = intent.getIntExtra("scale", 100) / 100f
   val s = AppSettings(onboarded = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
@@ -65,7 +66,7 @@ class ShotsActivity : ComponentActivity() {
    val d = LocalDensity.current
    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
     MirsadTheme(arabic = true) {
-     AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
+     ai.mirsad.ui.SystemBarsFrame { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
        "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.20.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
         brainLine = "Gemini يعمل", updateLine = "أنت على آخر إصدار")
@@ -114,7 +115,7 @@ class ShotsActivity : ComponentActivity() {
        // دليل أن التشكيل يعمل داخل نسخة الإصدار بعد التصغير
        if (screen == "voice") Log.i("MIRSAD_SHOT", "tashkeel " + runCatching { ai.mirsad.voice.Tashkeel(assets.open("tashkeel.bin")).diacritize("أنهيت كل المهام.").count { it in ai.mirsad.voice.Tashkeel.MARKS } }.getOrDefault(0))
       }
-     } }
+     } } }
     }
    }
   }

@@ -53,6 +53,7 @@ class AssistActivity : ComponentActivity() {
   enableEdgeToEdge()
   if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
   val graph = (application as MirsadApp).graph
+  // ui-audit-ok: ورقة المساعد فوق تطبيق آخر؛ أعلاها شفاف ويحسب شريط التنقل بنفسه
   setContent {
    val s = graph.settings.settings.collectAsState(null).value ?: return@setContent
    MirsadTheme(arabic = s.arabic, dark = when (s.theme) { ThemeMode.SYSTEM -> null; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }, reduceMotion = s.reduceMotion) { Sheet(graph, s, again.intValue) { finish() } }

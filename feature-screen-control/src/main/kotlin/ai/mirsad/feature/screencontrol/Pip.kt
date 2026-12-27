@@ -106,7 +106,7 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
   WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
   WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
   PixelFormat.TRANSLUCENT,
- ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 260 }
+ ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = maxOf(260, Bars.top(context) + 24) }
  private val full = WindowManager.LayoutParams(
   WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
   WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -122,17 +122,21 @@ class PipOverlay(private val context: Context, private val arabic: () -> Boolean
   owner = o
   val hl = ComposeView(context).apply {
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
+   // ui-audit-ok: إطار يحيط بالعنصر المستهدف في تطبيق آخر، يغطي الشاشة كلها عمداً
    setContent { val s by state.collectAsState(); TargetHighlight(s.target); LightDot(dot) }
   }
   val v = ComposeView(context).apply {
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
+   // ui-audit-ok: لوحة عائمة فوق تطبيق آخر، تُحصر بين الشريطين عند السحب
    setContent {
     val s by state.collectAsState()
     // المهمات الطويلة تُبقي الشاشة مضاءة عبر نافذة اللوحة نفسها دون إذن إضافي
     LaunchedEffect(s.keepAwake) { this@apply.keepScreenOn = s.keepAwake }
     MirsadTheme(arabic = arabic(), dark = true) {
      PipCard(s, actions) { dx, dy ->
-      params.x = (params.x + dx).coerceAtLeast(0); params.y = (params.y + dy).coerceAtLeast(0)
+      // تُسحب اللوحة داخل حدود النظام فقط
+      val maxY = context.resources.displayMetrics.heightPixels - Bars.bottom(context) - this@apply.height
+      params.x = (params.x + dx).coerceAtLeast(0); params.y = (params.y + dy).coerceIn(Bars.top(context), maxOf(Bars.top(context), maxY))
       runCatching { wm?.updateViewLayout(this@apply, params) }
      }
     }

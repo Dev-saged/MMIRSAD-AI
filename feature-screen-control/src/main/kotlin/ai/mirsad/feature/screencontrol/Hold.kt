@@ -68,10 +68,11 @@ class HoldOverlay(private val context: Context, private val arabic: Boolean) {
   val o = OverlayOwner().also { it.start() }; owner = o
   val v = ComposeView(context).apply {
    setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
+   // ui-audit-ok: نافذة طبقة فوق تطبيق آخر، موضعها تحت شريط الحالة عبر Bars
    setContent { MirsadTheme(arabic = arabic, dark = true) { card.value?.let { HoldView(it, Modifier.padding(horizontal = 14.dp), onCancel) } } }
   }
   requireNotNull(wm).addView(v, WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
-   .apply { gravity = Gravity.TOP; y = (48 * context.resources.displayMetrics.density).toInt() })
+   .apply { gravity = Gravity.TOP; y = Bars.top(context) + (8 * context.resources.displayMetrics.density).toInt() })
   view = v; true
  }.getOrDefault(false)
 

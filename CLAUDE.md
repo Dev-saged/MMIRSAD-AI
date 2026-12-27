@@ -28,6 +28,7 @@ Output: no greetings or filler. One-line summary before code.
 ## UI quality gate
 - UI quality gate: any new screen, and any request to improve/review/polish an existing project, runs `python3 tools/ui_audit.py` first, installs the motion kit if missing, and passes the gate in `compose-ui-motion` before the work counts as done.
 - Any UI or screen: load skill `design-system` first, then `compose-ui-motion`.
+- System bars (always, unasked, in every build, review or UI change): nothing is drawn under the status bar or the navigation bar. Every activity root goes through `SystemBarsFrame` (core-ui): solid top band `BrandConfig.BarsDark` with light icons, bottom band in the surface colour with icons that follow the theme, insets consumed once (no `statusBarsPadding`/`navigationBarsPadding` stacking, `Scaffold(contentWindowInsets = WindowInsets(0))`, sheets/dialogs/keyboard inside the bounds, landscape side insets). Overlay windows over other apps use `Bars` (feature-screen-control) and an `ui-audit-ok` note. `tools/ui_audit.py` must report 0 under «حدود النظام», and the E2E `bars-*` shots (list end in dark, light, landscape, and the real app) are checked by eye. Method: sajed-brain `features/system-bars.md`.
 
 ## Token rules (strict)
 - Session start: read ONLY `.claude/session-handoff.md` and `docs/repo-map.md`. Never scan the repo.

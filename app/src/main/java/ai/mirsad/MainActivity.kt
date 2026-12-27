@@ -22,7 +22,9 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   installSplashScreen().setKeepOnScreenCondition { !ready }
   super.onCreate(savedInstanceState)
-  enableEdgeToEdge()
+  // الأشرطة شفافة والحزامان يُرسمان في SystemBarsFrame بلون التطبيق
+  enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+  if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
   // تصوير الشاشة مسموح افتراضياً؛ يُمنع فقط إن فعّل المستخدم «حماية الشاشة»
   lifecycleScope.launch {
    graph.settings.settings.collect { st ->
