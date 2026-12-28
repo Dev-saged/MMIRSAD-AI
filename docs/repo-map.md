@@ -78,6 +78,8 @@
 
 - System bars (1.23.2): `core-ui/SystemBars.kt` `SystemBarsFrame` wraps every activity root (Root, Shots): solid `BrandConfig.BarsDark` top band, surface bottom band, insets consumed once, side insets in landscape. Overlays use `feature-screen-control/Bars.kt`. `ui_audit.py` reports «حدود النظام». E2E `shots/bars-*.png`.
 
+- Realtime pivot (feature/realtime, م1): `core-ai/Realtime.kt` — `Realtime` registry (OpenAI Realtime/WebRTC, Gemini Live/WebSocket), `RealtimeRouter.plan` orders every (provider,key) attempt with key-level + provider-level cooldown failover, `classify` maps errors to NEXT_KEY/NEXT_PROVIDER/RETRY/STOP. Builds on existing ProviderStore (encrypted multi-key) + Cooldown. Tests `core-ai/.../RealtimeTest.kt` (8, pass). Plan: docs/REALTIME.md.
+
 ## Solved bugs
 - Content under the status bar and navigation buttons (1.23.2): aurora drawn behind both bars and scattered paddings; fixed by `SystemBarsFrame`.
 - App closed 2 s after opening (1.23.1): `WakeService` was started with startForegroundService and stopped (NO_MIC / NO_MODEL) before startForeground, so Android killed the process. Now `syncFromForeground` starts it only when mic and model are ready, and `onStartCommand` calls startForeground first and leaves via `quit()`. E2E `owner` check opens the app with an owner's settings and fails on any crash.
