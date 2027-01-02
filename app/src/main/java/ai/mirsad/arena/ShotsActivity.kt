@@ -68,7 +68,8 @@ class ShotsActivity : ComponentActivity() {
   setContent {
    val d = LocalDensity.current
    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
-    MirsadTheme(arabic = true, dark = if (light) false else null) {
+    // الشاشة الفاتحة ترسم أحزمتها بلونها، فالحزام السفلي بلون سطحها
+    MirsadTheme(arabic = true, dark = if (light || screen == "livekey") false else null) {
      ai.mirsad.ui.SystemBarsFrame { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
        "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.20.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,

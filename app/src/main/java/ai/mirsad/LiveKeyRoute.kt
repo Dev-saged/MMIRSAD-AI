@@ -37,7 +37,7 @@ suspend fun liveKeyCounts(graph: AppGraph): Map<ProviderKind, Int> =
  * الشاشة فاتحة وقوية ليقرأ الخطوات بوضوح.
  */
 @Composable
-fun LiveKeyRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onDone: () -> Unit, onSkip: (() -> Unit)?, onBack: (() -> Unit)? = null) {
+fun LiveKeyRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onDone: () -> Unit, onSkip: (() -> Unit)?, onBack: (() -> Unit)? = null, framed: Boolean = false) {
  val ctx = graph.app
  val ar = s.arabic
  val scope = rememberCoroutineScope()
@@ -86,6 +86,16 @@ fun LiveKeyRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppS
  }
 
  MirsadTheme(arabic = ar, dark = false, reduceMotion = s.reduceMotion) {
+  // كشاشة أولى تملك أحزمة النظام بلونها الفاتح؛ داخل التطبيق تبقى أحزمة التطبيق
+  if (framed) ai.mirsad.ui.SystemBarsFrame { Content(state, detected, ctx, ::connect, update, mic, onSkip, onBack) }
+  else Content(state, detected, ctx, ::connect, update, mic, onSkip, onBack)
+ }
+}
+
+@Composable
+private fun Content(state: LiveKeyState, detected: Pair<FreeProvider, String>?, ctx: android.content.Context, connect: (FreeProvider, String) -> Unit,
+ update: ((AppSettings) -> AppSettings) -> Unit, mic: androidx.activity.compose.ManagedActivityResultLauncher<String, Boolean>, onSkip: (() -> Unit)?, onBack: (() -> Unit)?) {
+ run {
   Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
    LiveKeyScreen(state, detected?.first,
     onOpenPage = { fp -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fp.keyPage)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },

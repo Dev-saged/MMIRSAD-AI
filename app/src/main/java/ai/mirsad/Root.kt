@@ -65,8 +65,14 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
     kotlinx.coroutines.delay(60_000)
    }
   }
+  // أول فتح بلا مفتاح لحظي: شاشة الربط الفاتحة بأحزمتها هي، مرة واحدة
+  val gate by produceState<Boolean?>(null, s.onboarded, s.liveIntroSeen) { value = s.onboarded && !s.liveIntroSeen && liveKeyCounts(graph).values.sum() == 0 }
+  LaunchedEffect(gate, s.onboarded, s.liveIntroSeen) { if (gate == false && s.onboarded && !s.liveIntroSeen) update { it.copy(liveIntroSeen = true) } }
+  if (gate == true) { LiveKeyRoute(graph, s, update, onDone = { update { it.copy(liveIntroSeen = true) } }, onSkip = { update { it.copy(liveIntroSeen = true) } }, framed = true) }
+  // ثانية الفحص لا تُظهر الرئيسية ثم تخطفها
+  else if (gate == null && s.onboarded && !s.liveIntroSeen) Unit
   // حدود النظام: حزام لكل شريط، ولا محتوى تحته
-  ai.mirsad.ui.SystemBarsFrame { ai.mirsad.ui.AuroraBackground {
+  else ai.mirsad.ui.SystemBarsFrame { ai.mirsad.ui.AuroraBackground {
    if (!s.onboarded) {
     OnboardingScreen(s, onLanguage = { ar -> update { it.copy(arabic = ar) } }) { done ->
      update { done }
@@ -77,8 +83,7 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
       }
      }
     }
-   } else if (!s.liveIntroSeen) LiveGate(graph, s, update) { Shell(activity, graph, s, update) }
-   else Shell(activity, graph, s, update)
+   } else Shell(activity, graph, s, update)
   } }
  }
 }
@@ -276,13 +281,3 @@ private fun gpuLine(graph: AppGraph, s: AppSettings): String {
  }
 }
 
-/** أول فتح بعد التحديث أو الإقلاع: شاشة ربط الصوت الحي مرة واحدة؛ إن كان مربوطاً تُتجاوز وحدها. */
-@Composable
-private fun LiveGate(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, shell: @Composable () -> Unit) {
- val has by produceState<Boolean?>(null) { value = liveKeyCounts(graph).values.sum() > 0 }
- when (has) {
-  null -> Unit
-  true -> { LaunchedEffect(Unit) { update { it.copy(liveIntroSeen = true) } }; shell() }
-  false -> LiveKeyRoute(graph, s, update, onDone = { update { it.copy(liveIntroSeen = true) } }, onSkip = { update { it.copy(liveIntroSeen = true) } })
- }
-}
