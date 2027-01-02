@@ -55,6 +55,13 @@
 - Piper/Kokoro local neural voices not added. MediaProjection for vision on Android 10 not added.
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
+## State (2027-01-02, 1.24.0 — الصوت الحي)
+- Shipped the cloud-realtime pivot: Live.kt (WebSocket sessions to OpenAI Realtime / Gemini Live, key+provider rotation via RealtimeRouter, tools phone/stop_task/hang_up → Desk.handle), LiveAudio (call-path mic + AEC/NS, streaming playback, barge-in), LiveProtocol (tested), LiveKey screen (light, own system bands, clipboard detect, probe), first-run gate (liveIntroSeen), settings: live voice on top, on-device models at the bottom. Up to 10 keys per provider. New gradient adaptive icon.
+- Default Gemini model gemini-live-1 (GA, free tier, Dec 2026). OpenAI gpt-realtime.
+- Not tested: the live voice loop with a real key and mic (only on Sajed's phone); OpenAI path; devices without hardware AEC (mic is muted while speaking unless loud).
+- Not done from the request: Silero VAD for on-device mode (live path uses server VAD), a trained «يا بوب» wake model (needs a training pipeline and GPU hours).
+- E2E arena setups set liveIntroSeen=true, or the gate hides Home.
+
 ## State (2026-12-28, feature/realtime)
 ## State (2026-12-28, feature/realtime — نهضة سحابية لحظية)
 - قرار ساجد: مرصاد يتحوّل سحابي لحظي أولاً (نمط PhoneDive)، المحلي خيار أخير في الإعدادات. إقلاع يطلب مفتاحاً ويشرح الحصول عليه، أكثر من مفتاح تعمل معاً، ألوان فاتحة قوية، أيقونة فاخرة خاصة.
