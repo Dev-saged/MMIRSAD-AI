@@ -55,6 +55,12 @@
 - Piper/Kokoro local neural voices not added. MediaProjection for vision on Android 10 not added.
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
+## State (2027-01-02, 1.24.1 — Silero VAD)
+- On-device VAD upgraded to neural Silero v5 via sherpa-onnx. core-voice now has a `Vad` interface + `VadEvent`; `EnergyVad` implements it. `app/SileroVad.kt` wraps sherpa `Vad`, model bundled at `app/src/main/assets/silero_vad.onnx` (MIT, 2.2MB, windowSize 512). Energy-based `quiet` keeps the early-partial transcription; full fallback to EnergyVad if the native call ever throws.
+- `WhisperRecognizer.makeVad()` (Silero else EnergyVad) is used by recognize(), WakeService command capture, and VoiceRoute wake teaching.
+- Proven on device: e2e `vad` check loads the model and, with real TTS speech, detects start+end and ignores silence on API 29 + 34.
+- Live cloud voice (1.24.0) unchanged; this only improves the local fallback path.
+
 ## State (2027-01-02, 1.24.0 — الصوت الحي)
 - Shipped the cloud-realtime pivot: Live.kt (WebSocket sessions to OpenAI Realtime / Gemini Live, key+provider rotation via RealtimeRouter, tools phone/stop_task/hang_up → Desk.handle), LiveAudio (call-path mic + AEC/NS, streaming playback, barge-in), LiveProtocol (tested), LiveKey screen (light, own system bands, clipboard detect, probe), first-run gate (liveIntroSeen), settings: live voice on top, on-device models at the bottom. Up to 10 keys per provider. New gradient adaptive icon.
 - Default Gemini model gemini-live-1 (GA, free tier, Dec 2026). OpenAI gpt-realtime.
