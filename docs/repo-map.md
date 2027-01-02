@@ -80,6 +80,8 @@
 
 - Realtime pivot (feature/realtime, م1): `core-ai/Realtime.kt` — `Realtime` registry (OpenAI Realtime/WebRTC, Gemini Live/WebSocket), `RealtimeRouter.plan` orders every (provider,key) attempt with key-level + provider-level cooldown failover, `classify` maps errors to NEXT_KEY/NEXT_PROVIDER/RETRY/STOP. Builds on existing ProviderStore (encrypted multi-key) + Cooldown. Tests `core-ai/.../RealtimeTest.kt` (8, pass). Plan: docs/REALTIME.md.
 
+- Live voice (1.24): `core-ai/LiveProtocol.kt` (OpenAiLive/GeminiLive: setup, audio, text, toolResult, parse → LiveEvent), `core-voice/LiveAudio.kt` (VOICE_COMMUNICATION mic + AEC/NS, streaming AudioTrack, interrupt, headset routing), `app/Live.kt` (session over OkHttp WebSocket, RealtimeRouter key/provider rotation, tools phone/stop_task/hang_up → `Desk.handle(req, "text")`, probe()). Entry: Home mic, WakeService (wake → live with rest), AssistActivity. Onboarding/settings: `feature-providers/LiveKey.kt` + `app/LiveKeyRoute.kt`, `LiveGate` in Root (once, `liveIntroSeen`), AI tab key "LIVE". Settings `liveVoice/liveVoiceName/liveIntroSeen`. Up to 10 keys per provider. Icon: gradient adaptive background + orb foreground.
+
 ## Solved bugs
 - Content under the status bar and navigation buttons (1.23.2): aurora drawn behind both bars and scattered paddings; fixed by `SystemBarsFrame`.
 - App closed 2 s after opening (1.23.1): `WakeService` was started with startForegroundService and stopped (NO_MIC / NO_MODEL) before startForeground, so Android killed the process. Now `syncFromForeground` starts it only when mic and model are ready, and `onStartCommand` calls startForeground first and leaves via `quit()`. E2E `owner` check opens the app with an owner's settings and fails on any crash.

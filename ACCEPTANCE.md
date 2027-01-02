@@ -113,3 +113,6 @@
 | Instant small-talk replies and status while busy | PARTIAL | `QuickTalkTest`; E2E «كيف حالك» answered in 9 ms. Busy question tested only by code path, not on a device |
 | Accurate Arabic hearing (Omnilingual) | PARTIAL | Benchmark on 29 real Egyptian clips: 5.8% CER vs Whisper base 30.6%; E2E: loads on Android and hears three voices. His own voice and microphone pending |
 | Short wake name (بوب heard as بيب/ببب) | PASS | `ShortNameTest` incl. «افتح الباب يا ولد» rejected |
+| Cloud live voice (Gemini Live / OpenAI Realtime) | PARTIAL | `LiveProtocolTest` (setup/events/tools both providers) + `RealtimeTest` (key/provider rotation); compiles and key screen renders on E2E. The live voice loop needs a real key and microphone: pending on Sajed's phone |
+| Live voice runs phone actions through the desk | PARTIAL | Tool bridge `phone` → `Desk.handle`; not exercised end to end without a key |
+| Live key onboarding (guide, clipboard detect, probe, several keys) | PARTIAL | E2E screenshot `livekey-100`; probe needs a real key |
