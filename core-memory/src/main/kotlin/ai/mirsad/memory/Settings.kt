@@ -63,6 +63,12 @@ data class AppSettings(
  val chatApp: String = "",
  /** مرصاد متوقف: لا يسمع ندائه ولا ينفذ شيئاً وحده حتى يشغّله صاحبه. */
  val asleep: Boolean = false,
+ /** المحادثة اللحظية السحابية هي الأساس متى وُجد مفتاح لها؛ المحلي احتياط. */
+ val liveVoice: Boolean = true,
+ /** صوت المحادثة اللحظية؛ فارغ = صوت المزود الافتراضي. */
+ val liveVoiceName: String = "",
+ /** رأى شاشة ربط المفتاح مرة، فلا تُفرض عليه ثانية. */
+ val liveIntroSeen: Boolean = false,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
@@ -107,6 +113,9 @@ class SettingsStore(context: Context) {
   val outside = booleanPreferencesKey("outside_commands")
   val chatApp = stringPreferencesKey("chat_app")
   val asleep = booleanPreferencesKey("asleep")
+  val liveVoice = booleanPreferencesKey("live_voice")
+  val liveVoiceName = stringPreferencesKey("live_voice_name")
+  val liveIntroSeen = booleanPreferencesKey("live_intro_seen")
   val cloudReview = booleanPreferencesKey("cloud_review")
   val wakeLearned = androidx.datastore.preferences.core.stringSetPreferencesKey("wake_learned")
  }
@@ -143,7 +152,7 @@ class SettingsStore(context: Context) {
    wakeSensitivity = p[K.wakeSens] ?: d.wakeSensitivity,
    onlineVoice = p[K.onlineVoice] ?: d.onlineVoice,
    trustAll = p[K.trustAll] ?: d.trustAll,
-   cloudReview = p[K.cloudReview] ?: d.cloudReview, gpu = p[K.gpu] ?: d.gpu, earlyStart = p[K.early] ?: d.earlyStart, outside = p[K.outside] ?: d.outside, chatApp = p[K.chatApp] ?: d.chatApp, asleep = p[K.asleep] ?: d.asleep,
+   cloudReview = p[K.cloudReview] ?: d.cloudReview, gpu = p[K.gpu] ?: d.gpu, earlyStart = p[K.early] ?: d.earlyStart, outside = p[K.outside] ?: d.outside, chatApp = p[K.chatApp] ?: d.chatApp, asleep = p[K.asleep] ?: d.asleep, liveVoice = p[K.liveVoice] ?: d.liveVoice, liveVoiceName = p[K.liveVoiceName] ?: d.liveVoiceName, liveIntroSeen = p[K.liveIntroSeen] ?: d.liveIntroSeen,
    voiceEngine = p[K.voiceEngine] ?: d.voiceEngine, neuralVoice = p[K.neuralVoice] ?: d.neuralVoice, voiceTone = p[K.voiceTone] ?: d.voiceTone, secureScreen = p[K.secureScreen] ?: d.secureScreen, learnInBackground = p[K.learn] ?: d.learnInBackground, wakeLearned = p[K.wakeLearned] ?: d.wakeLearned,
   )
  }
@@ -162,7 +171,7 @@ class SettingsStore(context: Context) {
    p[K.wakeOn] = n.wakeEnabled; p[K.voiceLog] = n.voiceLog
    p[K.localModel] = n.localModel; p[K.shareScreen] = n.shareScreenWithCloud; p[K.migrated] = n.migrated
    p[K.stt] = n.sttEngine; p[K.ttsVoice] = n.ttsVoice; p[K.wakeSens] = n.wakeSensitivity; p[K.onlineVoice] = n.onlineVoice; p[K.trustAll] = n.trustAll
-   p[K.voiceEngine] = n.voiceEngine; p[K.neuralVoice] = n.neuralVoice; p[K.voiceTone] = n.voiceTone; p[K.secureScreen] = n.secureScreen; p[K.learn] = n.learnInBackground; p[K.wakeLearned] = n.wakeLearned; p[K.cloudReview] = n.cloudReview; p[K.gpu] = n.gpu; p[K.early] = n.earlyStart; p[K.outside] = n.outside; p[K.chatApp] = n.chatApp; p[K.asleep] = n.asleep
+   p[K.voiceEngine] = n.voiceEngine; p[K.neuralVoice] = n.neuralVoice; p[K.voiceTone] = n.voiceTone; p[K.secureScreen] = n.secureScreen; p[K.learn] = n.learnInBackground; p[K.wakeLearned] = n.wakeLearned; p[K.cloudReview] = n.cloudReview; p[K.gpu] = n.gpu; p[K.early] = n.earlyStart; p[K.outside] = n.outside; p[K.chatApp] = n.chatApp; p[K.asleep] = n.asleep; p[K.liveVoice] = n.liveVoice; p[K.liveVoiceName] = n.liveVoiceName; p[K.liveIntroSeen] = n.liveIntroSeen
   }
  }
 }

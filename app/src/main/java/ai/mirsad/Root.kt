@@ -77,7 +77,8 @@ fun MirsadRoot(activity: MainActivity, graph: AppGraph, onReady: () -> Unit) {
       }
      }
     }
-   } else Shell(activity, graph, s, update)
+   } else if (!s.liveIntroSeen) LiveGate(graph, s, update) { Shell(activity, graph, s, update) }
+   else Shell(activity, graph, s, update)
   } }
  }
 }
@@ -101,6 +102,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
  val openSettings: (SettingsPage) -> Unit = { p -> tab = Tab.SETTINGS; settings.popToRoot(); settings.push(p.name) }
  val openModels: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("MODELS") }
  val openQuick: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("PROVIDERS"); ai.push("QUICK") }
+ val openLive: () -> Unit = { tab = Tab.AI; ai.popToRoot(); ai.push("LIVE") }
 
  Scaffold(
   containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -125,7 +127,7 @@ private fun Shell(activity: MainActivity, graph: AppGraph, s: AppSettings, updat
       Tab.HOME -> NavHost(home) { key -> if (key == "TALK") TalkRoute(graph, s) { home.pop() } else HomeRoute(activity, graph, s, onMission = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("mission") }, onTemplates = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("templates") }, onWake = { openSettings(SettingsPage.VOICE) }, onShift = { tab = Tab.TASKS; tasks.popToRoot(); tasks.push("shift") }, onBrain = { openSettings(SettingsPage.AI_PRIVACY) }, onTalk = { if (!home.canPop) home.push("TALK") }) }
       Tab.TASKS -> TasksTab(graph, s, tasks) { openSettings(SettingsPage.MEMORY) }
       Tab.AI -> AiRoute(graph, s, update, ai)
-      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onHome = { tab = Tab.HOME; home.popToRoot() }) }
+      Tab.SETTINGS -> NavHost(settings) { key -> SettingsDestination(activity, graph, s, update, SettingsPage.valueOf(key), settings, onAi = { select(Tab.AI) }, onModels = openModels, onQuick = openQuick, onLive = openLive, onHome = { tab = Tab.HOME; home.popToRoot() }) }
      }
     } }
    }
@@ -164,7 +166,7 @@ private fun TasksTab(graph: AppGraph, s: AppSettings, stack: NavStack, onSkills:
 }
 
 @Composable
-private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, page: SettingsPage, stack: NavStack, onAi: () -> Unit, onModels: () -> Unit, onQuick: () -> Unit, onHome: () -> Unit) {
+private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, page: SettingsPage, stack: NavStack, onAi: () -> Unit, onModels: () -> Unit, onQuick: () -> Unit, onLive: () -> Unit, onHome: () -> Unit) {
  val scope = rememberCoroutineScope()
  val back: () -> Unit = { stack.pop() }
  when (page) {
@@ -183,6 +185,14 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     else -> ""
    }
    val working by ai.mirsad.ai.Router.working.collectAsState()
+   val liveWorking by ai.mirsad.ai.RealtimeRouter.working.collectAsState()
+   val liveKeys by produceState<Map<ai.mirsad.ai.ProviderKind, Int>>(emptyMap(), providers) { value = liveKeyCounts(graph) }
+   val liveCount = liveKeys.values.sum()
+   val liveLine = when {
+    liveCount == 0 -> if (s.arabic) "غير مربوط — اربطه بمفتاح مجاني" else "Not connected — add a free key"
+    !s.liveVoice -> if (s.arabic) "مربوط لكنه مطفأ" else "Connected but off"
+    else -> (liveWorking?.substringBefore(" ·") ?: liveKeys.filterValues { it > 0 }.keys.joinToString(" + ") { it.label }) + (if (s.arabic) " · $liveCount " + (if (liveCount == 1) "مفتاح" else "مفاتيح") else " · $liveCount key" + (if (liveCount == 1) "" else "s"))
+   }
    val tone = runCatching { ai.mirsad.ai.VoiceTone.valueOf(s.voiceTone.uppercase()) }.getOrNull()
    val voice = ai.mirsad.ai.CloudVoice.voices.firstOrNull { it.id == s.neuralVoice }
    val brain = providers.filter { it.enabled }.let { on -> when {
@@ -198,7 +208,7 @@ private fun SettingsDestination(activity: MainActivity, graph: AppGraph, s: AppS
     brainLine = brain,
     updateLine = updLine, updateBusy = upd is UpdateState.Checking || upd is UpdateState.Downloading,
     onCheckUpdate = { when (upd) { is UpdateState.Ready -> onHome(); is UpdateState.Available -> graph.scope.launch { graph.updater.download() }; else -> graph.scope.launch { graph.updater.check(force = true) } } },
-    onModels = onModels)
+    onModels = onModels, liveLine = liveLine, liveOn = liveCount > 0 && s.liveVoice, onLive = onLive)
   }
   SettingsPage.ASSISTANT, SettingsPage.AI_PRIVACY, SettingsPage.PRIVACY, SettingsPage.SYSTEM -> {
     val atlasStats by graph.atlas.stats.collectAsState()
@@ -263,5 +273,16 @@ private fun gpuLine(graph: AppGraph, s: AppSettings): String {
   ai.mirsad.models.GpuVerdict.SLOWER -> t("المعالج أسرع في هاتفك، فبقي عليه", "The CPU is faster on your phone, so it stays there")
   ai.mirsad.models.GpuVerdict.FAILED, ai.mirsad.models.GpuVerdict.CRASHED -> t("هاتفك لا يدعمه، فيعمل على المعالج", "Your phone doesn't support it, so it runs on the CPU")
   ai.mirsad.models.GpuVerdict.UNTRIED -> t("يجرّبه وحده حين تترك التطبيق مفتوحاً قليلاً", "It tests this by itself when the app stays open a moment")
+ }
+}
+
+/** أول فتح بعد التحديث أو الإقلاع: شاشة ربط الصوت الحي مرة واحدة؛ إن كان مربوطاً تُتجاوز وحدها. */
+@Composable
+private fun LiveGate(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, shell: @Composable () -> Unit) {
+ val has by produceState<Boolean?>(null) { value = liveKeyCounts(graph).values.sum() > 0 }
+ when (has) {
+  null -> Unit
+  true -> { LaunchedEffect(Unit) { update { it.copy(liveIntroSeen = true) } }; shell() }
+  false -> LiveKeyRoute(graph, s, update, onDone = { update { it.copy(liveIntroSeen = true) } }, onSkip = { update { it.copy(liveIntroSeen = true) } })
  }
 }

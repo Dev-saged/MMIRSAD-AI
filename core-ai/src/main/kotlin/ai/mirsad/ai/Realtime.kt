@@ -29,7 +29,7 @@ object Realtime {
  val kinds = listOf(
   RtKind(ProviderKind.OPENAI, RtTransport.WEBRTC, "gpt-realtime",
    listOf("alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "cedar", "marin"), "cedar"),
-  RtKind(ProviderKind.GEMINI, RtTransport.WEBSOCKET, "gemini-live-2.5-flash-preview",
+  RtKind(ProviderKind.GEMINI, RtTransport.WEBSOCKET, "gemini-live-1",
    listOf("Puck", "Charon", "Kore", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"), "Charon"),
  )
 
@@ -41,7 +41,7 @@ object Realtime {
   val m = FreeProviders.normalize(id).lowercase()
   return when (kind) {
    ProviderKind.OPENAI -> m.contains("realtime")
-   ProviderKind.GEMINI -> m.contains("live") || m.contains("native-audio")
+   ProviderKind.GEMINI -> (m.contains("live") && !m.contains("duplex")) || m.contains("native-audio")
    else -> false
   }
  }
@@ -129,4 +129,21 @@ object RealtimeRouter {
  }
 
  fun succeeded(a: RtAttempt, name: String) { working.value = name }
+}
+
+/**
+ * مفاتيح الصوت اللحظي: Gemini مجاني من AI Studio، وOpenAI مدفوع. يُتعرّف على المفتاح من الحافظة.
+ * Gemini أولاً لأنه مجاني ويدعم العربية بقوة.
+ */
+object LiveKeys {
+ val openAi = FreeProvider(ProviderKind.OPENAI, "https://platform.openai.com/api-keys", Regex("^sk-[0-9A-Za-z_\\-]{20,}$"),
+  "صوت لحظي قوي جداً، مدفوع حسب الدقائق.", "Very strong live voice, paid per minute.",
+  "gpt-4.1-mini", listOf("gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"))
+ val all: List<FreeProvider> = listOfNotNull(FreeProviders.of(ProviderKind.GEMINI), openAi)
+ fun of(kind: ProviderKind) = all.firstOrNull { it.kind == kind }
+
+ fun detect(clip: String?): Pair<FreeProvider, String>? {
+  val k = clip?.trim()?.takeIf { it.length in 20..300 && !it.contains(' ') } ?: return null
+  return all.firstOrNull { it.keyPrefix?.matches(k) == true }?.let { it to k }
+ }
 }

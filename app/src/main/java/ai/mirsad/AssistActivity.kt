@@ -76,12 +76,27 @@ private fun Sheet(graph: AppGraph, s: AppSettings, turn: Int, close: () -> Unit)
  val question by graph.desk.question.collectAsState()
  val hold by graph.hold.card.collectAsState()
  val talk by graph.talk.state.collectAsState()
+ val live by graph.live.state.collectAsState()
+ var liveMode by remember { mutableStateOf(false) }
  val rise = remember { Animatable(if (s.reduceMotion) 0f else 1f) }
- val leave = { hub.cancel(); hub.stopSpeaking(); graph.desk.stop(); close() }
+ val leave = { if (liveMode) graph.live.stop(); hub.cancel(); hub.stopSpeaking(); graph.desk.stop(); close() }
  LaunchedEffect(Unit) { rise.animateTo(0f, tween(260)) }
  BackHandler { leave() }
  // جولة: يسمع، ينفذ، ويسمع من جديد إن سأل هو أو كان الكلام حديثاً
  LaunchedEffect(turn, retry) {
+  // انطلاقة فورية: مع مفتاح لحظي يبدأ الحديث الحي لحظة فتح الورقة
+  if (!s.asleep && graph.live.ready(s)) {
+   liveMode = true
+   graph.live.start(s)
+   while (true) {
+    delay(150)
+    val st = graph.live.state.value
+    if (st.phase == Live.Phase.ERROR) break
+    // مهمة على الشاشة: الورقة تفسح المكان والحديث مستمر؛ وانتهاء الحديث يغلقها
+    if (!graph.live.active.value || graph.agent.state.value.busy || graph.templates.active) { close(); break }
+   }
+   return@LaunchedEffect
+  }
   if (hub.pick(s) == null) { line = if (ar) "نزّل نموذج السماع من «العقل» لتكلمني." else "Download a listening model under Brain to talk to me."; return@LaunchedEffect }
   // متوقف بطلبه: لا يسمع حتى يضغط الدائرة
   if (s.asleep) { if (retry == 0) { line = if (ar) "مرصاد متوقف. اضغط الدائرة لأشتغل وأسمعك." else "Mirsad is off. Tap the circle to turn me on."; return@LaunchedEffect }; graph.sleep(false) }
@@ -108,8 +123,18 @@ private fun Sheet(graph: AppGraph, s: AppSettings, turn: Int, close: () -> Unit)
    }
   }
  }
- val orb = when { listening -> OrbState.LISTENING; thinking -> OrbState.THINKING; speaking -> OrbState.SPEAKING; else -> OrbState.IDLE }
- AssistSheet(orb, when { talk.writing != null -> talk.writing.orEmpty(); line != null -> line.orEmpty(); listening -> t("أسمعك", "Listening"); thinking -> t("لحظة", "One moment"); else -> "" }, heard, { rise.value }, leave, { if (speaking) hub.stopSpeaking() else if (!listening) retry++ }) {
+ val orb = if (liveMode) when (live.phase) {
+  Live.Phase.LISTENING -> OrbState.LISTENING; Live.Phase.SPEAKING -> OrbState.SPEAKING; Live.Phase.CONNECTING, Live.Phase.WORKING -> OrbState.THINKING; else -> OrbState.IDLE
+ } else when { listening -> OrbState.LISTENING; thinking -> OrbState.THINKING; speaking -> OrbState.SPEAKING; else -> OrbState.IDLE }
+ val liveLine = if (!liveMode) null else when (live.phase) {
+  Live.Phase.ERROR -> live.error
+  Live.Phase.CONNECTING -> if (ar) "لحظة…" else "One moment…"
+  Live.Phase.WORKING -> if (ar) "أنفّذ على الهاتف…" else "On it…"
+  else -> live.reply.ifBlank { if (live.phase == Live.Phase.LISTENING) (if (ar) "أسمعك" else "Listening") else null }
+ }
+ val shownLine = if (liveMode) liveLine else line
+ val shownHeard = if (liveMode) live.heard else heard
+ AssistSheet(orb, when { talk.writing != null -> talk.writing.orEmpty(); shownLine != null -> shownLine.orEmpty(); listening -> t("أسمعك", "Listening"); thinking -> t("لحظة", "One moment"); else -> "" }, shownHeard, { rise.value }, leave, { if (speaking) hub.stopSpeaking() else if (!listening) retry++ }) {
   hold?.let { HoldView(it) { graph.hold.cancel() } }
   question?.let { q -> QuestionCard(q.ask, q.options, onDismiss = { graph.desk.dismiss(); leave() }) { hub.cancel(); picked = it; retry++ } }
  }

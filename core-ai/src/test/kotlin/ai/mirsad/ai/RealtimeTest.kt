@@ -36,7 +36,7 @@ class RealtimeTest {
 
  @Test fun defaultModelAndTransportFilled() {
   val a = RealtimeRouter.plan(listOf(p("g", ProviderKind.GEMINI, 1))).first()
-  assertEquals("gemini-live-2.5-flash-preview", a.model)
+  assertEquals("gemini-live-1", a.model)
   assertEquals(RtTransport.WEBSOCKET, a.transport)
   val o = RealtimeRouter.plan(listOf(p("o", ProviderKind.OPENAI, 1))).first()
   assertEquals(RtTransport.WEBRTC, o.transport)

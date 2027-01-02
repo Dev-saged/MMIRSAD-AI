@@ -110,6 +110,10 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   }
  }
 
+ val liveMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+  if (granted) graph.live.start(s) else error = if (ar) "إذن الميكروفون مرفوض. يمكنك الكتابة بدلاً من الكلام." else "Microphone denied. You can type instead."
+ }
+
  LaunchedEffect(listenAgain) { if (listenAgain > 0) mic.launch(Manifest.permission.RECORD_AUDIO) }
 
  val plan = st.plan
@@ -129,6 +133,16 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   }
  }.orEmpty()
  val needsA11y = connected == null && plan != null && plan.steps.any { it.action !is AgentAction.OpenApp && it.action !is AgentAction.WebSearch && it.action !is AgentAction.McpCall }
+ // المحادثة اللحظية: حالتها تحل محل حالة الأوامر ما دامت تعمل
+ val live by graph.live.state.collectAsState()
+ val liveOn = live.active
+ val liveStatus = when (live.phase) {
+  Live.Phase.CONNECTING -> t("يتصل بالعقل السحابي…", "Connecting…")
+  Live.Phase.LISTENING -> t("أسمعك", "Listening") + (live.provider?.let { " · $it" } ?: "")
+  Live.Phase.SPEAKING -> t("يتكلم… قاطعه متى شئت", "Speaking… interrupt anytime")
+  Live.Phase.WORKING -> t("ينفّذ على الهاتف", "Working on the phone")
+  else -> null
+ }
  val statusText = when {
   listening -> t("أستمع إليك…", "Listening…")
   planning || arranging || (waiting && !busy) -> t("أفكر في خطة…", "Thinking of a plan…")
@@ -161,11 +175,19 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
  )
  HomeScreen(
   HomeUiState(
-   assistantName = s.assistantName, mood = if (planning) ai.mirsad.ui.MascotMood.THINKING else if (happyTap && !busy) ai.mirsad.ui.MascotMood.HAPPY else st.mood(listening), status = statusText,
-   busy = busy || planning || arranging || waiting, said = said, listening = listening, command = text, plan = lines, consentText = null,
+   assistantName = s.assistantName,
+   mood = when {
+    liveOn -> when (live.phase) { Live.Phase.WORKING -> ai.mirsad.ui.MascotMood.WORKING; Live.Phase.CONNECTING -> ai.mirsad.ui.MascotMood.THINKING; Live.Phase.SPEAKING -> ai.mirsad.ui.MascotMood.HAPPY; else -> ai.mirsad.ui.MascotMood.LISTENING }
+    planning -> ai.mirsad.ui.MascotMood.THINKING
+    happyTap && !busy -> ai.mirsad.ui.MascotMood.HAPPY
+    else -> st.mood(listening)
+   },
+   status = liveStatus ?: statusText,
+   busy = busy || planning || arranging || waiting, said = if (liveOn) live.reply.ifBlank { null } else said,
+   listening = listening || (liveOn && live.phase != Live.Phase.CONNECTING), command = if (liveOn) live.heard else text, plan = lines, consentText = null,
    canRun = previewing, canNext = false,
    progress = if (plan != null && st.stepIndex >= 0 && busy) "${st.stepIndex + 1}/${plan.steps.size}" else "",
-   rows = rows, error = error, suggestions = suggestions,
+   rows = rows, error = error ?: live.error?.takeIf { live.phase == Live.Phase.ERROR }, suggestions = suggestions,
    report = if (previewing) report else emptyList(), answer = st.answer,
    needsAccessibility = needsA11y, canResume = agent.canResume,
    updateLine = updateLine,
@@ -176,7 +198,15 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
   ),
   HomeActions(
    onCommand = { text = it.take(1_000); said = null; if (previewing) agent.runtime.reset() },
-   onMic = { said = null; graph.voice.stopSpeaking(); agent.stop("new voice command"); graph.desk.prepare(s); mic.launch(Manifest.permission.RECORD_AUDIO) },
+   onMic = {
+    said = null; error = null
+    // زر الميكروفون: مع مفتاح لحظي يفتح المحادثة الحية أو يغلقها، وإلا فالسماع المحلي
+    scope.launch {
+     if (graph.live.active.value) graph.live.stop()
+     else if (graph.live.ready(s)) liveMic.launch(Manifest.permission.RECORD_AUDIO)
+     else { graph.voice.stopSpeaking(); agent.stop("new voice command"); graph.desk.prepare(s); mic.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+   },
    onPreview = { submit(text, "text") },
    onPick = { graph.voice.cancel(); listening = false; submit(it, "text") }, onDropQuestion = { graph.voice.cancel(); listening = false; graph.voice.stopSpeaking(); graph.desk.dismiss() },
    onRun = {
@@ -184,7 +214,7 @@ fun HomeRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, onMission
      notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     else agent.run(direct)
    },
-   onStop = { graph.voice.cancel(); listening = false; graph.stopAll("user stop") },
+   onStop = { graph.voice.cancel(); listening = false; graph.live.stop(); graph.stopAll("user stop") },
    onTalk = onTalk, onTyping = { graph.desk.prepare(s) },
    onSleep = { on -> graph.scope.launch { graph.sleep(on) } },
    onNext = {},
