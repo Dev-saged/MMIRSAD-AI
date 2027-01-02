@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 306 ملفاً · 29496 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 307 ملفاً · 29627 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 540 · Templates.kt 412 · Settings.kt 396 · Shifts.kt 385 · Live.kt 351 · Runtime.kt 333
 
 ### ./
-- ACCEPTANCE.md (119)
+- ACCEPTANCE.md (120)
 - CHANGELOG.md (39)
 - CLAUDE.md (61)
 - README.md (152)
@@ -62,6 +62,7 @@
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
 - Shifts.kt (385): ShiftUi, ShiftController
+- SileroVad.kt (79): SileroVad
 - SleepTile.kt (34): SleepTile
 - SpeechCache.kt (53): SpeechCache
 - TalkHub.kt (143): TalkState, TalkHub
@@ -72,12 +73,12 @@
 - UpdateWorker.kt (115): UpdateDownloadWorker
 - Updates.kt (214): UpdateState, Updater, InstallReceiver, UpdateNotice
 - Vision.kt (97): VisionReader
-- Voice.kt (269): WhisperRecognizer, VoiceHub
+- Voice.kt (278): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (117): VoiceRoute
 - WakeService.kt (220): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - AssistantChecks.kt (150): AssistantChecks
-- DeviceCheckActivity.kt (209): DeviceCheckActivity
+- DeviceCheckActivity.kt (233): DeviceCheckActivity
 - ShotsActivity.kt (132): ShotsActivity
 - TestArenaActivity.kt (148): TestArenaActivity
 ### app/src/main/res/drawable/
@@ -301,7 +302,7 @@
 - build.gradle.kts (8)
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
 - ArabicPhonemes.kt (139): ArabicPhonemes
-- Audio.kt (93): EnergyVad, AudioCapture
+- Audio.kt (105): VadEvent, Vad, EnergyVad, AudioCapture
 - LiveAudio.kt (138): LiveAudio
 - PcmPolish.kt (39): PcmPolish
 - Speech.kt (141): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, WakeMatcher
@@ -337,7 +338,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (128)
+- repo-map.md (130)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -394,7 +395,7 @@
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
 - VoiceScreen.kt (263): EngineRow, OfflineRow, VoiceUiState, VoiceActions, VoiceScreen
 ### tools/
-- e2e.sh (221)
+- e2e.sh (225)
 - fetch-native.sh (12)
 - push-model.sh (18)
 - repomap.py (151): files, symbols, build, main
