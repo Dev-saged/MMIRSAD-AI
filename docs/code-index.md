@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 296 ملفاً · 27929 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 540 · Templates.kt 412 · Shifts.kt 385 · Settings.kt 382 · Runtime.kt 333 · AndroidPorts.kt 325
+> 306 ملفاً · 29496 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: MASTER_PROMPT.md 922 · 2.json 555 · Mission.kt 540 · Templates.kt 412 · Settings.kt 396 · Shifts.kt 385 · Live.kt 351 · Runtime.kt 333
 
 ### ./
-- ACCEPTANCE.md (116)
+- ACCEPTANCE.md (119)
 - CHANGELOG.md (39)
 - CLAUDE.md (61)
 - README.md (152)
@@ -28,24 +28,26 @@
 - AndroidManifest.xml (66)
 ### app/src/main/java/ai/mirsad/
 - Agent.kt (264): AgentPhase.status, AgentState.mood, AgentController, StopReceiver
-- AiRoute.kt (258): AiRoute, LocalBench
-- AssistActivity.kt (135): AssistActivity, AssistSheet
+- AiRoute.kt (259): AiRoute, LocalBench
+- AssistActivity.kt (160): AssistActivity, AssistSheet
 - AutoRoute.kt (44): AutoRoute
 - Autos.kt (269): AutoHub, AutoAlarmReceiver, AutoBootReceiver, DraftReceiver, OutsideReceiver
 - Brains.kt (151): RunTrace, Brains
 - Desk.kt (305): Desk
 - Files.kt (62): FilesHub
 - Holding.kt (73): SendHold, HoldCancelReceiver
-- HomeRoute.kt (246): HomeRoute, StopWords
+- HomeRoute.kt (276): HomeRoute, StopWords
 - Keeper.kt (81): Keeper
 - Learning.kt (85): AtlasHub
 - LegacyStore.kt (16)
 - LegacyVault.kt (71): LegacyMigration
+- Live.kt (351): Live
+- LiveKeyRoute.kt (109): liveKeyCounts, LiveKeyRoute
 - LocalVoice.kt (134): OfflineVoice, LocalVoice
 - MainActivity.kt (37): MainActivity
 - McpStore.kt (82): McpRegistry
 - MemoryRoute.kt (119): TeachSession, MemoryRoute
-- MirsadApp.kt (106): AppGraph, MirsadApp
+- MirsadApp.kt (107): AppGraph, MirsadApp
 - MissionRoute.kt (39): MissionRoute
 - Missions.kt (240): localComplete, cloudComplete, MissionDraft, MissionTemplates, MissionController, MissionStopReceiver
 - NeuralVoice.kt (100): NeuralSpeaker, sample
@@ -55,7 +57,7 @@
 - Projection.kt (106): ProjectionHub, ProjectionService
 - QuickActions.kt (255): QuickActions
 - QuickConnect.kt (88): quickConnect, QuickConnectRoute
-- Root.kt (268): Tab, MirsadRoot
+- Root.kt (284): Tab, MirsadRoot
 - Routes.kt (184): PermissionsRoute, Permissions, Diagnostics, DiagnosticReport
 - ShiftRoute.kt (89): ShiftRoute, ShiftReadiness
 - ShiftService.kt (65): ShiftService
@@ -72,15 +74,16 @@
 - Vision.kt (97): VisionReader
 - Voice.kt (269): WhisperRecognizer, VoiceHub
 - VoiceRoute.kt (117): VoiceRoute
-- WakeService.kt (213): WakeService, WakeStatus
+- WakeService.kt (220): WakeService, WakeStatus
 ### app/src/main/java/ai/mirsad/arena/
 - AssistantChecks.kt (150): AssistantChecks
 - DeviceCheckActivity.kt (209): DeviceCheckActivity
-- ShotsActivity.kt (125): ShotsActivity
+- ShotsActivity.kt (132): ShotsActivity
 - TestArenaActivity.kt (148): TestArenaActivity
 ### app/src/main/res/drawable/
-- ic_launcher_foreground.xml (7)
-- ic_launcher_monochrome.xml (7)
+- ic_launcher_background.xml (20)
+- ic_launcher_foreground.xml (17)
+- ic_launcher_monochrome.xml (6)
 - ic_notification.xml (7)
 - ic_splash.xml (7)
 ### app/src/main/res/mipmap-anydpi/
@@ -172,12 +175,16 @@
 - ChatClient.kt (141): Completion, ChatClient
 - CloudVoice.kt (96): NeuralVoice, VoiceTone, CloudVoice
 - FreeProviders.kt (77): FreeProvider, FreeProviders, Cooldown
+- LiveProtocol.kt (253): LiveTool, LiveSetup, LiveEvent, LiveProtocol, OpenAiLive, GeminiLive
 - ModelPlanner.kt (24): interface, ModelPlanner, ParseResult.planOrNull
 - Providers.kt (45): Protocol, Usage, ConnectionStatus, ProviderKind, ProviderConfig, Capabilities
+- Realtime.kt (150): RtTransport, RtKind, Realtime, RtProviderState, RtAttempt, RtRetry, RealtimeRouter +1
 - Tester.kt (88): CheckStatus, Check, TestReport, ProviderTester, Router
 ### core-ai/src/test/kotlin/ai/mirsad/ai/
 - AiTest.kt (104): AiTest
 - FreeProvidersTest.kt (33): FreeProvidersTest
+- LiveProtocolTest.kt (85): LiveProtocolTest
+- RealtimeTest.kt (79): RealtimeTest
 ### core-common/
 - build.gradle.kts (3)
 ### core-common/src/main/kotlin/ai/mirsad/common/
@@ -205,9 +212,9 @@
 ### core-memory/
 - build.gradle.kts (16)
 ### core-memory/src/main/kotlin/ai/mirsad/memory/
-- ProviderStore.kt (99): KeyView, ProviderStore
+- ProviderStore.kt (100): KeyView, ProviderStore
 - Repositories.kt (137): TaskStatus, TaskView, HistoryRepository, MemoryType, MemoryItem, RememberResult, MemoryRepository +2
-- Settings.kt (190): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
+- Settings.kt (199): AiMode, ThemeMode, LowMemory, AppSettings, SettingsStore, SettingsRules
 - Skills.kt (79): Skill, SkillSave, SkillMatch, SkillRepository
 ### core-memory/src/test/kotlin/
 - SensitiveFilterTest.kt (22): SensitiveFilterTest
@@ -295,6 +302,7 @@
 ### core-voice/src/main/kotlin/ai/mirsad/voice/
 - ArabicPhonemes.kt (139): ArabicPhonemes
 - Audio.kt (93): EnergyVad, AudioCapture
+- LiveAudio.kt (138): LiveAudio
 - PcmPolish.kt (39): PcmPolish
 - Speech.kt (141): EngineId, Recognizer, AndroidRecognizer, VoiceRouter, WakeMatcher
 - SpeechPlayer.kt (85): Speech, SpeechPlayer
@@ -321,6 +329,7 @@
 - PERMISSIONS.md (17)
 - PLANNER_ENGINE.md (9)
 - PRIVACY.md (15)
+- REALTIME.md (61)
 - ROADMAP.md (12)
 - SCREEN_OBSERVER.md (8)
 - SECURITY_GATE.md (18)
@@ -328,7 +337,7 @@
 - TESTING.md (8)
 - VOICE_ENGINE.md (12)
 - WAKE_WORD.md (15)
-- repo-map.md (124)
+- repo-map.md (128)
 ### docs/feedback/
 - 2026-12-22-ui-wake.md (15)
 ### docs/superpowers/specs/
@@ -365,6 +374,7 @@
 ### feature-providers/
 - build.gradle.kts (15)
 ### feature-providers/src/main/kotlin/ai/mirsad/feature/providers/
+- LiveKey.kt (194): LiveKeyState, LiveKeyScreen
 - Mcp.kt (92): McpUiState, McpActions, McpScreen
 - Providers.kt (169): statusChip, ProvidersScreen, ProviderEditScreen
 - QuickConnect.kt (108): QuickState, FreeProvidersCard, QuickConnectScreen
@@ -378,7 +388,7 @@
 ### feature-settings/
 - build.gradle.kts (13)
 ### feature-settings/src/main/kotlin/ai/mirsad/feature/settings/
-- Settings.kt (382): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
+- Settings.kt (396): SettingsPage, PermissionItem, SettingsScreen, SettingsSubPage, memoryLabel, Segmented, PermissionsScreen +2
 ### feature-voice/
 - build.gradle.kts (13)
 ### feature-voice/src/main/kotlin/ai/mirsad/feature/voice/
