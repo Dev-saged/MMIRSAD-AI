@@ -62,10 +62,16 @@ fun SettingsScreen(
  updateBusy: Boolean = false,
  onCheckUpdate: () -> Unit = {},
  onModels: () -> Unit = {},
+ liveLine: String = "",
+ liveOn: Boolean = false,
+ onLive: () -> Unit = {},
 ) {
  var query by rememberSaveable { mutableStateOf("") }
  val mode = when (s.aiMode) { AiMode.LOCAL -> t("محلي فقط", "Local only"); AiMode.HYBRID -> t("هجين", "Hybrid"); AiMode.CLOUD -> t("سحابي", "Cloud") }
  val groups: List<Pair<String, List<Entry>>> = listOf(
+  t("الصوت الحي", "Live voice") to listOf(
+   Entry(null, t("الصوت الحي السحابي", "Cloud live voice"), liveLine.ifBlank { t("مفاتيح Gemini أو OpenAI، تعمل معاً", "Gemini or OpenAI keys, working together") }, MirsadIcons.Cloud, Tone.GOOD, "live realtime key gemini openai مفتاح صوت حي لحظي سحابي", onLive),
+  ),
   t("أنت ومرصاد", "You and Mirsad") to listOf(
    Entry(SettingsPage.ASSISTANT, t("المساعد والمظهر", "Assistant and look"), t("الاسم، عبارة التنبيه، اللغة، الوضع الداكن، الحركة", "Name, wake phrase, language, dark mode, motion"), MirsadIcons.Sparkle, Tone.INFO, "name wake language theme dark motion اسم لغة داكن حركة مظهر") { onOpen(SettingsPage.ASSISTANT) },
    Entry(SettingsPage.VOICE, t("الصوت", "Voice"), t("محرك السماع، صوت مرصاد وسرعته، التنبيه بالصوت", "Listening engine, Mirsad's voice and speed, wake"), MirsadIcons.Mic, Tone.INFO, "voice mic whisper tts speech صوت ميكروفون نطق سماع تنبيه") { onOpen(SettingsPage.VOICE) },
@@ -105,6 +111,10 @@ fun SettingsScreen(
    else item(key = "hits") { SectionCard(modifier = Modifier.smoothSize()) { hits.forEach { NavRow(it.title, it.subtitle, it.icon, it.tone, it.open) } } }
   } else {
    item {
+    QuestionCard(t("الصوت الحي", "Live voice"), liveLine.ifBlank { t("اربطه بمفتاح مجاني", "Connect with a free key") }, MirsadIcons.Cloud, BrandConfig.Aqua,
+     badge = if (liveOn) t("الأساس", "Primary") else t("اربطه", "Connect"), onClick = onLive)
+   }
+   item {
     QuestionCard(t("كيف يسمع ويتكلم", "How it hears and speaks"), voiceLine.ifBlank { s.neuralVoice } + " · " + wakeLine.ifBlank { if (s.wakeEnabled) t("التنبيه مفعّل", "Wake on") else t("التنبيه متوقف", "Wake off") }, MirsadIcons.Mic, BrandConfig.Violet, live = wakeLive) { onOpen(SettingsPage.VOICE) }
    }
    item { QuestionCard(t("كيف يفكر", "How it thinks"), listOf(mode, brainLine).filter { it.isNotBlank() }.joinToString(" · "), MirsadIcons.Chip, BrandConfig.Aqua) { onOpen(SettingsPage.AI_PRIVACY) } }
@@ -121,9 +131,13 @@ fun SettingsScreen(
      Tile(t("الذاكرة والمهارات", "Memory and skills"), MirsadIcons.Memory) { onOpen(SettingsPage.MEMORY) },
      Tile(t("الخصوصية", "Privacy"), MirsadIcons.Lock) { onOpen(SettingsPage.PRIVACY) },
      Tile(t("مركز الأمان", "Security center"), MirsadIcons.Shield) { onOpen(SettingsPage.SECURITY) },
-     Tile(t("النماذج", "Models"), MirsadIcons.Layers, onModels),
      Tile(t("الأداء والتنزيل", "Performance"), MirsadIcons.Bolt) { onOpen(SettingsPage.SYSTEM) },
     ))
+   }
+   item {
+    MoreSection(t("التشغيل المحلي (اختياري)", "On-device (optional)"), t("نماذج تعمل بلا إنترنت، احتياط للصوت الحي", "Models that work offline, a fallback for live voice"), MirsadIcons.Layers) {
+     NavRow(t("النماذج المحلية", "On-device models"), t("نزّل نموذج فهم وسماع ليعمل بلا إنترنت", "Download understanding and listening models for offline use"), MirsadIcons.Layers, onClick = onModels)
+    }
    }
    item {
     MoreSection(t("أدوات متقدمة", "Advanced tools"), null, MirsadIcons.Screen) {

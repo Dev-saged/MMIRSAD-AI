@@ -31,6 +31,8 @@ import ai.mirsad.models.ModelCatalog
 import ai.mirsad.models.ModelState
 import ai.mirsad.models.ModelStatus
 import ai.mirsad.ui.AuroraBackground
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import ai.mirsad.ui.MascotMood
 import ai.mirsad.ui.MirsadIcons
 import ai.mirsad.ui.MirsadTheme
@@ -61,12 +63,13 @@ class ShotsActivity : ComponentActivity() {
   val screen = intent.getStringExtra("screen") ?: "home"
   val scale = intent.getIntExtra("scale", 100) / 100f
   val light = intent.getStringExtra("theme") == "light"
-  val s = AppSettings(onboarded = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
+  val s = AppSettings(onboarded = true, liveIntroSeen = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
   val now = System.currentTimeMillis()
   setContent {
    val d = LocalDensity.current
    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
-    MirsadTheme(arabic = true, dark = if (light) false else null) {
+    // الشاشة الفاتحة ترسم أحزمتها بلونها، فالحزام السفلي بلون سطحها
+    MirsadTheme(arabic = true, dark = if (light || screen == "livekey") false else null) {
      ai.mirsad.ui.SystemBarsFrame { AuroraBackground { androidx.compose.foundation.layout.Box(Modifier.statusBarsPadding()) {
       when (screen) {
        "settings" -> SettingsScreen(s, {}, {}, {}, version = "1.20.0", voiceLine = "سليم · دافئ", wakeLine = "يسمع الآن", wakeLive = true,
@@ -94,6 +97,10 @@ class ShotsActivity : ComponentActivity() {
          ai.mirsad.memory.MemoryItem(1, ai.mirsad.memory.MemoryType.PREFERENCE, "يحب", "القهوة، كرة القدم", "talk", now, now, null, 3, "planning: اطلب قهوة", true),
          ai.mirsad.memory.MemoryItem(2, ai.mirsad.memory.MemoryType.FACT, "العمل", "مبرمج تطبيقات", "talk", now, now, null, 0, null, false)), emptySet(), emptyList(), false, 0, null, null, true),
         ai.mirsad.feature.memory.MemoryActions({}, {}, { _, _, _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}))
+       "livekey" -> MirsadTheme(arabic = true, dark = false) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
+        ai.mirsad.feature.providers.LiveKeyScreen(ai.mirsad.feature.providers.LiveKeyState(ai.mirsad.ai.ProviderKind.GEMINI, false, "جاهز! صوت مرصاد الحي يعمل — مفتاحان يعملان معاً.", true, mapOf(ai.mirsad.ai.ProviderKind.GEMINI to 2)),
+         null, {}, {}, { _, _ -> }, {}, {})
+       } }
        "connect" -> ai.mirsad.feature.providers.QuickConnectScreen(
         ai.mirsad.feature.providers.QuickState(ai.mirsad.ai.FreeProviders.all.first().kind, true, "أختبر المفتاح…"), setOf(ai.mirsad.ai.FreeProviders.all.first().kind), null, {}, {}, {}, { _, _ -> }, {})
        "models" -> ModelsScreen(

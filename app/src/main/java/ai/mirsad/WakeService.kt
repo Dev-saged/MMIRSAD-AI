@@ -83,6 +83,8 @@ class WakeService : Service() {
   val hub = graph.voice
   while (scope.isActive) {
    if (hub.listening.value) { hub.listening.first { !it }; delay(400); continue }
+   // المحادثة اللحظية تملك الميكروفون؛ يعود للسماع حين تنتهي
+   if (graph.live.active.value) { graph.live.active.first { !it }; delay(600); continue }
    if (hub.speaking.value) { hub.quiet(); continue }
    val s = graph.settings.settings.first()
    if (!s.wakeEnabled || s.asleep) { WakeStatus.state.value = WakeStatus.Kind.OFF; stopSelf(); return }
@@ -93,6 +95,11 @@ class WakeService : Service() {
    val rest = WakeMatcher.match(heard, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned) ?: continue
    if (StopWords.matches(rest, s.assistantName)) { withContext(Dispatchers.Main) { graph.stopAll("voice stop") }; continue }
    WakeStatus.state.value = WakeStatus.Kind.HEARD
+   // مع مفتاح لحظي: النداء يفتح المحادثة السحابية فوراً ومعها ما قاله بعد الاسم
+   if (graph.live.ready(s)) {
+    graph.live.start(s, rest.trim().ifBlank { if (s.arabic) "(ناداك صاحبك باسمك الآن. رد بكلمة قصيرة جداً مثل: نعم؟)" else "(The owner just called you. Reply with one short word like: Yes?)" })
+    continue
+   }
    val command = rest.ifBlank {
     hub.say(if (s.arabic) "نعم؟" else "Yes?", s); hub.quiet()
     capture(called = true).orEmpty()
@@ -123,7 +130,7 @@ class WakeService : Service() {
     (if (called) part else WakeMatcher.match(part, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned))?.let { graph.desk.early(it, s) }
    }
   }
-  val guard = scope.launch { merge(hub.listening, hub.speaking).first { it }; job.cancel() }
+  val guard = scope.launch { merge(hub.listening, hub.speaking, graph.live.active).first { it }; job.cancel() }
   job.join(); guard.cancel()
   return result
  }

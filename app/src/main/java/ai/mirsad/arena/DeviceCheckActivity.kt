@@ -34,7 +34,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
@@ -77,7 +77,7 @@ class DeviceCheckActivity : ComponentActivity() {
 
  /** محادثة حقيقية مع النموذج المحلي: رد، ثم تذكّر، ثم تمييز طلب الفعل عن الكلام. */
  private suspend fun talk(graph: ai.mirsad.AppGraph) {
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b") }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b") }
   val s = graph.settings.settings.first()
   graph.talk.clear(); delay(500)
   for (said in listOf("السلام عليكم، اسمي ساجد وبحب القهوة", "شو المشروب اللي حكيتلك اني بحبه؟", "مين صنعك؟", "ممكن تبعت لمحمد اني جاي؟", "ليش السما زرقا؟", "انا ساكن في غزة وبشتغل مبرمج")) {
@@ -100,7 +100,7 @@ class DeviceCheckActivity : ComponentActivity() {
  }
 
  private suspend fun brain(graph: ai.mirsad.AppGraph) {
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
   fun el(id: Int, text: String, role: Role = Role.LIST_ITEM) = UiElement(id, role, text = text, bounds = Bounds(0, id * 100, 400, id * 100 + 80), clickable = true)
   val screen = ScreenState("com.sec.android.app.myfiles", 1, elements = listOf(el(0, "الصور"), el(1, "التنزيلات"), el(2, "سلة المحذوفات")))
   val command = "افتح ملفاتي وادخل علي سله المحذوفات وقم بحذف اي شيء فيها وافراغها"
@@ -125,7 +125,7 @@ class DeviceCheckActivity : ComponentActivity() {
 
  private suspend fun fix(graph: ai.mirsad.AppGraph) {
   // التصحيح بالكلام بعد مهمة: يعاد الأمر بهدفه الجديد
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
   for (said in listOf("افتح الإعدادات وادخل على Storage", "لا، قصدي Display")) {
    val r = withTimeoutOrNull(240_000) { graph.desk.handle(said, "text", graph.settings.settings.first()).await() }
    val top = ai.mirsad.accessibility.AccessibilityHub.lastSnapshot?.state?.elements?.map { it.label }?.filter { it.isNotBlank() }?.take(12)
@@ -162,7 +162,7 @@ class DeviceCheckActivity : ComponentActivity() {
 
  private suspend fun steps(graph: ai.mirsad.AppGraph) {
   val model = graph.planner.localPath(graph.settings.settings.first().copy(localModel = "gemma-4-e2b")) != null
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = if (model) "gemma-4-e2b" else "", dryRunFirst = false) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = if (model) "gemma-4-e2b" else "", dryRunFirst = false) }
   delay(500)
   val pm = packageManager
   log("steps model=$model online=${graph.voice.online()} youtube=${runCatching { pm.getPackageInfo("com.google.android.youtube", 0).versionName }.getOrNull()} chrome=${runCatching { pm.getPackageInfo("com.android.chrome", 0).versionName }.getOrNull()}")
@@ -172,7 +172,7 @@ class DeviceCheckActivity : ComponentActivity() {
  }
 
  private suspend fun dialect(graph: ai.mirsad.AppGraph) {
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "gemma-4-e2b", dryRunFirst = false) }
   delay(500); var ok = 0
   val all = listOf(
    "بدي تفوت على الإعدادات وتدخل على Battery وبعدها ارجع", "افتحلي الساعة وبعدين استنى 5 ثواني وسكرها", "دورلي بجوجل على عاصمة اليابان وقولي شو هي",
@@ -199,7 +199,7 @@ class DeviceCheckActivity : ComponentActivity() {
   val kind = ai.mirsad.ai.ProviderKind.OLLAMA
   val dead = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود متوقف", "http://127.0.0.1:9/v1/", "x", kind.connection, priority = 0))
   val live = graph.providers.save(ai.mirsad.ai.ProviderConfig("", kind, "مزود بديل", "http://127.0.0.1:${server.localPort}/v1/", "x", kind.connection, priority = 1))
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "imported", dryRunFirst = false) }; delay(500)
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "imported", dryRunFirst = false) }; delay(500)
   run(graph, "relay", "ممكن تفتح الإعدادات وتدخل على البطارية ثم ترجع", 240_000)
   log("relay asked=$asked")
   job.cancel(); server.close(); listOfNotNull(dead, live).forEach { graph.providers.delete(it) }

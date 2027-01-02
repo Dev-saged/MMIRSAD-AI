@@ -79,7 +79,8 @@ class ProviderStore(private val dao: ProviderDao, private val sealer: TextSealer
  suspend fun addKey(id: String, key: String): Boolean {
   val k = key.trim()
   if (!EndpointPolicy.validKey(k)) return false
-  val list = (keys(id) + k).distinct().take(5)
+  // حتى عشرة مفاتيح لكل مزود، تعمل معاً ويُنتقل بينها عند النفاد
+  val list = (keys(id) + k).distinct().take(10)
   dao.keys(id, sealer.seal(json.encodeToString(ListSerializer(String.serializer()), list), aad(id)), list.size)
   return true
  }

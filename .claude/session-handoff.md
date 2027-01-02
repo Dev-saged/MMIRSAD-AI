@@ -55,6 +55,15 @@
 - Piper/Kokoro local neural voices not added. MediaProjection for vision on Android 10 not added.
 - Kokoro English local voice, Gemini Nano, Play flavor: not started.
 
+## State (2026-12-28, feature/realtime)
+## State (2026-12-28, feature/realtime — نهضة سحابية لحظية)
+- قرار ساجد: مرصاد يتحوّل سحابي لحظي أولاً (نمط PhoneDive)، المحلي خيار أخير في الإعدادات. إقلاع يطلب مفتاحاً ويشرح الحصول عليه، أكثر من مفتاح تعمل معاً، ألوان فاتحة قوية، أيقونة فاخرة خاصة.
+- تفكيك PhoneDive APK: WebRTC → OpenAI Realtime + Gemini Live بمفتاح المستخدم؛ openWakeWord + Silero VAD؛ VoiceInteractionService؛ Accessibility. لا نسخ كود (الريبو بلا ترخيص).
+- م1 منجزة: `core-ai/Realtime.kt` (سجلّ + RealtimeRouter.plan + classify) فوق ProviderStore/Cooldown القائمين. اختبار RealtimeTest 8/8. الخطة الكاملة والمراحل: docs/REALTIME.md.
+- التالي: م2 جلسة OpenAI Realtime عبر WebRTC (تحتاج اختيار اعتمادية webrtc-android وفحص عقدها)، ثم م3 جسر function-calling ↔ بوابة الأمان، م4 الإقلاع والإعدادات والألوان، م5 VAD/نداء/انطلاقة، م6 الأيقونة.
+- لا يُختبر إلا على هاتف ساجد بمفتاحه: الحلقة الصوتية الحية.
+
+
 ## Next step
 - He installs 1.23.0, downloads «سماع أدق للهجتك» from الصوت → سماعه, and tries «يا بوب», «كيف حالك», the Excel sentence on his own file, and the power button. Ask for Diagnostics if hearing is still wrong.
 - He installs 1.22.0. Ask what Settings → الأداء والتنزيل says under «معالج الرسوميات», and try: «شو وصلني؟», «رد على … وقله …», «لما توصل رسالة من …», and choosing Mirsad as the assistant in مركز الأذونات.

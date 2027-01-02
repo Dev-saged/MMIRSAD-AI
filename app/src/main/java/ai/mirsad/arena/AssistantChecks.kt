@@ -44,7 +44,7 @@ class AssistantChecks(private val app: Context, private val graph: AppGraph, pri
  }
 
  suspend fun auto() {
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "", dryRunFirst = false, outside = true) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "", dryRunFirst = false, outside = true) }
   graph.auto.rules.value.forEach { graph.auto.delete(it.id) }
   val rx = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent) { synchronized(got) { got += RemoteInput.getResultsFromIntent(i)?.getCharSequence("t").toString() } } }
   androidx.core.content.ContextCompat.registerReceiver(app, rx, IntentFilter("ai.mirsad.check.REPLY"), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -101,7 +101,7 @@ class AssistantChecks(private val app: Context, private val graph: AppGraph, pri
  /** المحلي يرد أولاً ثم يراجعه مزود داخل الجهاز: يوافق، ثم يصحح، ثم يتأخر، ثم يغيب. */
  /** ملف إكسل حقيقي في التنزيلات: يجمع العمودين ويكتب الثالث؛ ثم الرد الفوري والإيقاف الكامل. */
  suspend fun sheets() {
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "", asleep = false) }
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.LOCAL, localModel = "", asleep = false) }
   val f = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "حسابات.xlsx")
   log("sheets file=${f.exists()} access=${graph.files.allowed()}")
   var at = System.currentTimeMillis()
@@ -131,7 +131,7 @@ class AssistantChecks(private val app: Context, private val graph: AppGraph, pri
    c.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(out); flush() } } } }
   val kind = ProviderKind.OLLAMA
   val id = graph.providers.save(ProviderConfig("", kind, "مراجع", "http://127.0.0.1:${server.localPort}/v1/", "x", kind.connection, priority = 0))
-  graph.settings.update { it.copy(onboarded = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "gemma-4-e2b", dryRunFirst = false) }; delay(500)
+  graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, aiMode = AiMode.HYBRID, localModel = "gemma-4-e2b", dryRunFirst = false) }; delay(500)
   val s = graph.settings.settings.first(); graph.talk.clear(); delay(400)
   suspend fun one(m: String, said: String): String { mode = m; val n = asked; val at = System.currentTimeMillis(); val r = graph.talk.ask(said, s, aloud = false); log("review $m asked=${asked - n} proposed=${"PROPOSED" in saw} ms=${System.currentTimeMillis() - at} => ${r.toString().replace('\n', ' ')}"); return r.toString() }
   val kept = one("OK", "ليش السما زرقا؟"); log("review keep ${if (asked == 1 && "PROPOSED" in saw && "OK)" !in kept && kept.startsWith("Said")) "OK" else "BAD"}")

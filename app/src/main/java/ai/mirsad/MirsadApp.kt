@@ -50,6 +50,7 @@ class AppGraph(val app: Application) {
  val notes by lazy { NotesHub(app, this) }
  val auto by lazy { AutoHub(app, this) }
  val desk by lazy { Desk(this) }
+ val live by lazy { Live(this) }
  val skills by lazy { ai.mirsad.memory.SkillRepository(db.skills(), SecretBox(Keys.SKILLS).asSealer()) }
 
  /** زر الإيقاف وكلمة «توقف» يوقفان كل شيء: الكلام والرد والمهمة والقالب. */

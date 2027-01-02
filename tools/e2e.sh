@@ -31,7 +31,7 @@ adb pull /sdcard/demo.mp4 "$out/demo.mp4" >/dev/null 2>&1 || true
 # لقطات التوافق: الشاشات الرئيسية على الخط العادي والكبير والأكبر
 mkdir -p "$out/shots"
 for sc in 100 130 200; do
- for screen in home talk live settings voice models shift memory connect auto auto-new assist hold thinking; do
+ for screen in home talk live settings voice models shift memory connect livekey auto auto-new assist hold thinking; do
   adb shell am start -S -W -n ai.mirsad/.arena.ShotsActivity --es screen $screen --ei scale $sc >/dev/null 2>&1
   sleep 3
   adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "$out/shots/$screen-$sc.png" >/dev/null 2>&1 || true

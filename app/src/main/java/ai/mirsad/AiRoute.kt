@@ -50,6 +50,7 @@ fun AiRoute(graph: AppGraph, s: AppSettings, update: ((AppSettings) -> AppSettin
     ProvidersScreen(providers, onBack = { stack.pop() }, onOpen = { editing = it; stack.push("EDIT") }, top = { ai.mirsad.feature.providers.FreeProvidersCard(working) { stack.push("QUICK") } }) { id, on -> scope.launch { graph.providers.setEnabled(id, on) } }
    }
    "QUICK" -> QuickConnectRoute(graph, s, update) { stack.pop() }
+   "LIVE" -> LiveKeyRoute(graph, s, update, onDone = { stack.pop() }, onSkip = null, onBack = { stack.pop() })
    "EDIT" -> ProviderEdit(graph, providers.firstOrNull { it.id == editing }, s.arabic, onBack = { stack.pop() }) { editing = it }
    "MODELS" -> ModelsRoute(graph, s, update) { stack.pop() }
    "MCP" -> McpRoute(graph, s.arabic) { stack.pop() }
