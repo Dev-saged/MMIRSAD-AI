@@ -173,6 +173,10 @@ adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --e
 adb logcat -d -s MIRSAD_CHECK:I | tee "$out/sheets.txt"; adb logcat -d -b crash > "$out/sheets-crash.txt"
 adb pull "/sdcard/Download/حسابات.xlsx" "$out/sheets-result.xlsx" >/dev/null 2>&1 || true
 for step in sum ask quick sleep; do grep -q "sheets $step OK" "$out/sheets.txt" || { echo "::error::Sheets check failed: $step (API $api)"; exit 1; }; done
+# Silero VAD يحمّل من الأصول ويعمل على الجهاز (يفيد الوضع المحلي)
+adb logcat -c; adb shell am start -W -n ai.mirsad/.arena.DeviceCheckActivity --es check vad >/dev/null 2>&1; wait_check vad 60
+adb logcat -d -s MIRSAD_CHECK:I | tee "$out/vad.txt"
+grep -q "vad OK" "$out/vad.txt" || { echo "::error::Silero VAD check failed (API $api)"; exit 1; }
 if [ "${BRAIN:-0}" = 1 ]; then
  bash tools/push-model.sh gemma-4-e2b > "$out/push-brain.txt" 2>&1; tail -3 "$out/push-brain.txt"
  # بلا إنترنت كما في هاتف ساجد، وخدمة الوصول تُربط من جديد بعد إيقاف التطبيق

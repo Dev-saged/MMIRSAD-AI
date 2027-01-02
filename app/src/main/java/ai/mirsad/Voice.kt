@@ -51,7 +51,16 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
  private val lock = Mutex()
  private var rec: OfflineRecognizer? = null
  private var loadedId: String? = null
+
  private var idle: Job? = null
+ private var sileroTried = false
+ private var silero: SileroVad? = null
+
+ /** أفضل كاشف كلام متاح: Silero العصبي إن عمل، وإلا كاشف الطاقة (أو [fallback] المطلوب). */
+ fun makeVad(fallback: () -> ai.mirsad.voice.Vad = { ai.mirsad.voice.EnergyVad() }): ai.mirsad.voice.Vad {
+  if (!sileroTried) { sileroTried = true; silero = SileroVad.create(ctx) }
+  return silero?.also { it.reset() } ?: fallback()
+ }
 
  // الأدق أولاً: في قياس على 29 مقطعاً عربياً حقيقياً أخطأ Omnilingual في 6% من الحروف، وWhisper base في 31% مع قص آخر الجملة
  private fun model() = listOf(OMNI, "whisper-base-int8", "whisper-tiny-int8").mapNotNull { ModelCatalog.byId(it) }
@@ -104,14 +113,14 @@ class WhisperRecognizer(private val ctx: Context, private val scope: CoroutineSc
 
  override suspend fun recognize(locale: String, onLevel: (Float) -> Unit, onPartial: (String, Boolean) -> Unit): String? {
   if (!available()) return null
-  return live(locale, onLevel = onLevel, onPartial = onPartial) ?: ""
+  return live(locale, vad = makeVad(), onLevel = onLevel, onPartial = onPartial) ?: ""
  }
 
  /**
   * يسمع ويفهم معاً: عند كل وقفة قصيرة يبدأ تفريغ ما قيل، فإن كانت هي النهاية فالنص جاهز بلا انتظار،
   * وإن أكمل صاحبه كلامه فقد عرفنا أول الأمر. مرتان على الأكثر كي لا يتأخر التفريغ الأخير.
   */
- suspend fun live(locale: String, maxMs: Long = 12_000, waitMs: Long = 6_000, vad: ai.mirsad.voice.EnergyVad = ai.mirsad.voice.EnergyVad(), onLevel: (Float) -> Unit = {}, onPartial: (String, Boolean) -> Unit = { _, _ -> }): String? = kotlinx.coroutines.coroutineScope {
+ suspend fun live(locale: String, maxMs: Long = 12_000, waitMs: Long = 6_000, vad: ai.mirsad.voice.Vad = ai.mirsad.voice.EnergyVad(), onLevel: (Float) -> Unit = {}, onPartial: (String, Boolean) -> Unit = { _, _ -> }): String? = kotlinx.coroutines.coroutineScope {
   var ahead: Pair<Int, kotlinx.coroutines.Deferred<String?>>? = null; var tries = 0
   val samples = AudioCapture().utterance(maxMs, waitMs, vad, onLevel) { soFar ->
    if (ahead?.second?.isCompleted != false && tries++ < 2) ahead = soFar.size to async { transcribe(soFar, locale).also { if (!it.isNullOrBlank()) onPartial(it, false) } }

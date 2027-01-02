@@ -96,7 +96,7 @@ fun VoiceRoute(activity: MainActivity, graph: AppGraph, s: AppSettings, update: 
       val out = mutableListOf<String>()
       for (i in 1..3) {
        teaching = if (ar) "($i/3) نادني الآن…" else "($i/3) Call me now…"
-       val samples = ai.mirsad.voice.AudioCapture().utterance(maxMs = 3_000, waitMs = 7_000, vad = ai.mirsad.voice.EnergyVad()) ?: continue
+       val samples = ai.mirsad.voice.AudioCapture().utterance(maxMs = 3_000, waitMs = 7_000, vad = hub.whisper.makeVad()) ?: continue
        val text = runCatching { hub.whisper.transcribe(samples, s.speechLocale) }.getOrNull().orEmpty()
        val word = text.split(' ').map { ai.mirsad.voice.WakeMatcher.skeleton(it) }.firstOrNull { it.length >= 2 }
        teaching = (if (ar) "سمعت: " else "Heard: ") + "«${text.trim()}»"
