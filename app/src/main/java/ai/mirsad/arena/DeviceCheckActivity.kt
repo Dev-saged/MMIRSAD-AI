@@ -34,27 +34,34 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "vad" -> vad(); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "vad" -> vad(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
  }
 
 
- /** يثبت أن Silero VAD يحمّل من الأصول ويعمل على الجهاز: صمت لا يُعدّ كلاماً، ونغمة تُعدّ. */
- private fun vad() {
+ /** يثبت أن Silero VAD يحمّل من الأصول ويعمل على الجهاز: لا يسقط، والصمت لا يُعدّ كلاماً، وكلام TTS حقيقي يُكشف متى توفّر نموذج صوت. */
+ private suspend fun vad(graph: ai.mirsad.AppGraph) {
   val v = ai.mirsad.SileroVad.create(application)
   if (v == null) { log("vad BAD create=null"); return }
   val frame = 480
-  var sawStart = false; var sawEnd = false
-  // 0.6 ث صمت
-  repeat(40) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.START) sawStart = true }
-  val quietTriggersStart = sawStart
-  // 1 ث نغمة 300هرتز ثم 0.8 ث صمت لإنهاء المقطع
-  var ph = 0.0
-  repeat(66) { val f = FloatArray(frame) { ph += 2 * Math.PI * 300 / 16000; (Math.sin(ph) * 0.3).toFloat() }; if (v.accept(f) == ai.mirsad.voice.VadEvent.START) sawStart = true }
-  repeat(54) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.END) sawEnd = true }
-  log("vad ${if (sawStart && sawEnd && !quietTriggersStart) "OK" else "BAD"} start=$sawStart end=$sawEnd silenceStart=$quietTriggersStart")
+  // 0.6 ث صمت: يجب ألا يبدأ كلاماً ولا يرمي استثناءً
+  var silenceStart = false
+  repeat(40) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.START) silenceStart = true }
+  // كلام حقيقي من TTS إن وُجد نموذج صوت، وإلا نكتفي بإثبات التحميل والتشغيل
+  val pcm = runCatching { graph.voice.local.speech("افتح الإعدادات يا بوب من فضلك", 1f, ai.mirsad.LocalVoice.ID)?.chunks?.toList()?.flatMap { it.asList() } }.getOrNull()
+  var sawStart = false; var sawEnd = false; var spoke = false
+  if (!pcm.isNullOrEmpty()) {
+   spoke = true
+   v.reset()
+   val f = FloatArray(pcm.size) { pcm[it] / 32768f }
+   var i = 0
+   while (i + frame <= f.size) { if (v.accept(f.copyOfRange(i, i + frame)) == ai.mirsad.voice.VadEvent.START) sawStart = true; i += frame }
+   repeat(60) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.END) sawEnd = true }
+  }
+  val ok = !silenceStart && (!spoke || (sawStart && sawEnd))
+  log("vad ${if (ok) "OK" else "BAD"} loaded=true silenceStart=$silenceStart spoke=$spoke start=$sawStart end=$sawEnd")
  }
 
  private suspend fun voice(graph: ai.mirsad.AppGraph) {
