@@ -63,7 +63,7 @@ class ShotsActivity : ComponentActivity() {
   val screen = intent.getStringExtra("screen") ?: "home"
   val scale = intent.getIntExtra("scale", 100) / 100f
   val light = intent.getStringExtra("theme") == "light"
-  val s = AppSettings(onboarded = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
+  val s = AppSettings(onboarded = true, liveIntroSeen = true, aiMode = ai.mirsad.memory.AiMode.HYBRID)
   val now = System.currentTimeMillis()
   setContent {
    val d = LocalDensity.current
