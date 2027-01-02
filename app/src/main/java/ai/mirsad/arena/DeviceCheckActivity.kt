@@ -34,10 +34,27 @@ class DeviceCheckActivity : ComponentActivity() {
   val graph = (application as MirsadApp).graph
   val check = intent.getStringExtra("check")
   graph.scope.launch {
-   runCatching { when (check) { "voice" -> voice(graph); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true) } } }
+   runCatching { when (check) { "voice" -> voice(graph); "vad" -> vad(); "brain" -> brain(graph); "quick" -> quick(graph); "talk" -> talk(graph); "fix" -> fix(graph); "steps" -> steps(graph); "relay" -> relay(graph); "auto" -> AssistantChecks(application, graph, ::log).auto(); "review" -> AssistantChecks(application, graph, ::log).review(); "sheets" -> AssistantChecks(application, graph, ::log).sheets(); "owner" -> { graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true, assistantName = "بوب", wakeEnabled = true, earlyStart = true, outside = true, learnInBackground = true, cloudReview = true, asleep = false) }; log("owner ready ${graph.settings.settings.first().let { it.assistantName + " wake=" + it.wakeEnabled }}") }; "dialect" -> dialect(graph); else -> graph.settings.update { it.copy(onboarded = true, liveIntroSeen = true, arabic = true) } } }
     .onFailure { log("$check crashed ${it.javaClass.name}: ${it.message}") }
    log("$check finished")
   }
+ }
+
+
+ /** يثبت أن Silero VAD يحمّل من الأصول ويعمل على الجهاز: صمت لا يُعدّ كلاماً، ونغمة تُعدّ. */
+ private fun vad() {
+  val v = ai.mirsad.SileroVad.create(application)
+  if (v == null) { log("vad BAD create=null"); return }
+  val frame = 480
+  var sawStart = false; var sawEnd = false
+  // 0.6 ث صمت
+  repeat(40) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.START) sawStart = true }
+  val quietTriggersStart = sawStart
+  // 1 ث نغمة 300هرتز ثم 0.8 ث صمت لإنهاء المقطع
+  var ph = 0.0
+  repeat(66) { val f = FloatArray(frame) { ph += 2 * Math.PI * 300 / 16000; (Math.sin(ph) * 0.3).toFloat() }; if (v.accept(f) == ai.mirsad.voice.VadEvent.START) sawStart = true }
+  repeat(54) { if (v.accept(FloatArray(frame)) == ai.mirsad.voice.VadEvent.END) sawEnd = true }
+  log("vad ${if (sawStart && sawEnd && !quietTriggersStart) "OK" else "BAD"} start=$sawStart end=$sawEnd silenceStart=$quietTriggersStart")
  }
 
  private suspend fun voice(graph: ai.mirsad.AppGraph) {

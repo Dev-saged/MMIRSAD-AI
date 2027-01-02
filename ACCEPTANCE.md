@@ -116,3 +116,4 @@
 | Cloud live voice (Gemini Live / OpenAI Realtime) | PARTIAL | `LiveProtocolTest` (setup/events/tools both providers) + `RealtimeTest` (key/provider rotation); compiles and key screen renders on E2E. The live voice loop needs a real key and microphone: pending on Sajed's phone |
 | Live voice runs phone actions through the desk | PARTIAL | Tool bridge `phone` → `Desk.handle`; not exercised end to end without a key |
 | Live key onboarding (guide, clipboard detect, probe, several keys) | PARTIAL | E2E screenshot `livekey-100`; probe needs a real key |
+| Silero VAD for on-device listening | PASS | `VoiceTest` (interface) + device check `vad` (loads bundled model on API 29/34, detects tone as speech, silence not speech); falls back to energy if native fails |

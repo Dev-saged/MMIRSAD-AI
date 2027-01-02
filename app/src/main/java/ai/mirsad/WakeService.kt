@@ -125,7 +125,7 @@ class WakeService : Service() {
   var result: String? = null
   val job = scope.launch {
    graph.desk.listening()
-   result = hub.whisper.live(s.speechLocale, maxMs = 8_000, waitMs = waitMs, vad = EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f)) { part, _ ->
+   result = hub.whisper.live(s.speechLocale, maxMs = 8_000, waitMs = waitMs, vad = hub.whisper.makeVad { EnergyVad(sensitivity = 2.2f + (s.wakeSensitivity - 0.55f) * 3f) }) { part, _ ->
     // قبل النداء باسمه لا يُنفَّذ شيء مما يُسمع في الغرفة
     (if (called) part else WakeMatcher.match(part, s.wakePhrase, s.assistantName, s.wakeSensitivity, s.wakeLearned))?.let { graph.desk.early(it, s) }
    }
